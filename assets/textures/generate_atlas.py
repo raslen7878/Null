@@ -16,7 +16,7 @@ BLOCK_COLUMNS = 6
 BLOCK_ROWS = 136   # NETHER_WART: tiles through 752
 UI_COLUMNS = 6
 UI_ROWS = 227  # 342 built-in tiles plus up to 1020 block_icons tiles
-BLOCK_ICON_FIRST_UI_TILE = 342
+BLOCK_ICON_FIRST_UI_TILE = 346
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
 BLOCK_TILES = (
