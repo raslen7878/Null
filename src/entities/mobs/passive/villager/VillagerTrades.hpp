@@ -284,6 +284,7 @@ inline std::optional<CraftItem> craftItemForId(std::string id) {
         {"arrow", CraftItem::Arrow},
         {"bow", CraftItem::Bow},
         {"saddle", CraftItem::Saddle},
+        {"oak_boat", CraftItem::OakBoat},
         {"glass_bottle", CraftItem::EmptyGlassBottle},
         {"rabbit_hide", CraftItem::RabbitHide},
         {"pumpkin_pie", CraftItem::PumpkinPie},

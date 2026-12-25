@@ -1,5 +1,5 @@
-# Build & binaries
-*build*/
+# Build
+build*/
 cmake-build-*/
 *.o
 *.obj
@@ -9,48 +9,35 @@ cmake-build-*/
 *.exe
 *.out
 
-# Archives & saves
+# Archives, saves, binaries
 *.zip*
 *.tar.gz*
 *.7z
+*.bin
+*.dat
+*.class
 worlds/
-Decompiled/*
 
-# Generated logs, dumps & scratch files
+# Logs, temp and backup files
 *.txt*
-*.txy*
+!CMakeLists.txt
 *.log*
-*.bak*
 *.tmp
+*.txy*
+*.bak*
+*.before_*
+__pycache__/
 temp_local.wav
 resul
 result
 te
-'this is'
-__pycache__/
-build*/
-**/decompiled/
-assets/minecraft/
-assets/data/
-*.png
-*.ogg
-*.bin
-*.zip
-*.bak*
-__pycache__/
-*.dat
-
 this is/
-structers/
+
+# Minecraft files (keep them out of a public repo)
+Decompiled/
 **/decompiled/
+structers/
 assets/minecraft/
 assets/data/
 *.png
 *.ogg
-*.class
-*.bin
-*.zip
-*.before_*
-*.bak*
-
-!CMakeLists.txt

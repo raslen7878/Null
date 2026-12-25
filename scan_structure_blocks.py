@@ -312,6 +312,8 @@ def classify(name, enum):
     if name.endswith("_bed") and "BedFootNorth" in enum:
         return "variants", "BedFoot*/BedHead* (check the colour)"
     prefix = cands[0]
+    if (prefix + "State0") in enum:                      # Bell -> BellState0 .. BellStateLast
+        return "variants", prefix + "State*"
     if len(prefix) >= 5 and any(e.startswith(prefix) for e in enum):
         return "variants", prefix + "*"
     for suffix in SHAPED:

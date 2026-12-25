@@ -4641,6 +4641,15 @@ return block != Block::Air && !isBellBlock(block) && !isAnvilBlock(block) && !is
         struct Surface {
             int height{0};
             Block block{Block::Air};
+            // LOD_TREES: when the top is a tree canopy, what is under it
+            bool canopy{false};
+            int leafBottom{0};     // y of the lowest cell of the top leaf layer
+            int groundHeight{0};   // top of the ground under the canopy (0: none found)
+            Block groundBlock{Block::Air};
+            bool trunk{false};     // a log stands right under the leaves
+            Block trunkBlock{Block::Air};
+            int localX{0};
+            int localZ{0};
         };
         std::array<Surface, SurfaceSpan * SurfaceSpan> surfaces{};
         const auto cacheIndex = [](int localX, int y, int localZ) {
@@ -4650,17 +4659,42 @@ return block != Block::Air && !isBellBlock(block) && !isAnvilBlock(block) && !is
         const auto surfaceIndex = [](int localX, int localZ) {
             return static_cast<std::size_t>((localZ + MeshBorder) * MeshSpan + localX + MeshBorder);
         };
+        const auto passesLight = [](Block block) {
+            return block == Block::Air || isPlantBlock(block) || block == Block::SnowLayer ||
+                   isTurtleEgg(block); // TURTLE_EGGS
+        };
         for (int localZ = -MeshBorder; localZ < Size + MeshBorder; ++localZ) {
             for (int localX = -MeshBorder; localX < Size + MeshBorder; ++localX) {
                 Surface& surface = surfaces[surfaceIndex(localX, localZ)];
                 for (int y = Height - 1; y >= 0; --y) {
                     const Block block = job.cache[cacheIndex(localX, y, localZ)];
-                    if (block == Block::Air || isPlantBlock(block) || block == Block::SnowLayer ||
-                        isTurtleEgg(block)) { // TURTLE_EGGS
+                    if (passesLight(block))
                         continue;
-                    }
                     surface.height = y + 1;
                     surface.block = block;
+                    surface.localX = localX;
+                    surface.localZ = localZ;
+                    if (isLeavesBlock(block)) { // LOD_TREES: the leaf layer, the trunk and the ground
+                        int bottom = y;
+                        while (bottom > 0 && y - bottom < 4 &&
+                               isLeavesBlock(job.cache[cacheIndex(localX, bottom - 1, localZ)])) {
+                            --bottom;
+                        }
+                        surface.canopy = true;
+                        surface.leafBottom = bottom;
+                        for (int scan = bottom - 1; scan >= 0; --scan) {
+                            const Block under = job.cache[cacheIndex(localX, scan, localZ)];
+                            if (scan == bottom - 1 && isLogBlock(under)) {
+                                surface.trunk = true;
+                                surface.trunkBlock = under;
+                            }
+                            if (passesLight(under) || isLeavesBlock(under) || isLogBlock(under))
+                                continue;
+                            surface.groundHeight = scan + 1;
+                            surface.groundBlock = under;
+                            break;
+                        }
+                    }
                     break;
                 }
             }
@@ -4678,6 +4712,11 @@ return block != Block::Air && !isBellBlock(block) && !isAnvilBlock(block) && !is
             return highest;
         };
         constexpr float topLight[6] = {0.82f, 0.82f, 0.95f, 0.82f, 0.82f, 0.82f};
+        constexpr int faces[4] = {static_cast<int>(BlockFace::Left),
+                                  static_cast<int>(BlockFace::Right),
+                                  static_cast<int>(BlockFace::Back),
+                                  static_cast<int>(BlockFace::Front)};
+        constexpr int offsets[4][2] = {{-LodStep, 0}, {LodStep, 0}, {0, -LodStep}, {0, LodStep}};
         for (int localZ = 0; localZ < Size; localZ += LodStep) {
             for (int localX = 0; localX < Size; localX += LodStep) {
                 const Surface surface = groupSurface(localX, localZ);
@@ -4709,18 +4748,18 @@ return block != Block::Air && !isBellBlock(block) && !isAnvilBlock(block) && !is
                     constexpr float CaveFloor = 0.05f;
                     return topLight[face] * (CaveFloor + (1.0f - CaveFloor) * lodSky) + lodBlock;
                 };
-                const auto addSurfaceFace = [&](int face, float faceY, float faceHeight) {
-                    std::vector<float>& target =
-                        surface.block == Block::Water ? out.water : out.solid;
+                const auto addBlockFace = [&](Block faceBlock, int face, float faceY,
+                                              float faceHeight) {
+                    std::vector<float>& target = faceBlock == Block::Water ? out.water : out.solid;
                     float tint[4][4] = {{1.0f, 1.0f, 1.0f, 0.0f},
                                         {1.0f, 1.0f, 1.0f, 0.0f},
                                         {1.0f, 1.0f, 1.0f, 0.0f},
                                         {1.0f, 1.0f, 1.0f, 0.0f}};
-                    const bool grass = surface.block == Block::Grass;
+                    const bool grass = faceBlock == Block::Grass;
                     const bool foliage =
-                        isLeavesBlock(surface.block) && surface.block != Block::PaleOakLeaves &&
-                        surface.block != Block::AzaleaLeaves &&
-                        surface.block !=
+                        isLeavesBlock(faceBlock) && faceBlock != Block::PaleOakLeaves &&
+                        faceBlock != Block::AzaleaLeaves &&
+                        faceBlock !=
                             Block::FloweringAzaleaLeaves /* LUSH_CAVES: untinted */; // PALE_GARDEN
                     if (grass || foliage) {
                         const auto& source = foliage ? job.foliageTint : job.grassTint;
@@ -4742,9 +4781,11 @@ return block != Block::Air && !isBellBlock(block) && !isAnvilBlock(block) && !is
                             corner[3] = tintMode;
                         }
                     }
-                    addLodFace(target, worldX, faceY, worldZ, face,
-                               cachedTexture(surface.block, face), LodStep, faceHeight, LodStep,
-                               lodLight(face), tint);
+                    addLodFace(target, worldX, faceY, worldZ, face, cachedTexture(faceBlock, face),
+                               LodStep, faceHeight, LodStep, lodLight(face), tint);
+                };
+                const auto addSurfaceFace = [&](int face, float faceY, float faceHeight) {
+                    addBlockFace(surface.block, face, faceY, faceHeight);
                 };
                 // WATER_COLOR: far water sits at the same 14/16 height as the near water
                 const bool lodWater = surface.block == Block::Water;
@@ -4752,18 +4793,47 @@ return block != Block::Air && !isBellBlock(block) && !isAnvilBlock(block) && !is
                     lodWater ? 1.0f - waterSurfaceHeight(Block::Water) : 0.0f;
                 addSurfaceFace(topFace, static_cast<float>(topY - 1), 1.0f - lodWaterDrop);
 
-                constexpr int faces[4] = {
-                    static_cast<int>(BlockFace::Left), static_cast<int>(BlockFace::Right),
-                    static_cast<int>(BlockFace::Back), static_cast<int>(BlockFace::Front)};
-                constexpr int offsets[4][2] = {
-                    {-LodStep, 0}, {LodStep, 0}, {0, -LodStep}, {0, LodStep}};
+                const bool canopy = surface.canopy && isLeavesBlock(surface.block);
+                if (canopy) {
+                    // LOD_TREES: the underside of the leaves, the ground and the trunk below them
+                    addSurfaceFace(static_cast<int>(BlockFace::Bottom),
+                                   static_cast<float>(surface.leafBottom), 1.0f);
+                    if (surface.groundHeight > 0 && surface.groundHeight < surface.leafBottom) {
+                        addBlockFace(surface.groundBlock, topFace,
+                                     static_cast<float>(surface.groundHeight - 1), 1.0f);
+                        if (surface.trunk) {
+                            const float trunkX =
+                                static_cast<float>(job.chunkX * Size + surface.localX);
+                            const float trunkZ =
+                                static_cast<float>(job.chunkZ * Size + surface.localZ);
+                            const float trunkHeight =
+                                static_cast<float>(surface.leafBottom - surface.groundHeight);
+                            const float white[4][4] = {{1.0f, 1.0f, 1.0f, 0.0f},
+                                                       {1.0f, 1.0f, 1.0f, 0.0f},
+                                                       {1.0f, 1.0f, 1.0f, 0.0f},
+                                                       {1.0f, 1.0f, 1.0f, 0.0f}};
+                            for (int side = 0; side < 4; ++side) {
+                                addLodFace(out.solid, trunkX,
+                                           static_cast<float>(surface.groundHeight), trunkZ,
+                                           faces[side], cachedTexture(surface.trunkBlock, faces[side]),
+                                           1.0f, trunkHeight, 1.0f, lodLight(faces[side]), white);
+                            }
+                        }
+                    }
+                }
                 for (int side = 0; side < 4; ++side) {
                     const Surface neighbor =
                         groupSurface(localX + offsets[side][0], localZ + offsets[side][1]);
                     if (neighbor.height >= topY)
                         continue;
                     const int face = faces[side];
-                    if (isLeavesBlock(surface.block)) {
+                    if (canopy) {
+                        // one layer at a time, so the leaf texture is not stretched
+                        for (int layer = std::max(surface.leafBottom, neighbor.height);
+                             layer < topY; ++layer) {
+                            addSurfaceFace(face, static_cast<float>(layer), 1.0f);
+                        }
+                    } else if (isLeavesBlock(surface.block)) {
                         // A tall LOD cliff can end in a leaf block. Stretching its cutout texture
                         // from the ground to the canopy turns the whole tree edge into a sheer,
                         // striped leaf curtain. Keep only the actual top leaf layer on the side.

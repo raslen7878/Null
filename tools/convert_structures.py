@@ -185,6 +185,16 @@ PLAIN_ALIASES = {
     "red_poplar_leaves": "RedPopularLeaves",
 }
 SKIPPED = {"structure_void", "structure_block", "light", "barrier"}
+# A block the game does not have yet is replaced by a look-alike (the first one that exists), so the
+# structure has no holes. As soon as the real block is in Chunk.hpp it is used instead; the list of
+# what was replaced is printed at the end.
+SUBSTITUTES = {
+    "magma_block": ["Netherrack", "Obsidian"],
+    "oak_planks": ["SprucePlanks", "BirchPlanks"],
+    "jungle_planks": ["DarkOakPlanks", "SprucePlanks"],
+    "acacia_planks": ["SprucePlanks", "BirchPlanks"],
+    "water_cauldron": ["Cauldron"],
+}
 
 
 def rotate_dir(name, turns):
@@ -247,6 +257,11 @@ class Mapper:
         candidate = camel(name)
         if name.endswith("_bricks") and not g.has(candidate) and g.has(candidate[:-1]):
             candidate = candidate[:-1]                       # the game says Brick, not Bricks
+        if not g.has(candidate) and name not in PLAIN_ALIASES:
+            for substitute in SUBSTITUTES.get(name, []):
+                if g.has(substitute):
+                    self.note(f"{name} is not in the game yet: {substitute} is used instead")
+                    return "Block::" + substitute
         if g.has(candidate):
             return "Block::" + candidate
         return self.drop(name)
@@ -541,8 +556,9 @@ def single(piece):
 
 # ------------------------------------------------------------------ one variant -> C++ data
 class VariantData:
-    def __init__(self, ident, cells, size, mapper, embed_override, anchor=None):
+    def __init__(self, ident, cells, size, mapper, embed_override, anchor=None, air_mode=None):
         self.ident = ident
+        air_mode = air_mode or AIR_MODE
         self.size = size
         self.anchor = anchor
         sx, sy, sz = size
@@ -556,9 +572,14 @@ class VariantData:
             if name not in AIR_NAMES:
                 highest[(x, z)] = max(highest.get((x, z), -1), y)
         for (x, y, z), (name, props) in cells.items():
-            if name in AIR_NAMES and (AIR_MODE == "none" or (
-                    AIR_MODE == "covered" and highest.get((x, z), -1) <= y)):
-                continue
+            if name in AIR_NAMES:
+                covered = highest.get((x, z), -1) > y
+                if air_mode == "water":
+                    if not covered:
+                        continue                  # open water around the structure stays as it is
+                    name, props = "water", {}     # the inside is flooded
+                elif air_mode == "none" or (air_mode == "covered" and not covered):
+                    continue
             key = (name, tuple(sorted(props.items())))
             if key not in index:
                 index[key] = len(descriptors)
@@ -681,8 +702,12 @@ def write_output(kinds, out_cpp, out_hpp):
         "namespace {",
         "",
     ]
+    written = set()
     for kind, variants in kinds:
         for v in variants:
+            if v.ident in written:
+                continue
+            written.add(v.ident)
             palette = []
             for turn in range(4):
                 palette.extend(v.palettes[turn])
@@ -784,6 +809,65 @@ def main():
         kinds.append(("pillager_outpost", variants))
     else:
         print(f"note: {outpost_dir}/base_plate.nbt not found, no pillager outpost")
+
+    # ---- the easy structures: every file is a variant (ruined portal, shipwrecks, ocean ruins) ...
+    default_embed = {"ruined_portal": 1, "shipwreck": 2, "shipwreck_beached": 1,
+                     "underwater_ruin_warm": 1, "underwater_ruin_cold": 1}
+
+    def simple_kind(kind, folder, keep, repeat, air_mode):
+        directory = source / folder
+        files = [f for f in sorted(directory.glob("*.nbt")) if keep(f.stem)] if directory.is_dir() else []
+        if not files:
+            print(f"note: no files for {kind} in {directory}")
+            return
+        camel_kind = camel(kind)
+        embed = embeds.get(kind, default_embed.get(kind))
+        variants, summary = [], []
+        for number, path in enumerate(files):
+            cells, size, _ = single(Piece(path))
+            data = VariantData(f"k{camel_kind}{number}", cells, size, mapper, embed, None, air_mode)
+            variants.extend([data] * repeat(path.stem))
+            summary.append(f"{path.stem} {size[0]}x{size[1]}x{size[2]}")
+        kinds.append((kind, variants))
+        report.append(f"{kind}: {len(files)} pieces ({len(variants)} entries with the weights), embed {embed}, "
+                      f"air '{air_mode}'")
+        report.append("    " + ", ".join(summary[:12]) + (" ..." if len(summary) > 12 else ""))
+
+    simple_kind("ruined_portal", "ruined_portal", lambda n: True,
+                lambda n: 1 if n.startswith("giant") else 6, "covered")      # giants: about 5%
+    simple_kind("shipwreck", "shipwreck", lambda n: True, lambda n: 1, "water")
+    simple_kind("shipwreck_beached", "shipwreck", lambda n: not n.startswith("upsidedown"),
+                lambda n: 1, "covered")
+    simple_kind("underwater_ruin_warm", "underwater_ruin",
+                lambda n: n.startswith("warm_") or n.startswith("big_warm"),
+                lambda n: 1 if n.startswith("big_") else 3, "water")
+    simple_kind("underwater_ruin_cold", "underwater_ruin",
+                lambda n: not (n.startswith("warm_") or n.startswith("big_warm")),
+                lambda n: 1 if n.startswith("big_") else 3, "water")
+
+    # ---- ... and the igloo: a top, and half of the time a shaft of middle pieces and a lab below it
+    igloo_dir = source / "igloo"
+    if all((igloo_dir / f"{name}.nbt").exists() for name in ("top", "middle", "bottom")):
+        parts = {name: Piece(igloo_dir / f"{name}.nbt") for name in ("top", "middle", "bottom")}
+        variants = []
+        for number, depth in enumerate([0, 0, 5, 9]):       # Minecraft: 4 to 11 pieces deep, 50% of them
+            placed = [Placed(parts["top"], 0, (0, 0, 0))]
+            if depth:
+                for step in range(depth - 1):                 # the offsets of Minecraft's IglooPieces
+                    placed.append(Placed(parts["middle"], 0, (2, -3 - 3 * step, 4)))
+                placed.append(Placed(parts["bottom"], 0, (0, -3 - 3 * depth, -2)))
+            cells, size, mins = flatten(placed)
+            embed = embeds.get("igloo", 1 - mins[1])          # the floor of the top is the ground block
+            data = VariantData(f"kIgloo{number}", cells, size, mapper, embed, None, "covered")
+            variants.append(data)
+            report.append(f"igloo variant {number}: {'top only' if not depth else f'top + {depth - 1} middle + bottom'}"
+                          f", size {size}, embed {embed}")
+        kinds.append(("igloo", variants))
+        ladders = {name: sorted({(x, z) for (x, y, z), (n, _) in piece.cells.items() if n == "ladder"})
+                   for name, piece in parts.items()}
+        report.append(f"    ladder columns (x, z) per piece: {ladders}  <- they should line up with the offsets above")
+    else:
+        print(f"note: igloo pieces (top, middle, bottom) not found in {igloo_dir}")
 
     if not kinds:
         sys.exit("ERROR: no structure files found under " + str(source))
