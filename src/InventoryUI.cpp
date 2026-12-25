@@ -1369,6 +1369,13 @@ void InventoryUI::addCraftItemIcon(float x, float y, float size, CraftItem item,
         addQuad(x, y, size, size, 1.0f, 1.0f, 1.0f, iconAlpha, true, r.u0, r.vTop, r.u1, r.vBottom);
         return;
     }
+    if (item == CraftItem::OakBoat || item == CraftItem::OakChestBoat) { // BOAT
+        const AtlasUvRect uv = TextureAtlasLayout::uiTileUv(static_cast<int>(
+            item == CraftItem::OakBoat ? UiTextureTile::Boat : UiTextureTile::ChestBoat));
+        addQuad(x, y, size, size, 1.0f, 1.0f, 1.0f, iconAlpha, true, uv.u0, uv.vTop, uv.u1,
+                uv.vBottom);
+        return;
+    }
     if (item == CraftItem::Minecart) {
         const AtlasUvRect icon =
             TextureAtlasLayout::uiTileUv(static_cast<int>(UiTextureTile::MinecartIcon));
@@ -1720,6 +1727,8 @@ void InventoryUI::addCraftItemIcon(float x, float y, float size, CraftItem item,
             : item == CraftItem::Compass      ? static_cast<UiTextureTile>(compassUiTile()) // MAPS
             : item == CraftItem::EmptyMap     ? UiTextureTile::EmptyMap                     // MAPS
             : item == CraftItem::FilledMap    ? UiTextureTile::FilledMap                    // MAPS
+            : item == CraftItem::OakChestBoat ? UiTextureTile::ChestBoat
+            : item == CraftItem::OakBoat      ? UiTextureTile::Boat // BOAT
             : item == CraftItem::Minecart     ? UiTextureTile::MinecartIcon                 // RAILS
             : item == CraftItem::TurtleScute  ? UiTextureTile::TurtleScute // TURTLE_SCUTE
             : item == CraftItem::LapisLazuli  ? UiTextureTile::LapisLazuli

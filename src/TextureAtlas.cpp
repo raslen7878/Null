@@ -1807,6 +1807,24 @@ bool patchUiAtlas(LoadedImage& atlas, const std::filesystem::path& directory) {
                            TextureAtlasLayout::UiColumns))
             std::cerr << "Could not add item texture '" << torchPath << "'\n";
     }
+    { // BOAT
+        LoadedImage boatIcon;
+        const auto boatPath = directory / "items" / "oak_boat.png";
+        if (!loadPngRgba(boatPath.string(), boatIcon) ||
+            !copyAtlasTile(atlas, boatIcon, static_cast<int>(UiTextureTile::Boat),
+                           TextureAtlasLayout::UiTileSize, TextureAtlasLayout::UiPadding,
+                           TextureAtlasLayout::UiColumns))
+            std::cerr << "Could not add boat item texture '" << boatPath << "'\n";
+    }
+    { // BOAT: with chest
+        LoadedImage icon;
+        const auto path = directory / "items" / "oak_chest_boat.png";
+        if (!loadPngRgba(path.string(), icon) ||
+            !copyAtlasTile(atlas, icon, static_cast<int>(UiTextureTile::ChestBoat),
+                           TextureAtlasLayout::UiTileSize, TextureAtlasLayout::UiPadding,
+                           TextureAtlasLayout::UiColumns))
+            std::cerr << "Could not add chest boat item texture '" << path << "'\n";
+    }
     {
         LoadedImage minecartIcon;
         const auto minecartPath = directory / "items" / "minecart.png";

@@ -174,7 +174,11 @@ int craftItemTile(CraftItem item) {
         return static_cast<int>(UiTextureTile::EnderPearl); // REDSTONE_ENDER_PEARL
     case CraftItem::ChestMinecart:                          // CHEST_MINECART
         return 320;
-    case CraftItem::Minecart:
+    case CraftItem::OakChestBoat:
+            return static_cast<int>(UiTextureTile::ChestBoat);
+        case CraftItem::OakBoat: // BOAT
+            return static_cast<int>(UiTextureTile::Boat);
+        case CraftItem::Minecart:
         return static_cast<int>(UiTextureTile::MinecartIcon); // RAILS
     case CraftItem::DriedKelp:
         return static_cast<int>(UiTextureTile::DriedKelp);

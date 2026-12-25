@@ -153,6 +153,7 @@ template <class Animal> bool animalIsBaby(const Animal&, long) {
 #include "entities/mobs/passive/wolf/Wolf.hpp"
 #include "entities/mobs/passive/wolf/WolfModel.hpp"
 #include "entities/vehicles/Minecart.hpp" // RAILS
+#include "entities/vehicles/Boat.hpp" // BOAT
 #include <unordered_map>                  // MOB_POOF
 #include <unordered_set>                  // SPIDER_LOOT
 
@@ -1000,6 +1001,8 @@ int main() {
         std::cerr << "Tadpole model unavailable\n"; // TADPOLE
     if (!MinecartModel::initialize())
         std::cerr << "Minecart model unavailable\n"; // RAILS
+    if (!BoatModel::initialize())
+        std::cerr << "Boat model unavailable\n"; // BOAT
     if (!DonkeyModel::initialize())
         std::cerr << "Donkey model unavailable\n";
     if (!SnowmanModel::initialize()) // SNOWMAN
@@ -1906,6 +1909,8 @@ int main() {
     Nautilus* riddenNautilus = nullptr; // NAUTILUS_RIDE
     bool nautilusDashKeyWasDown = false;
     Minecart* riddenMinecart = nullptr; // MINECART_RIDE
+    Boat* riddenBoat = nullptr; // BOAT
+    Boat* openBoat = nullptr;   // chest boat whose chest is on screen
     Minecart* openCart = nullptr;       // CHEST_MINECART: whose chest is on screen
     constexpr int CartChestY = -1000;   // a chest slot no real block can use
     Nautilus* nautilusScreen = nullptr; // NAUTILUS_SCREEN: the nautilus whose screen is open
@@ -2287,6 +2292,15 @@ int main() {
         }
         furnaceOpen = false;
         furnaceScreenBlock = Block::Furnace;
+        if (openBoat != nullptr) { // BOAT: copy the screen back into the boat
+            ChestState& shown = chests.open(0, CartChestY, 0);
+            for (const auto& entity : entityManager.entities())
+                if (entity.get() == openBoat && !entity->dying && !entity->dead)
+                    openBoat->cargo = shown;
+            shown = {}; // a destroyed boat has already dropped its cargo
+            chests.release(0, CartChestY, 0, inventory);
+            openBoat = nullptr;
+        }
         if (openCart != nullptr) { // CHEST_MINECART
             ChestState& shown = chests.open(0, CartChestY, 0);
             for (const auto& entity : entityManager.entities())
@@ -2822,6 +2836,8 @@ int main() {
                 (void)inventory.add(dyeItemOf(static_cast<DyeColor>(color)), 16);
             { // ANVIL: everything needed to test the anvil
                 (void)inventory.add(Block::AnvilState0, 4);
+                (void)inventory.add(CraftItem::OakBoat, 1); // BOAT
+                (void)inventory.add(CraftItem::OakChestBoat, 1);
                 (void)inventory.add(CraftItem::IronIngot, 64);
                 (void)inventory.addTool(ToolType::IronPickaxe, 20); // damaged: repair / merge
                 (void)inventory.addTool(ToolType::IronPickaxe, 60);
@@ -3252,7 +3268,7 @@ int main() {
                 statusEffects.active(EffectType::SlowFalling)); // REDSTONE_SLOW_FALLING
             // NAUTILUS_RIDE: the nautilus carries the rider, so the player does not
             // walk.
-            if (riddenNautilus == nullptr && riddenMinecart == nullptr) {
+            if (riddenNautilus == nullptr && riddenMinecart == nullptr && riddenBoat == nullptr) {
                 player.update(window, world, camera, deltaTime);
             }
             playerUpdated = true;
@@ -4178,7 +4194,7 @@ int main() {
                             continue;
                         const MobType kind = entity->mobType();
                         if (kind == MobType::Arrow || kind == MobType::LlamaSpit ||
-                            kind == MobType::Minecart || kind == MobType::Frogspawn) {
+                            kind == MobType::Minecart || kind == MobType::Boat || kind == MobType::Frogspawn) {
                             continue;
                         }
                         if (kind == MobType::Witch) // REDSTONE_WITCH: immune to potions
@@ -4208,7 +4224,7 @@ int main() {
                             continue;
                         const MobType kind = entity->mobType();
                         if (kind == MobType::Arrow || kind == MobType::LlamaSpit ||
-                            kind == MobType::Minecart || kind == MobType::Frogspawn ||
+                            kind == MobType::Minecart || kind == MobType::Boat || kind == MobType::Frogspawn ||
                             kind == MobType::Witch) {
                             continue;
                         }
@@ -4804,6 +4820,38 @@ int main() {
             else
                 closeScreens();
         }
+        if (openBoat != nullptr) { // BOAT: keep the boat up to date
+            bool alive = false;
+            for (const auto& entity : entityManager.entities())
+                if (entity.get() == openBoat && !entity->dying && !entity->dead)
+                    alive = true;
+            if (alive)
+                openBoat->cargo = chests.open(0, CartChestY, 0);
+            else
+                closeScreens();
+        }
+        if (riddenBoat != nullptr) { // BOAT: W/S paddle, A/D turn, left shift gets out
+            bool boatStillThere = false;
+            for (const auto& entity : entityManager.entities())
+                if (entity.get() == riddenBoat && !entity->dying && !entity->dead)
+                    boatStillThere = true;
+            if (!boatStillThere || glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS) {
+                if (boatStillThere) {
+                    const Vec3 p = riddenBoat->position;
+                    player.teleport({p.x, p.y + 0.8f, p.z});
+                }
+                player.setRiding(false);
+                riddenBoat = nullptr;
+            } else {
+                const auto held = [&](int key) {
+                    return !inventoryOpen && !craftingOpen && !signEditorOpen &&
+                           glfwGetKey(window, key) == GLFW_PRESS;
+                };
+                riddenBoat->setRiderInput(
+                    (held(GLFW_KEY_W) ? 1.0f : 0.0f) - (held(GLFW_KEY_S) ? 1.0f : 0.0f),
+                    (held(GLFW_KEY_D) ? 1.0f : 0.0f) - (held(GLFW_KEY_A) ? 1.0f : 0.0f));
+            }
+        }
         if (riddenMinecart != nullptr) {
             bool cartStillThere = false;
             for (const auto& entity : entityManager.entities()) {
@@ -4998,7 +5046,8 @@ int main() {
             for (const auto& entity : entityManager.entities()) {
                 if (entity->dead || entity->dying || entity->mobType() == MobType::LlamaSpit ||
                     entity->mobType() == MobType::Arrow ||
-                    entity->mobType() == MobType::Minecart) // MINECART_NO_DESPAWN
+                    entity->mobType() == MobType::Minecart ||
+                    entity->mobType() == MobType::Boat) // MINECART_NO_DESPAWN
                     continue;                               // SKELETON
                 const float dx = entity->position.x - despawnCenter.x;
                 const float dy = entity->position.y - despawnCenter.y;
@@ -5153,6 +5202,11 @@ int main() {
         if (riddenMinecart != nullptr) {
             const Vec3 cartPosition = riddenMinecart->position;
             player.teleport({cartPosition.x, cartPosition.y + 0.1f, cartPosition.z});
+            player.syncCamera(camera);
+        }
+        if (riddenBoat != nullptr) { // BOAT
+            const Vec3 boatPosition = riddenBoat->position;
+            player.teleport({boatPosition.x, boatPosition.y + 0.1f, boatPosition.z});
             player.syncCamera(camera);
         }
         if (riddenNautilus != nullptr) {
@@ -11331,6 +11385,7 @@ int main() {
         if (mobInFront && rightClicked && !inventoryOpen && !craftingOpen && !signEditorOpen &&
             !worldMouseBlockedUntilRelease && meleeTarget != nullptr &&
             meleeTarget->mobType() == MobType::Minecart && riddenMinecart == nullptr &&
+            riddenBoat == nullptr &&
             riddenNautilus == nullptr) {
             if (static_cast<Minecart*>(meleeTarget)->hasChest) { // CHEST_MINECART
                 openCart = static_cast<Minecart*>(meleeTarget);
@@ -11351,6 +11406,64 @@ int main() {
                 player.setRiding(true);
             }
             shearedSheep = true; // the click is used up
+        }
+        // BOAT: right click a boat to sit in it.
+        if (mobInFront && rightClicked && !inventoryOpen && !craftingOpen && !signEditorOpen &&
+            !worldMouseBlockedUntilRelease && meleeTarget != nullptr &&
+            meleeTarget->mobType() == MobType::Boat && riddenBoat == nullptr &&
+            riddenMinecart == nullptr && riddenNautilus == nullptr) {
+            Boat* boat = static_cast<Boat*>(meleeTarget);
+            if (boat->hasChest && glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS) {
+                openBoat = boat; // sneak + right click opens the chest
+                chestX = 0;
+                chestY = CartChestY;
+                chestZ = 0;
+                chests.open(chestX, chestY, chestZ) = boat->cargo;
+                barrelBlockOpened = false;
+                chestOpen = true;
+                craftingOpen = true;
+                craftingGridSize = 3;
+                recipeBook.close();
+                soundManager.playGlobalSound(MobSound::ChestOpen);
+                glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
+                firstMouse = true;
+            } else {
+                riddenBoat = boat;
+                player.setRiding(true);
+            }
+            shearedSheep = true; // the click is used up
+        }
+        // BOAT: place it on the first water or ground cell along the view (5 blocks).
+        else if (rightClicked && !inventoryOpen && !craftingOpen && !signEditorOpen &&
+                 !worldMouseBlockedUntilRelease && !mobInFront &&
+                 inventory.selectedStack().isCraftItem() &&
+                 (inventory.selectedStack().craftItem == CraftItem::OakBoat ||
+                  inventory.selectedStack().craftItem == CraftItem::OakChestBoat)) {
+            const Vec3 look = camera.forward();
+            for (float distance = 0.5f; distance <= 5.0f; distance += 0.1f) {
+                const int bx = static_cast<int>(std::floor(camera.position.x + look.x * distance));
+                const int by = static_cast<int>(std::floor(camera.position.y + look.y * distance));
+                const int bz = static_cast<int>(std::floor(camera.position.z + look.z * distance));
+                Block block = Block::Air;
+                if (!world.tryGetBlockAtWorld(bx, by, bz, block))
+                    break;
+                const bool water = isWaterBlock(block);
+                if (!water && !world.isSolidAtBlock(bx, by, bz))
+                    continue;
+                if (water || !world.isSolidAtBlock(bx, by + 1, bz)) {
+                    auto boat = std::make_unique<Boat>(
+                        Vec3{static_cast<float>(bx) + 0.5f,
+                             static_cast<float>(by) + (water ? 0.7f : 1.0f),
+                             static_cast<float>(bz) + 0.5f},
+                        std::atan2(look.x, look.z) * 57.2957795f);
+                    boat->hasChest =
+                        inventory.selectedStack().craftItem == CraftItem::OakChestBoat;
+                    entityManager.spawn(std::move(boat));
+                    inventory.remove(Inventory::MainSlotCount + inventory.selectedHotbar(), 1);
+                    shearedSheep = true;
+                }
+                break;
+            }
         }
         // NAUTILUS: a fish heals it (a pufferfish may tame it), a saddle equips a
         // tamed one, and a saddled one can be ridden. The click is used up like the
@@ -13931,6 +14044,10 @@ int main() {
         }
     }
     {
+        if (openBoat != nullptr) { // BOAT: don't save the screen's copy
+            chests.open(0, CartChestY, 0) = {};
+            chests.release(0, CartChestY, 0, inventory);
+        }
         if (openCart != nullptr) { // CHEST_MINECART: don't save the screen's copy
             chests.open(0, CartChestY, 0) = {};
             chests.release(0, CartChestY, 0, inventory);
@@ -14002,6 +14119,7 @@ int main() {
     FrogModel::shutdown();
     TadpoleModel::shutdown();  // TADPOLE
     MinecartModel::shutdown(); // RAILS
+    BoatModel::shutdown();     // BOAT
     DonkeyModel::shutdown();
     SnowmanModel::shutdown(); // SNOWMAN
     CatModel::shutdown(); // CAT

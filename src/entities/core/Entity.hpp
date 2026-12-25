@@ -59,6 +59,7 @@ enum class MobType {
     Pillager, // PILLAGER
     Cat, // CAT
     Snowman, // SNOWMAN
+    Boat, // BOAT
     Unknown
 };
 

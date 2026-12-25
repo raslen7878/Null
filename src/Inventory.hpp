@@ -350,7 +350,9 @@ enum class CraftItem : unsigned char {
     PumpkinPie = 234,
     RabbitStew = 235,
     Clock = 236,
-    Count = 237
+    OakBoat = 237, // BOAT
+    OakChestBoat = 238,
+    Count = 239
 };
 
 inline bool isValidCraftItem(CraftItem item) {

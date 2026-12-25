@@ -350,6 +350,8 @@ enum class UiTextureTile : int {
     PumpkinPie,
     RabbitStew,
     Clock,
+    ChestBoat = 1360,
+    Boat = 1361, // BOAT: the last UI slot
 };
 
 // BOW_ANIM: which picture the bow in the hand shows: 0 = at rest, 1..3 = being drawn.

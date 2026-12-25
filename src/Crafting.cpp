@@ -4711,6 +4711,12 @@ const ShapedRecipeTable& shapedRecipeTable() {
         addExtraItem("Minecart with Chest", // CHEST_MINECART
                      {itemIngredient(CraftItem::Minecart), itemIngredient(CraftItem::Chest)}, 2, 1,
                      {{1, 2, 0, 0, 0, 0, 0, 0, 0}}, CraftItem::ChestMinecart, 1, true);
+        addExtraItem("Oak Boat", // BOAT: any planks
+                     {itemIngredient(CraftItem::WoodenPlanks)}, 3, 2,
+                     {{1, 0, 1, 1, 1, 1, 0, 0, 0}}, CraftItem::OakBoat, 1);
+        addExtraItem("Oak Boat with Chest",
+                     {itemIngredient(CraftItem::Chest), itemIngredient(CraftItem::OakBoat)}, 1, 2,
+                     {{1, 2, 0, 0, 0, 0, 0, 0, 0}}, CraftItem::OakChestBoat, 1, true);
         addExtraItem("Sugar from Honey", {itemIngredient(CraftItem::HoneyBottle)}, 1, 1,
                      {{1, 0, 0, 0, 0, 0, 0, 0, 0}}, CraftItem::Sugar, 3, true);
         addExtraItem("Melon Seeds", {itemIngredient(CraftItem::MelonSlice)}, 1, 1, // MELON_STEMS

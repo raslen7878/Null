@@ -2463,6 +2463,10 @@ const char* craftItemDisplayName(CraftItem item) {
         return "Minecart with Chest";
     case CraftItem::Minecart:
         return "Minecart"; // RAILS
+    case CraftItem::OakChestBoat:
+        return "Oak Boat with Chest";
+    case CraftItem::OakBoat:
+        return "Oak Boat"; // BOAT
     case CraftItem::Beetroot:
         return "Beetroot"; // VILLAGER_TRADES
     case CraftItem::DriedKelp:
