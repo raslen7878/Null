@@ -365,7 +365,7 @@ inline int craftItemStackLimit(CraftItem item) {
     if (item == CraftItem::HoneyBottle)
         return 16; // HONEY_BOTTLE
     return (item >= CraftItem::HorseArmorLeather && item <= CraftItem::HorseArmorNetherite) ||
-                   item == CraftItem::FilledMap || item == CraftItem::EnchantedBook
+                   item == CraftItem::FilledMap || item == CraftItem::EnchantedBook || item == CraftItem::Trident /* REDSTONE_TRIDENT_ENCHANTS */
                ? 1
                : 64;
 }

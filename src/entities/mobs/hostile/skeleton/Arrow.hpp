@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint> // REDSTONE_TRIDENT_ENCHANTS
 
 #include "entities/core/Entity.hpp"
 
@@ -58,6 +59,18 @@ class Arrow : public Entity {
     bool isTrident() const {
         return trident;
     }
+    // REDSTONE_TRIDENT_ENCHANTS
+    void setTridentEnchants(int loyalty, int impaling) {
+        loyalty_ = static_cast<std::uint8_t>(loyalty);
+        impaling_ = static_cast<std::uint8_t>(impaling);
+    }
+    int loyaltyLevel() const {
+        return loyalty_;
+    }
+    int impalingLevel() const {
+        return impaling_;
+    }
+    float stuckSeconds{0.0f}; // seconds a Loyalty trident has been lying still
     // PROJECTILE_RULES: who shot it (MobType::Unknown = nobody) and how hard it hits a mob.
     void setShooter(MobType type, float damageToMobs = 0.0f) {
         shooter = type;
@@ -92,5 +105,7 @@ class Arrow : public Entity {
     bool hitTaken{false};
     bool slowing{false}; // REDSTONE_STRAY_ARROWS
     bool trident{false}; // REDSTONE_DROWNED_TRIDENT
+    std::uint8_t loyalty_{0}; // REDSTONE_TRIDENT_ENCHANTS
+    std::uint8_t impaling_{0};
     MobType shooter{MobType::Unknown}; // PROJECTILE_RULES
 };

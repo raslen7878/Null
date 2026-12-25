@@ -598,6 +598,23 @@ struct MobPotionState {
 static std::unordered_map<const Entity*, MobPotionState> g_mobPotion;
 
 static float g_tridentChargeSeconds = 0.0f; // REDSTONE_TRIDENT_CHARGE
+static float g_riptideSpinSeconds = 0.0f; // REDSTONE_TRIDENT_RIPTIDE
+static std::unordered_set<const Entity*> g_riptideHit; // REDSTONE_TRIDENT_RIPTIDE
+
+// REDSTONE_TRIDENT_ENCHANTS: gives a trident back, with its enchantments (the plain one stacks like any item).
+static bool returnTridentToPlayer(Inventory& inventory, int loyalty, int impaling) {
+    if (loyalty <= 0 && impaling <= 0)
+        return inventory.add(CraftItem::Trident, 1) == 0;
+    for (std::size_t slotIndex = 0; slotIndex < Inventory::SlotCount; ++slotIndex) {
+        if (!inventory.slot(slotIndex).empty())
+            continue;
+        ItemStack stack{Block::Air, 1, ToolType::None, 0, CraftItem::Trident};
+        stack.extraEnchantments[enchantmentIndex(EnchantmentId::Loyalty)] = static_cast<std::uint8_t>(loyalty);
+        stack.extraEnchantments[enchantmentIndex(EnchantmentId::Impaling)] = static_cast<std::uint8_t>(impaling);
+        return inventory.setSlot(slotIndex, stack);
+    }
+    return false;
+}
 
 int main() {
     if (glfwInit() != GLFW_TRUE) {
@@ -6282,9 +6299,16 @@ int main() {
                 const float adx = stuckArrow->position.x - camera.position.x;
                 const float adz = stuckArrow->position.z - camera.position.z;
                 const float ady = stuckArrow->position.y - (camera.position.y - 0.8f);
-                if (adx * adx + adz * adz + ady * ady > 2.0f * 2.0f)
+                bool loyaltyRecall = false; // REDSTONE_TRIDENT_ENCHANTS: a Loyalty trident flies back by itself
+                if (stuckArrow->isTrident() && stuckArrow->loyaltyLevel() > 0) {
+                    stuckArrow->stuckSeconds += deltaTime;
+                    loyaltyRecall = stuckArrow->stuckSeconds >= 2.2f - 0.5f * static_cast<float>(stuckArrow->loyaltyLevel());
+                }
+                if (!loyaltyRecall && adx * adx + adz * adz + ady * ady > 2.0f * 2.0f)
                     continue;
-                if (inventory.add(stuckArrow->isTrident() ? CraftItem::Trident : CraftItem::Arrow, 1) == 0) { // REDSTONE_TRIDENT_ITEM
+                if ((stuckArrow->isTrident()
+                         ? returnTridentToPlayer(inventory, stuckArrow->loyaltyLevel(), stuckArrow->impalingLevel())
+                         : inventory.add(CraftItem::Arrow, 1) == 0)) { /* REDSTONE_TRIDENT_ENCHANTS */ // REDSTONE_TRIDENT_ITEM
                     stuckArrow->collect();
                     soundManager.playGlobalSound(MobSound::ItemPickup);
                 }
@@ -6334,7 +6358,14 @@ int main() {
                                                shot->velocity.z * shot->velocity.z);
             const float pushX = horizontal > 0.01f ? shot->velocity.x / horizontal : 0.0f;
             const float pushZ = horizontal > 0.01f ? shot->velocity.z / horizontal : 0.0f;
-            const float arrowDamage = shot->damage();
+            float arrowDamage = shot->damage();
+            if (shot->isTrident() && shot->impalingLevel() > 0) { // REDSTONE_TRIDENT_ENCHANTS: +2.5 per level on aquatic targets
+                const Zombie* struckZombie = dynamic_cast<const Zombie*>(struck);
+                const Mob* struckMob = dynamic_cast<const Mob*>(struck);
+                if ((struckZombie != nullptr && struckZombie->isDrowned()) ||
+                    (struckMob != nullptr && struckMob->isInWater()))
+                    arrowDamage += 2.5f * static_cast<float>(shot->impalingLevel());
+            }
             if (arrowDamage > 2.0f) {
                 spawnDamageIndicators(
                     Vec3{struck->position.x, struck->position.y + struck->height * 0.5f,
@@ -6347,7 +6378,7 @@ int main() {
                 struck->hurt(arrowDamage, {pushX * 3.0f, 2.0f, pushZ * 3.0f}, shot->isPlayerShot());
             }
             if (shot->isTrident() && shot->isPlayerShot()) // REDSTONE_TRIDENT_ITEM: it comes back to the thrower
-                (void)inventory.add(CraftItem::Trident, 1);
+                (void)returnTridentToPlayer(inventory, shot->loyaltyLevel(), shot->impalingLevel()); /* REDSTONE_TRIDENT_ENCHANTS */
             shot->impact();
             if (shot->isPlayerShot()) { // PROJECTILE_RULES: only the player's shots give experience
             lastHitMob = struck; // kill experience, like a melee hit
@@ -10471,7 +10502,8 @@ int main() {
                             return stack.isTool() || stack.isArmor() ||
                                    (stack.isCraftItem() &&
                                     (stack.craftItem == CraftItem::Book ||
-                                     stack.craftItem == CraftItem::Bow)); // ENCHANT_EFFECTS
+                                     stack.craftItem == CraftItem::Bow ||
+                                     stack.craftItem == CraftItem::Trident)); // ENCHANT_EFFECTS /* REDSTONE_TRIDENT_ENCHANTS */
                         };
                         if (shiftDown && carried.empty()) {
                             // ENCHANT_SHIFT: shift-click on a table slot sends its stack back
@@ -10692,7 +10724,8 @@ int main() {
                             const bool enchantable =
                                 stack.isTool() || stack.isArmor() ||
                                 (stack.isCraftItem() && (stack.craftItem == CraftItem::Book ||
-                                                         stack.craftItem == CraftItem::Bow));
+                                                         stack.craftItem == CraftItem::Bow ||
+                                                         stack.craftItem == CraftItem::Trident)); /* REDSTONE_TRIDENT_ENCHANTS */
                             ItemStack& tableSlot = table.slots[isLapis ? 1 : 0];
                             int amount = 0;
                             if (isLapis && (tableSlot.empty() ||
@@ -11949,17 +11982,73 @@ int main() {
             if (tridentUsable && rightMouseDown) {
                 tridentChargeSeconds = std::min(tridentChargeSeconds + deltaTime, 1.0f);
             } else {
-                if (tridentUsable && tridentChargeSeconds >= 0.5f && inventory.remove(tridentSlot, 1)) {
+                // REDSTONE_TRIDENT_RIPTIDE: a Riptide trident is not thrown: it launches the player when it is wet
+                const int riptideLevel =
+                    tridentUsable ? tridentHeld.extraEnchantments[enchantmentIndex(EnchantmentId::Riptide)] : 0;
+                if (riptideLevel > 0 && tridentChargeSeconds >= 0.5f) {
+                    const int riptideX = static_cast<int>(std::floor(camera.position.x));
+                    const int riptideZ = static_cast<int>(std::floor(camera.position.z));
+                    bool riptideWet = player.inWater();
+                    if (!riptideWet && worldWeatherIntensity > 0.3f) {
+                        const BiomeType riptideBiome = world.biomeAtWorld(riptideX, riptideZ);
+                        const bool coldBiome =
+                            riptideBiome == BiomeType::SnowyPlains || riptideBiome == BiomeType::IceSpikes ||
+                            riptideBiome == BiomeType::SnowySlopes || riptideBiome == BiomeType::Grove ||
+                            riptideBiome == BiomeType::FrozenPeaks || riptideBiome == BiomeType::JaggedPeaks ||
+                            riptideBiome == BiomeType::FrozenOcean || riptideBiome == BiomeType::DeepFrozenOcean ||
+                            riptideBiome == BiomeType::FrozenRiver || riptideBiome == BiomeType::SnowyTaiga;
+                        bool openToSky = !coldBiome;
+                        const int riptideY = static_cast<int>(std::floor(camera.position.y));
+                        for (int up = 1; up < 64 && openToSky; ++up) {
+                            Block above = Block::Air;
+                            if (world.tryGetBlockAtWorld(riptideX, riptideY + up, riptideZ, above) &&
+                                above != Block::Air && !isPlantBlock(above) && !isWaterBlock(above))
+                                openToSky = false;
+                        }
+                        riptideWet = openToSky;
+                    }
+                    if (riptideWet) {
+                        const Vec3 look = camera.forward();
+                        const float launch = 8.0f + 6.0f * static_cast<float>(riptideLevel); // 14 / 20 / 26 blocks/s
+                        player.addImpulse({look.x * launch, std::max(look.y * launch, player.isGrounded() ? 3.0f : 0.0f),
+                                           look.z * launch});
+                        g_riptideSpinSeconds = 0.9f;
+                        g_riptideHit.clear();
+                        soundManager.playGlobalSound(MobSound::BowShoot);
+                    }
+                }
+                const int thrownLoyalty = tridentHeld.extraEnchantments[enchantmentIndex(EnchantmentId::Loyalty)]; // REDSTONE_TRIDENT_ENCHANTS
+                const int thrownImpaling = tridentHeld.extraEnchantments[enchantmentIndex(EnchantmentId::Impaling)];
+                if (tridentUsable && riptideLevel == 0 && tridentChargeSeconds >= 0.5f && inventory.remove(tridentSlot, 1)) { /* REDSTONE_TRIDENT_RIPTIDE */
                     const Vec3 f = camera.forward();
                     auto thrownTrident = std::make_unique<Arrow>(
                         Vec3{camera.position.x + f.x * 0.6f, camera.position.y - 0.1f + f.y * 0.6f,
                              camera.position.z + f.z * 0.6f},
                         Vec3{f.x * 32.0f, f.y * 32.0f, f.z * 32.0f}, true, 8.0f);
                     thrownTrident->setTrident(true);
+                    thrownTrident->setTridentEnchants(thrownLoyalty, thrownImpaling); // REDSTONE_TRIDENT_ENCHANTS
                     entityManager.spawn(std::move(thrownTrident));
                     soundManager.playGlobalSound(MobSound::BowShoot);
                 }
                 tridentChargeSeconds = 0.0f;
+            }
+        }
+        // REDSTONE_TRIDENT_RIPTIDE: spin attack, every mob touched while the launch lasts takes 8 damage once
+        if (g_riptideSpinSeconds > 0.0f) {
+            g_riptideSpinSeconds -= deltaTime;
+            const Vec3 spinCenter{player.position().x, player.position().y + 0.9f, player.position().z};
+            for (const auto& spinEntity : entityManager.entities()) {
+                Entity* touched = spinEntity.get();
+                if (touched->mobType() == MobType::Arrow || g_riptideHit.count(touched) != 0)
+                    continue;
+                const float sx = touched->position.x - spinCenter.x;
+                const float sz = touched->position.z - spinCenter.z;
+                const float sy = touched->position.y + touched->height * 0.5f - spinCenter.y;
+                if (sx * sx + sz * sz + sy * sy > 1.8f * 1.8f)
+                    continue;
+                g_riptideHit.insert(touched);
+                const Vec3 away = camera.forward();
+                touched->hurt(8.0f, {away.x * 4.0f, 3.0f, away.z * 4.0f}, true);
             }
         }
         // WOLF_BEG_SHAKE: wolves tilt their heads at a bone (wild) or at meat /

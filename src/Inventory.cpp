@@ -15,7 +15,8 @@ bool losesDurability(std::uint8_t unbreakingLevel) {
 }
 
 bool enchantableStack(const ItemStack& stack) {
-    return stack.isTool() || stack.isArmor() ||
+    return stack.isTool() || stack.isArmor()
+        || (stack.isCraftItem() && (stack.craftItem == CraftItem::Trident || stack.craftItem == CraftItem::Bow)) /* REDSTONE_TRIDENT_ENCHANTS */ ||
            (stack.isCraftItem() && stack.craftItem == CraftItem::EnchantedBook) ||
            (stack.isCraftItem() && stack.craftItem == CraftItem::FlintAndSteel);
 }

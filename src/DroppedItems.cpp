@@ -26,7 +26,9 @@ namespace {
 constexpr std::array<std::uint8_t, 8> Magic{{'M', 'V', 'D', 'R', 'O', 'P', '0', '1'}};
 constexpr std::uint32_t PreviousVersion = 4;
 constexpr std::uint32_t DimensionVersion = 5;
-constexpr std::uint32_t Version = 6;
+constexpr std::uint32_t LegacyEnchantVersion = 6;   // REDSTONE_TRIDENT_ENCHANTS: 7 (or 11) enchantment bytes
+constexpr std::uint32_t PreviousEnchantVersion = 7;   // REDSTONE_TRIDENT_RIPTIDE: 13 enchantment bytes
+constexpr std::uint32_t Version = 8;   // REDSTONE_TRIDENT_RIPTIDE: SavedEnchantmentSlots bytes
 constexpr std::uint32_t MaximumSavedItems = 100000;
 constexpr float ItemHalfSize = 0.16f;
 constexpr float ItemHalfHeight = 0.16f;
@@ -2921,6 +2923,7 @@ bool saveDroppedItems(const std::filesystem::path& worldDirectory,
         bytes.push_back(item.grounded ? 1U : 0U);
         bytes.push_back(item.netherDimension ? 1U : 0U);
         bytes.insert(bytes.end(), item.extraEnchantments.begin(), item.extraEnchantments.end());
+        bytes.insert(bytes.end(), SavedEnchantmentSlots - item.extraEnchantments.size(), 0); /* REDSTONE_TRIDENT_RIPTIDE */
     }
 
     std::error_code ec;
@@ -2990,7 +2993,7 @@ bool loadDroppedItems(const std::filesystem::path& worldDirectory, std::vector<D
     std::uint32_t count = 0;
     if (!read32(bytes, offset, version) || !read32(bytes, offset, count) ||
         (version != 1U && version != 2U && version != 3U && version != PreviousVersion &&
-         version != DimensionVersion && version != Version) ||
+         version != DimensionVersion && version != LegacyEnchantVersion && version != PreviousEnchantVersion && version != Version) /* REDSTONE_TRIDENT_ENCHANTS */ ||
         count > MaximumSavedItems ||
         bytes.size() != 16U + static_cast<std::size_t>(count) * (version == 1U                ? 34U
                                                                  : version == 2U              ? 35U
@@ -2998,7 +3001,10 @@ bool loadDroppedItems(const std::filesystem::path& worldDirectory, std::vector<D
                                                                  : version == PreviousVersion ? 45U
                                                                  : version == DimensionVersion
                                                                      ? 46U
-                                                                     : 53U)) {
+                                                                     : version == LegacyEnchantVersion
+                                                                           ? (bytes.size() == 16U + static_cast<std::size_t>(count) * 57U ? 57U : 53U)
+                                                                           : version == PreviousEnchantVersion ? 46U + 13U
+                                                                           : 46U + static_cast<unsigned>(SavedEnchantmentSlots))) /* REDSTONE_TRIDENT_RIPTIDE */ { /* REDSTONE_TRIDENT_ENCHANTS */
         error = "Unsupported dropped-item save version or count";
         return false;
     }
@@ -3076,13 +3082,20 @@ bool loadDroppedItems(const std::filesystem::path& worldDirectory, std::vector<D
             }
             item.netherDimension = bytes[offset++] != 0;
         }
-        if (version >= Version) {
-            if (offset + EnchantmentCount > bytes.size()) {
+        if (version >= LegacyEnchantVersion) { // REDSTONE_TRIDENT_ENCHANTS
+            const std::size_t savedEnchantments =
+                version == Version ? SavedEnchantmentSlots
+                                   : version == PreviousEnchantVersion ? 13U
+                                   : (bytes.size() == 16U + static_cast<std::size_t>(count) * 57U ? 11U : 7U);
+            if (offset + savedEnchantments > bytes.size()) {
                 error = "Truncated dropped-item enchantments";
                 return false;
             }
-            for (std::uint8_t& level : item.extraEnchantments)
-                level = bytes[offset++];
+            for (std::size_t slot = 0; slot < savedEnchantments; ++slot) {
+                const std::uint8_t level = bytes[offset++];
+                if (slot < item.extraEnchantments.size())
+                    item.extraEnchantments[slot] = level;
+            }
         }
         if (!validItem(item)) {
             error = "Invalid dropped-item type, count, or numeric state";

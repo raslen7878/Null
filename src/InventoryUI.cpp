@@ -155,8 +155,10 @@ std::string durabilityTooltip(const ItemStack& item) {
     if (item.mending)
         addLine("Mending");
     static constexpr const char* EnchantmentNames[] = {
-        "Fortune", "Silk Touch", "Sharpness", "Protection", "Power", "Fire Aspect", "Knockback"};
-    for (std::size_t index = 0; index < item.extraEnchantments.size(); ++index) {
+        "Fortune", "Silk Touch", "Sharpness", "Protection", "Power", "Fire Aspect", "Knockback",
+        "Feather Falling", "Flame", "Infinity", "Punch", "Loyalty", "Impaling", "Riptide"}; /* REDSTONE_TRIDENT_RIPTIDE */ // REDSTONE_TRIDENT_ENCHANTS
+    for (std::size_t index = 0; index < item.extraEnchantments.size() &&
+         index < sizeof(EnchantmentNames) / sizeof(EnchantmentNames[0]); ++index) { // REDSTONE_TRIDENT_ENCHANTS
         enchantment(EnchantmentNames[index], item.extraEnchantments[index]);
     }
     if (hasDurability) {
@@ -4056,6 +4058,20 @@ void InventoryUI::drawEnchantingTable(int width, int height, const Inventory& in
             return "Fire Aspect";
         case EnchantingChoice::SilkTouch:
             return "Silk Touch";
+        case EnchantingChoice::FeatherFalling:   // REDSTONE_TRIDENT_ENCHANTS
+            return "Feather Falling";
+        case EnchantingChoice::Flame:
+            return "Flame";
+        case EnchantingChoice::Infinity:
+            return "Infinity";
+        case EnchantingChoice::Punch:
+            return "Punch";
+        case EnchantingChoice::Loyalty:
+            return "Loyalty";
+        case EnchantingChoice::Impaling:
+            return "Impaling";
+        case EnchantingChoice::Riptide:   // REDSTONE_TRIDENT_RIPTIDE
+            return "Riptide";
         }
         return "Enchantment";
     };

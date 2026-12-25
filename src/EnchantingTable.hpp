@@ -9,7 +9,7 @@ enum class EnchantingChoice : std::uint8_t {
     Efficiency, Unbreaking, Fortune,
     Sharpness, Knockback, Power,   // melee / bow code (main.cpp)
     Protection, FireAspect, SilkTouch,   // SurvivalStats / Entity burning / BlockInteraction
-    FeatherFalling, Flame, Infinity, Punch   // fall damage / arrows (Arrow, main.cpp)
+    FeatherFalling, Flame, Infinity, Punch, Loyalty, Impaling, Riptide /* REDSTONE_TRIDENT_RIPTIDE */ /* REDSTONE_TRIDENT_ENCHANTS */   // fall damage / arrows (Arrow, main.cpp)
 };
 
 // One enchantment that an offer will add. Raise MaxOfferEnchantments when more

@@ -22,7 +22,8 @@ constexpr std::uint32_t LegacyEnchantVersion = 5;
 constexpr std::uint32_t EnchantVersion = 6;
 constexpr std::uint32_t PreviousCurrentVersion = 7;
 constexpr std::uint32_t BlockIdVersion = 8;
-constexpr std::uint32_t CurrentVersion = 9;
+constexpr std::uint32_t PreviousEnchantVersion = 9;   // REDSTONE_TRIDENT_RIPTIDE: 7 / 11 / 13 enchantment bytes per item
+constexpr std::uint32_t CurrentVersion = 10;   // REDSTONE_TRIDENT_RIPTIDE: SavedEnchantmentSlots bytes
 
 constexpr std::size_t HeaderSize = 8 + 4 + 4;
 constexpr std::size_t LegacyItemSize = 5;
@@ -32,7 +33,7 @@ constexpr std::size_t LegacyCurrentItemSize = 12;
 constexpr std::size_t EnchantItemSize = 14;
 constexpr std::size_t PreviousCurrentItemSize = 15;
 constexpr std::size_t BlockIdItemSize = 16;
-constexpr std::size_t CurrentItemSize = BlockIdItemSize + EnchantmentCount;
+constexpr std::size_t CurrentItemSize = BlockIdItemSize + SavedEnchantmentSlots; /* REDSTONE_TRIDENT_RIPTIDE */
 
 constexpr std::size_t LegacySize =
     HeaderSize + Inventory::SlotCount * LegacyItemSize + LegacyItemSize;
@@ -54,6 +55,18 @@ constexpr std::size_t PreviousCurrentSize =
     ArmorSlotCount * PreviousCurrentItemSize;
 constexpr std::size_t EnchantSize = HeaderSize + Inventory::SlotCount * EnchantItemSize +
                                     EnchantItemSize + ArmorSlotCount * EnchantItemSize;
+
+// REDSTONE_TRIDENT_RIPTIDE: a version 9 file has 7, 11 or 13 enchantment bytes per item; the file size tells which.
+constexpr std::size_t NoEnchantBytes = static_cast<std::size_t>(-1);
+std::size_t previousEnchantBytes(std::size_t fileSize) {
+    constexpr std::size_t itemsInFile = Inventory::SlotCount + 1 + ArmorSlotCount;
+    if (fileSize < HeaderSize || (fileSize - HeaderSize) % itemsInFile != 0)
+        return NoEnchantBytes;
+    const std::size_t perItem = (fileSize - HeaderSize) / itemsInFile;
+    if (perItem < BlockIdItemSize || perItem > BlockIdItemSize + SavedEnchantmentSlots)
+        return NoEnchantBytes;
+    return perItem - BlockIdItemSize;
+}
 
 void append32(std::vector<unsigned char>& data, std::uint32_t value) {
     for (unsigned shift = 0; shift < 32; shift += 8) {
@@ -100,10 +113,11 @@ void appendItem(std::vector<unsigned char>& data, const ItemStack& item) {
     data.push_back(item.mending ? 1U : 0U);
     data.push_back(item.efficiencyLevel);
     data.insert(data.end(), item.extraEnchantments.begin(), item.extraEnchantments.end());
+    data.insert(data.end(), SavedEnchantmentSlots - item.extraEnchantments.size(), 0); /* REDSTONE_TRIDENT_RIPTIDE */
 }
 
 bool readItem(const std::vector<unsigned char>& data, std::size_t& offset, std::uint32_t version,
-              ItemStack& item) {
+              std::size_t enchantBytes, ItemStack& item) { // REDSTONE_TRIDENT_RIPTIDE
     // Initialize every field, including fields absent in older versions.
     item = {};
 
@@ -172,11 +186,13 @@ bool readItem(const std::vector<unsigned char>& data, std::size_t& offset, std::
             return false;
         item.efficiencyLevel = data[offset++];
     }
-    if (version >= CurrentVersion) {
-        if (offset + EnchantmentCount > data.size())
+    if (version >= PreviousEnchantVersion) { // REDSTONE_TRIDENT_RIPTIDE
+        if (offset + enchantBytes > data.size())
             return false;
-        for (std::uint8_t& level : item.extraEnchantments) {
-            level = data[offset++];
+        for (std::size_t slot = 0; slot < enchantBytes; ++slot) {
+            const std::uint8_t level = data[offset++];
+            if (slot < item.extraEnchantments.size())
+                item.extraEnchantments[slot] = level;
         }
     }
 
@@ -187,6 +203,7 @@ bool validItemStack(const ItemStack& item) {
     const bool canEnchant = item.isTool() || item.isArmor() ||
                             (item.isCraftItem() && item.craftItem == CraftItem::EnchantedBook) ||
                             (item.isCraftItem() && item.craftItem == CraftItem::FlintAndSteel) ||
+                            (item.isCraftItem() && (item.craftItem == CraftItem::Trident || item.craftItem == CraftItem::Bow)) || /* REDSTONE_TRIDENT_RIPTIDE */
                             (item.isCraftItem() && item.craftItem == CraftItem::FilledMap); // MAPS
     const bool hasExtraEnchantments =
         std::any_of(item.extraEnchantments.begin(), item.extraEnchantments.end(),
@@ -271,6 +288,8 @@ bool validFileSizeForVersion(std::uint32_t version, std::size_t size) {
         return size == PreviousCurrentSize;
     case BlockIdVersion:
         return size == BlockIdSize;
+    case PreviousEnchantVersion:   // REDSTONE_TRIDENT_RIPTIDE
+        return previousEnchantBytes(size) != NoEnchantBytes;
     case CurrentVersion:
         return size == CurrentSize;
     default:
@@ -433,12 +452,14 @@ bool loadInventory(const std::filesystem::path& worldDirectory, Inventory& inven
         return false;
     }
 
+    const std::size_t savedEnchantBytes = // REDSTONE_TRIDENT_RIPTIDE
+        version == PreviousEnchantVersion ? previousEnchantBytes(bytes.size()) : SavedEnchantmentSlots;
     Inventory loaded;
 
     for (std::size_t i = 0; i < Inventory::SlotCount; ++i) {
         ItemStack item;
 
-        if (!readItem(bytes, offset, version, item) || !loaded.setSlot(i, item)) {
+        if (!readItem(bytes, offset, version, savedEnchantBytes, item) || !loaded.setSlot(i, item)) {
             error = "Invalid inventory slot data";
             return false;
         }
@@ -446,7 +467,7 @@ bool loadInventory(const std::filesystem::path& worldDirectory, Inventory& inven
 
     ItemStack loadedCarried;
 
-    if (!readItem(bytes, offset, version, loadedCarried) || !validItemStack(loadedCarried)) {
+    if (!readItem(bytes, offset, version, savedEnchantBytes, loadedCarried) || !validItemStack(loadedCarried)) {
         error = "Invalid carried stack data";
         return false;
     }
@@ -465,7 +486,7 @@ bool loadInventory(const std::filesystem::path& worldDirectory, Inventory& inven
             ItemStack item;
             const auto slot = static_cast<ArmorSlot>(i);
 
-            if (!readItem(bytes, offset, version, item) || !validEquippedArmor(item, slot) ||
+            if (!readItem(bytes, offset, version, savedEnchantBytes, item) || !validEquippedArmor(item, slot) ||
                 !loaded.setEquippedArmor(slot, item)) {
                 error = "Invalid equipped armor data";
                 return false;

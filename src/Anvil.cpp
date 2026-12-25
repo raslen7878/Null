@@ -9,7 +9,7 @@ constexpr int Total = AnvilMending + 1;
 using Levels = std::array<int, Total>;
 
 // Vanilla item multipliers, in EnchantmentId order, then Efficiency, Unbreaking, Mending.
-constexpr std::array<int, Total> Multiplier{{4, 8, 1, 1, 1, 4, 2, 2, 4, 8, 4, 1, 2, 4}};
+constexpr std::array<int, Total> Multiplier{{4, 8, 1, 1, 1, 4, 2, 2, 4, 8, 4, 2, 4, 4, 1, 2, 4}} /* REDSTONE_TRIDENT_RIPTIDE: Riptide 4 */ /* REDSTONE_TRIDENT_ENCHANTS: Loyalty 2, Impaling 4 */;
 
 Levels levelsOf(const AnvilItem& item) {
     Levels levels{};
@@ -30,7 +30,8 @@ int maximumLevel(int id) {
 bool conflicts(int a, int b) {
     const auto pair = [a, b](int x, int y) { return (a == x && b == y) || (a == y && b == x); };
     return pair(static_cast<int>(EnchantmentId::Fortune), static_cast<int>(EnchantmentId::SilkTouch))
-        || pair(static_cast<int>(EnchantmentId::Infinity), AnvilMending);
+        || pair(static_cast<int>(EnchantmentId::Infinity), AnvilMending)
+        || pair(static_cast<int>(EnchantmentId::Loyalty), static_cast<int>(EnchantmentId::Riptide)); /* REDSTONE_TRIDENT_RIPTIDE */
 }
 
 void finish(AnvilResult& result) {

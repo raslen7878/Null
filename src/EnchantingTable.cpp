@@ -37,7 +37,12 @@ constexpr Definition Definitions[] = {
     {EnchantingChoice::FeatherFalling, 4, 5, 5, 6, 11, 6},
     {EnchantingChoice::Flame, 1, 2, 20, 0, 50, 0},
     {EnchantingChoice::Infinity, 1, 1, 20, 0, 50, 0},
-    {EnchantingChoice::Punch, 2, 2, 12, 20, 37, 20}
+    {EnchantingChoice::Punch, 2, 2, 12, 20, 37, 20},
+    // REDSTONE_TRIDENT_ENCHANTS Loyalty: weight 5, cost 12 + 7 per level (to 50).  Impaling: weight 2, cost 1 + 8 per level (+20).
+    {EnchantingChoice::Loyalty, 3, 5, 12, 7, 50, 0},
+    {EnchantingChoice::Impaling, 5, 2, 1, 8, 21, 8},
+    // REDSTONE_TRIDENT_RIPTIDE: weight 2, cost 17 + 7 per level (to 50)
+    {EnchantingChoice::Riptide, 3, 2, 17, 7, 50, 0}
 };
 
 bool isBook(const ItemStack& item) {
@@ -55,6 +60,10 @@ bool isArmor(const ItemStack& item) { return item.isArmor(); }
 
 bool isBow(const ItemStack& item) {
     return item.isCraftItem() && item.craftItem == CraftItem::Bow;
+}
+
+bool isTrident(const ItemStack& item) {   // REDSTONE_TRIDENT_ENCHANTS
+    return item.isCraftItem() && item.craftItem == CraftItem::Trident;
 }
 
 bool isBoots(const ItemStack& item) {
@@ -106,7 +115,7 @@ bool isAxe(const ItemStack& item) {
 }
 
 int enchantability(const ItemStack& item) {
-    if (isBook(item) || isBow(item)) return 1;
+    if (isBook(item) || isBow(item) || isTrident(item)) return 1; /* REDSTONE_TRIDENT_ENCHANTS */
     if (item.isArmor()) {
         switch (item.armor) {
         case ArmorType::LeatherHelmet: case ArmorType::LeatherChestplate:
@@ -170,6 +179,10 @@ bool supports(const ItemStack& item, EnchantingChoice choice) {
     case EnchantingChoice::Infinity:
     case EnchantingChoice::Punch:
         return isBow(item);
+    case EnchantingChoice::Loyalty:   // REDSTONE_TRIDENT_ENCHANTS
+    case EnchantingChoice::Impaling:
+        case EnchantingChoice::Riptide:   // REDSTONE_TRIDENT_RIPTIDE
+            return isTrident(item);
     }
     return false;
 }
@@ -200,6 +213,12 @@ int currentLevel(const ItemStack& item, EnchantingChoice choice) {
         return item.extraEnchantments[enchantmentIndex(EnchantmentId::Infinity)];
     case EnchantingChoice::Punch:
         return item.extraEnchantments[enchantmentIndex(EnchantmentId::Punch)];
+    case EnchantingChoice::Loyalty:   // REDSTONE_TRIDENT_ENCHANTS
+        return item.extraEnchantments[enchantmentIndex(EnchantmentId::Loyalty)];
+    case EnchantingChoice::Impaling:
+        return item.extraEnchantments[enchantmentIndex(EnchantmentId::Impaling)];
+    case EnchantingChoice::Riptide:   // REDSTONE_TRIDENT_RIPTIDE
+        return item.extraEnchantments[enchantmentIndex(EnchantmentId::Riptide)];
     }
     return 0;
 }
@@ -236,7 +255,10 @@ bool compatible(EnchantingChoice first, EnchantingChoice second) {
     const bool fortuneAndSilk =
         (first == EnchantingChoice::Fortune && second == EnchantingChoice::SilkTouch)
         || (first == EnchantingChoice::SilkTouch && second == EnchantingChoice::Fortune);
-    return !fortuneAndSilk;
+    const bool loyaltyAndRiptide =   // REDSTONE_TRIDENT_RIPTIDE
+        (first == EnchantingChoice::Loyalty && second == EnchantingChoice::Riptide) ||
+        (first == EnchantingChoice::Riptide && second == EnchantingChoice::Loyalty);
+    return !fortuneAndSilk && !loyaltyAndRiptide;
 }
 
 // EnchantmentHelper.getAvailableEnchantmentResults: for each enchantment only the
@@ -349,6 +371,15 @@ void setEnchantmentLevel(ItemStack& item, const EnchantmentEntry& entry) {
     case EnchantingChoice::Punch:
         item.extraEnchantments[enchantmentIndex(EnchantmentId::Punch)] = level;
         break;
+    case EnchantingChoice::Loyalty:   // REDSTONE_TRIDENT_ENCHANTS
+        item.extraEnchantments[enchantmentIndex(EnchantmentId::Loyalty)] = level;
+        break;
+    case EnchantingChoice::Impaling:
+        item.extraEnchantments[enchantmentIndex(EnchantmentId::Impaling)] = level;
+        break;
+    case EnchantingChoice::Riptide:   // REDSTONE_TRIDENT_RIPTIDE
+        item.extraEnchantments[enchantmentIndex(EnchantmentId::Riptide)] = level;
+        break;
     }
 }
 
@@ -357,7 +388,7 @@ void setEnchantmentLevel(ItemStack& item, const EnchantmentEntry& entry) {
 std::array<EnchantmentOffer, 3> makeEnchantmentOffers(
     std::uint32_t seed, int bookshelfCount, const ItemStack& item) {
     std::array<EnchantmentOffer, 3> offers{};
-    if (item.empty() || (!item.isTool() && !item.isArmor() && !isBook(item) && !isBow(item))) return offers;
+    if (item.empty() || (!item.isTool() && !item.isArmor() && !isBook(item) && !isBow(item) && !isTrident(item))) return offers; /* REDSTONE_TRIDENT_ENCHANTS */
     const int bookshelves = std::clamp(bookshelfCount, 0, 15);
     const int enchantValue = enchantability(item);
     const auto baseSeed = static_cast<std::int32_t>(seed);
@@ -430,6 +461,7 @@ bool applyEnchantmentOffer(ItemStack& item, const EnchantmentOffer& offer) {
         consider(EnchantmentEntry{offer.choice, offer.enchantmentLevel});
     }
     if (pendingCount == 0) return false;
+    if (isTrident(item) && item.count != 1) return false;   // REDSTONE_TRIDENT_ENCHANTS: one trident per stack
 
     const bool regularBook = item.isCraftItem() && item.craftItem == CraftItem::Book;
     if (regularBook) {
@@ -449,7 +481,7 @@ bool canReceiveEnchantment(const ItemStack& item, int bit) {
         EnchantingChoice::Fortune, EnchantingChoice::SilkTouch, EnchantingChoice::Sharpness,
         EnchantingChoice::Protection, EnchantingChoice::Power, EnchantingChoice::FireAspect,
         EnchantingChoice::Knockback, EnchantingChoice::FeatherFalling, EnchantingChoice::Flame,
-        EnchantingChoice::Infinity, EnchantingChoice::Punch, EnchantingChoice::Efficiency,
+        EnchantingChoice::Infinity, EnchantingChoice::Punch, EnchantingChoice::Loyalty, EnchantingChoice::Impaling, EnchantingChoice::Riptide, /* REDSTONE_TRIDENT_ENCHANTS */ EnchantingChoice::Efficiency,
         EnchantingChoice::Unbreaking};
     constexpr int count = static_cast<int>(sizeof(order) / sizeof(order[0]));
     if (bit >= 0 && bit < count) return supports(item, order[bit]);
