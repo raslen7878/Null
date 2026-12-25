@@ -1,0 +1,476 @@
+diff --git a/src/Crafting.cpp b/src/Crafting.cpp
+index 29a9fd5..fff4f39 100644
+--- a/src/Crafting.cpp
++++ b/src/Crafting.cpp
+@@ -4711,6 +4711,9 @@ const ShapedRecipeTable& shapedRecipeTable() {
+         addExtraItem("Minecart with Chest", // CHEST_MINECART
+                      {itemIngredient(CraftItem::Minecart), itemIngredient(CraftItem::Chest)}, 2, 1,
+                      {{1, 2, 0, 0, 0, 0, 0, 0, 0}}, CraftItem::ChestMinecart, 1, true);
++        addExtraItem("Oak Boat", // BOAT: any planks
++                     {itemIngredient(CraftItem::WoodenPlanks)}, 3, 2,
++                     {{1, 0, 1, 1, 1, 1, 0, 0, 0}}, CraftItem::OakBoat, 1);
+         addExtraItem("Sugar from Honey", {itemIngredient(CraftItem::HoneyBottle)}, 1, 1,
+                      {{1, 0, 0, 0, 0, 0, 0, 0, 0}}, CraftItem::Sugar, 3, true);
+         addExtraItem("Melon Seeds", {itemIngredient(CraftItem::MelonSlice)}, 1, 1, // MELON_STEMS
+diff --git a/src/DroppedItems.cpp b/src/DroppedItems.cpp
+index 1c43f74..5fd52fa 100644
+--- a/src/DroppedItems.cpp
++++ b/src/DroppedItems.cpp
+@@ -174,7 +174,9 @@ int craftItemTile(CraftItem item) {
+         return static_cast<int>(UiTextureTile::EnderPearl); // REDSTONE_ENDER_PEARL
+     case CraftItem::ChestMinecart:                          // CHEST_MINECART
+         return 320;
+-    case CraftItem::Minecart:
++    case CraftItem::OakBoat: // BOAT
++            return static_cast<int>(UiTextureTile::Boat);
++        case CraftItem::Minecart:
+         return static_cast<int>(UiTextureTile::MinecartIcon); // RAILS
+     case CraftItem::DriedKelp:
+         return static_cast<int>(UiTextureTile::DriedKelp);
+diff --git a/src/HandRenderer.hpp b/src/HandRenderer.hpp
+index ffee87d..9402b2c 100644
+--- a/src/HandRenderer.hpp
++++ b/src/HandRenderer.hpp
+@@ -868,7 +868,9 @@ class HandRenderer {
+                 return static_cast<int>(UiTextureTile::FilledMap); // MAPS
+             case CraftItem::ChestMinecart:                         // CHEST_MINECART
+                 return 320;
+-            case CraftItem::Minecart:
++            case CraftItem::OakBoat: // BOAT
++            return static_cast<int>(UiTextureTile::Boat);
++        case CraftItem::Minecart:
+                 return static_cast<int>(UiTextureTile::MinecartIcon); // RAILS
+             case CraftItem::TurtleScute:
+                 return static_cast<int>(UiTextureTile::TurtleScute); // TURTLE_SCUTE
+diff --git a/src/Inventory.cpp b/src/Inventory.cpp
+index 0370059..0cd074a 100644
+--- a/src/Inventory.cpp
++++ b/src/Inventory.cpp
+@@ -2463,6 +2463,8 @@ const char* craftItemDisplayName(CraftItem item) {
+         return "Minecart with Chest";
+     case CraftItem::Minecart:
+         return "Minecart"; // RAILS
++    case CraftItem::OakBoat:
++        return "Oak Boat"; // BOAT
+     case CraftItem::Beetroot:
+         return "Beetroot"; // VILLAGER_TRADES
+     case CraftItem::DriedKelp:
+diff --git a/src/Inventory.hpp b/src/Inventory.hpp
+index b6bff9e..4a5b0c3 100644
+--- a/src/Inventory.hpp
++++ b/src/Inventory.hpp
+@@ -350,7 +350,8 @@ enum class CraftItem : unsigned char {
+     PumpkinPie = 234,
+     RabbitStew = 235,
+     Clock = 236,
+-    Count = 237
++    OakBoat = 237, // BOAT
++    Count = 238
+ };
+ 
+ inline bool isValidCraftItem(CraftItem item) {
+diff --git a/src/InventoryUI.cpp b/src/InventoryUI.cpp
+index 5afe3a5..e2865c7 100644
+--- a/src/InventoryUI.cpp
++++ b/src/InventoryUI.cpp
+@@ -1369,6 +1369,13 @@ void InventoryUI::addCraftItemIcon(float x, float y, float size, CraftItem item,
+         addQuad(x, y, size, size, 1.0f, 1.0f, 1.0f, iconAlpha, true, r.u0, r.vTop, r.u1, r.vBottom);
+         return;
+     }
++    if (item == CraftItem::OakBoat) { // BOAT
++        const AtlasUvRect uv =
++            TextureAtlasLayout::uiTileUv(static_cast<int>(UiTextureTile::Boat));
++        addQuad(x, y, size, size, 1.0f, 1.0f, 1.0f, iconAlpha, true, uv.u0, uv.vTop, uv.u1,
++                uv.vBottom);
++        return;
++    }
+     if (item == CraftItem::Minecart) {
+         const AtlasUvRect icon =
+             TextureAtlasLayout::uiTileUv(static_cast<int>(UiTextureTile::MinecartIcon));
+@@ -1720,6 +1727,7 @@ void InventoryUI::addCraftItemIcon(float x, float y, float size, CraftItem item,
+             : item == CraftItem::Compass      ? static_cast<UiTextureTile>(compassUiTile()) // MAPS
+             : item == CraftItem::EmptyMap     ? UiTextureTile::EmptyMap                     // MAPS
+             : item == CraftItem::FilledMap    ? UiTextureTile::FilledMap                    // MAPS
++            : item == CraftItem::OakBoat      ? UiTextureTile::Boat // BOAT
+             : item == CraftItem::Minecart     ? UiTextureTile::MinecartIcon                 // RAILS
+             : item == CraftItem::TurtleScute  ? UiTextureTile::TurtleScute // TURTLE_SCUTE
+             : item == CraftItem::LapisLazuli  ? UiTextureTile::LapisLazuli
+diff --git a/src/TextureAtlas.cpp b/src/TextureAtlas.cpp
+index ff0e040..6d1474f 100644
+--- a/src/TextureAtlas.cpp
++++ b/src/TextureAtlas.cpp
+@@ -1807,6 +1807,15 @@ bool patchUiAtlas(LoadedImage& atlas, const std::filesystem::path& directory) {
+                            TextureAtlasLayout::UiColumns))
+             std::cerr << "Could not add item texture '" << torchPath << "'\n";
+     }
++    { // BOAT
++        LoadedImage boatIcon;
++        const auto boatPath = directory / "items" / "oak_boat.png";
++        if (!loadPngRgba(boatPath.string(), boatIcon) ||
++            !copyAtlasTile(atlas, boatIcon, static_cast<int>(UiTextureTile::Boat),
++                           TextureAtlasLayout::UiTileSize, TextureAtlasLayout::UiPadding,
++                           TextureAtlasLayout::UiColumns))
++            std::cerr << "Could not add boat item texture '" << boatPath << "'\n";
++    }
+     {
+         LoadedImage minecartIcon;
+         const auto minecartPath = directory / "items" / "minecart.png";
+diff --git a/src/TextureAtlas.hpp b/src/TextureAtlas.hpp
+index c6541cd..62a1106 100644
+--- a/src/TextureAtlas.hpp
++++ b/src/TextureAtlas.hpp
+@@ -350,6 +350,7 @@ enum class UiTextureTile : int {
+     PumpkinPie,
+     RabbitStew,
+     Clock,
++    Boat = 1361, // BOAT: the last UI slot
+ };
+ 
+ // BOW_ANIM: which picture the bow in the hand shows: 0 = at rest, 1..3 = being drawn.
+diff --git a/src/entities/core/Entity.hpp b/src/entities/core/Entity.hpp
+index 1e6517a..36d02e7 100644
+--- a/src/entities/core/Entity.hpp
++++ b/src/entities/core/Entity.hpp
+@@ -59,6 +59,7 @@ enum class MobType {
+     Pillager, // PILLAGER
+     Cat, // CAT
+     Snowman, // SNOWMAN
++    Boat, // BOAT
+     Unknown
+ };
+ 
+diff --git a/src/entities/vehicles/Boat.cpp b/src/entities/vehicles/Boat.cpp
+new file mode 100644
+index 0000000..f3bd9a2
+--- /dev/null
++++ b/src/entities/vehicles/Boat.cpp
+@@ -0,0 +1,115 @@
++#include "entities/vehicles/Boat.hpp"
++
++#include "World.hpp"
++#include "entities/render/SkinModel.hpp"
++
++#include <algorithm>
++#include <array>
++#include <cmath>
++#include <iostream>
++#include <memory>
++#include <vector>
++
++namespace BoatModel {
++namespace {
++std::unique_ptr<SkinModel> model;
++} // namespace
++bool initialize() {
++    // Vanilla boat boxes; +Z is the driving direction. Order: floor, front, back, right, left.
++    std::vector<ModelPart> parts{
++        ModelPart{{0, 1.5f, 0}, {-14, -8, -1.5f}, {14, 8, 1.5f}, 0, 0},
++        ModelPart{{0, 6, 14}, {-8, -3, -1}, {8, 3, 1}, 0, 27},
++        ModelPart{{0, 6, -14}, {-9, -3, -1}, {9, 3, 1}, 0, 19},
++        ModelPart{{9, 6, 0}, {-14, -3, -1}, {14, 3, 1}, 0, 35},
++        ModelPart{{-9, 6, 0}, {-14, -3, -1}, {14, 3, 1}, 0, 43}};
++    model = std::make_unique<SkinModel>("assets/textures/entity/boat/oak.png", std::move(parts),
++                                        1.0f / 16.0f);
++    if (!model->isValid()) {
++        std::cerr << "Could not load boat entity texture\n";
++        model.reset();
++    }
++    return model != nullptr;
++}
++void shutdown() {
++    model.reset();
++}
++} // namespace BoatModel
++
++Boat::Boat(Vec3 feet, float yawDegrees) : Entity(feet, 1.375f, 0.56f, 4.0f) {
++    yaw = yawDegrees;
++}
++
++void Boat::onHurt(bool died) {
++    wobble = 0.6f;
++    if (died)
++        pendingDrops.push_back(
++            ItemStack{Block::Air, 1, ToolType::None, 0, CraftItem::OakBoat});
++}
++
++void Boat::update(World& world, Vec3, float deltaTime) {
++    const float dt = std::clamp(deltaTime, 0.0f, 0.05f);
++    const auto cellOf = [](float value) { return static_cast<int>(std::floor(value)); };
++    if (!world.isChunkLoadedAt(cellOf(position.x), cellOf(position.z)))
++        return;
++    wobble = std::max(0.0f, wobble - dt);
++    const auto waterAt = [&](int y) {
++        Block block = Block::Air;
++        return world.tryGetBlockAtWorld(cellOf(position.x), y, cellOf(position.z), block) &&
++               isWaterBlock(block);
++    };
++
++    // Vertical: rise when submerged, rest slightly below the surface, otherwise fall.
++    bool floating = false;
++    const int cell = cellOf(position.y + 0.4f);
++    if (waterAt(cell)) {
++        floating = true;
++        velocity.y = 0.0f;
++        position.y += 1.5f * dt;
++    } else if (waterAt(cell - 1)) {
++        floating = true;
++        velocity.y = 0.0f;
++        const float rest = static_cast<float>(cell - 1) + 0.7f;
++        position.y += std::clamp(rest - position.y, -2.0f * dt, 2.0f * dt);
++    } else {
++        velocity.y -= 18.0f * dt;
++        const float next = position.y + velocity.y * dt;
++        if (world.isSolidAtBlock(cellOf(position.x), cellOf(next), cellOf(position.z))) {
++            position.y = static_cast<float>(cellOf(next)) + 1.0f;
++            velocity.y = 0.0f;
++        } else {
++            position.y = next;
++        }
++    }
++
++    yaw -= turn * 90.0f * dt;
++    speed += throttle * (throttle > 0.0f ? 6.0f : 3.0f) * dt;
++    speed *= std::pow(floating ? 0.5f : 0.02f, dt);
++    speed = std::clamp(speed, -2.0f, floating ? 8.0f : 0.6f);
++
++    const float dx = std::sin(yaw / 57.2957795f);
++    const float dz = std::cos(yaw / 57.2957795f);
++    velocity.x = dx * speed;
++    velocity.z = dz * speed;
++    const float reach = speed >= 0.0f ? 0.9f : -0.9f; // bow or stern
++    const float nextX = position.x + velocity.x * dt;
++    const float nextZ = position.z + velocity.z * dt;
++    if (world.isSolidAtBlock(cellOf(nextX + dx * reach), cellOf(position.y + 0.35f),
++                             cellOf(nextZ + dz * reach))) {
++        speed = 0.0f;
++        velocity.x = 0.0f;
++        velocity.z = 0.0f;
++    } else {
++        position.x = nextX;
++        position.z = nextZ;
++    }
++}
++
++void Boat::draw(GLuint shaderProgram) const {
++    if (!BoatModel::model)
++        return;
++    constexpr std::array<float, 5> angles{90.0f, 0.0f, 0.0f, 0.0f, 0.0f};
++    constexpr std::array<float, 5> turns{90.0f, 180.0f, 0.0f, -90.0f, 90.0f};
++    const float roll = 20.0f * wobble * std::sin((0.6f - wobble) * 30.0f);
++    BoatModel::model->draw(shaderProgram, position, yaw, angles.data(), angles.size(), 0.0f, roll,
++                           turns.data(), nullptr, 0.0f);
++}
+diff --git a/src/entities/vehicles/Boat.hpp b/src/entities/vehicles/Boat.hpp
+new file mode 100644
+index 0000000..9675f4a
+--- /dev/null
++++ b/src/entities/vehicles/Boat.hpp
+@@ -0,0 +1,32 @@
++#pragma once
++
++#include "entities/core/Entity.hpp"
++
++class SkinModel;
++namespace BoatModel {
++bool initialize(); // needs the OpenGL context
++void shutdown();
++} // namespace BoatModel
++
++// BOAT: floats on water, is paddled with W/S and turned with A/D, barely moves on land.
++class Boat final : public Entity {
++  public:
++    Boat(Vec3 position, float yawDegrees);
++    void update(World& world, Vec3 playerPosition, float deltaTime) override;
++    void draw(GLuint shaderProgram) const override;
++    MobType mobType() const override {
++        return MobType::Boat;
++    }
++    void onHurt(bool died) override;
++    // throttle: +1 forward, -1 backward. turn: +1 right, -1 left.
++    void setRiderInput(float throttleInput, float turnInput) {
++        throttle = throttleInput;
++        turn = turnInput;
++    }
++
++  private:
++    float throttle{0.0f};
++    float turn{0.0f};
++    float speed{0.0f};
++    float wobble{0.0f};
++};
+diff --git a/src/main.cpp b/src/main.cpp
+index 85fa950..d4f4435 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -153,6 +153,7 @@ template <class Animal> bool animalIsBaby(const Animal&, long) {
+ #include "entities/mobs/passive/wolf/Wolf.hpp"
+ #include "entities/mobs/passive/wolf/WolfModel.hpp"
+ #include "entities/vehicles/Minecart.hpp" // RAILS
++#include "entities/vehicles/Boat.hpp" // BOAT
+ #include <unordered_map>                  // MOB_POOF
+ #include <unordered_set>                  // SPIDER_LOOT
+ 
+@@ -1000,6 +1001,8 @@ int main() {
+         std::cerr << "Tadpole model unavailable\n"; // TADPOLE
+     if (!MinecartModel::initialize())
+         std::cerr << "Minecart model unavailable\n"; // RAILS
++    if (!BoatModel::initialize())
++        std::cerr << "Boat model unavailable\n"; // BOAT
+     if (!DonkeyModel::initialize())
+         std::cerr << "Donkey model unavailable\n";
+     if (!SnowmanModel::initialize()) // SNOWMAN
+@@ -1906,6 +1909,7 @@ int main() {
+     Nautilus* riddenNautilus = nullptr; // NAUTILUS_RIDE
+     bool nautilusDashKeyWasDown = false;
+     Minecart* riddenMinecart = nullptr; // MINECART_RIDE
++    Boat* riddenBoat = nullptr; // BOAT
+     Minecart* openCart = nullptr;       // CHEST_MINECART: whose chest is on screen
+     constexpr int CartChestY = -1000;   // a chest slot no real block can use
+     Nautilus* nautilusScreen = nullptr; // NAUTILUS_SCREEN: the nautilus whose screen is open
+@@ -2822,6 +2826,7 @@ int main() {
+                 (void)inventory.add(dyeItemOf(static_cast<DyeColor>(color)), 16);
+             { // ANVIL: everything needed to test the anvil
+                 (void)inventory.add(Block::AnvilState0, 4);
++                (void)inventory.add(CraftItem::OakBoat, 1); // BOAT
+                 (void)inventory.add(CraftItem::IronIngot, 64);
+                 (void)inventory.addTool(ToolType::IronPickaxe, 20); // damaged: repair / merge
+                 (void)inventory.addTool(ToolType::IronPickaxe, 60);
+@@ -3252,7 +3257,7 @@ int main() {
+                 statusEffects.active(EffectType::SlowFalling)); // REDSTONE_SLOW_FALLING
+             // NAUTILUS_RIDE: the nautilus carries the rider, so the player does not
+             // walk.
+-            if (riddenNautilus == nullptr && riddenMinecart == nullptr) {
++            if (riddenNautilus == nullptr && riddenMinecart == nullptr && riddenBoat == nullptr) {
+                 player.update(window, world, camera, deltaTime);
+             }
+             playerUpdated = true;
+@@ -4178,7 +4183,7 @@ int main() {
+                             continue;
+                         const MobType kind = entity->mobType();
+                         if (kind == MobType::Arrow || kind == MobType::LlamaSpit ||
+-                            kind == MobType::Minecart || kind == MobType::Frogspawn) {
++                            kind == MobType::Minecart || kind == MobType::Boat || kind == MobType::Frogspawn) {
+                             continue;
+                         }
+                         if (kind == MobType::Witch) // REDSTONE_WITCH: immune to potions
+@@ -4208,7 +4213,7 @@ int main() {
+                             continue;
+                         const MobType kind = entity->mobType();
+                         if (kind == MobType::Arrow || kind == MobType::LlamaSpit ||
+-                            kind == MobType::Minecart || kind == MobType::Frogspawn ||
++                            kind == MobType::Minecart || kind == MobType::Boat || kind == MobType::Frogspawn ||
+                             kind == MobType::Witch) {
+                             continue;
+                         }
+@@ -4804,6 +4809,28 @@ int main() {
+             else
+                 closeScreens();
+         }
++        if (riddenBoat != nullptr) { // BOAT: W/S paddle, A/D turn, left shift gets out
++            bool boatStillThere = false;
++            for (const auto& entity : entityManager.entities())
++                if (entity.get() == riddenBoat && !entity->dying && !entity->dead)
++                    boatStillThere = true;
++            if (!boatStillThere || glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS) {
++                if (boatStillThere) {
++                    const Vec3 p = riddenBoat->position;
++                    player.teleport({p.x, p.y + 0.8f, p.z});
++                }
++                player.setRiding(false);
++                riddenBoat = nullptr;
++            } else {
++                const auto held = [&](int key) {
++                    return !inventoryOpen && !craftingOpen && !signEditorOpen &&
++                           glfwGetKey(window, key) == GLFW_PRESS;
++                };
++                riddenBoat->setRiderInput(
++                    (held(GLFW_KEY_W) ? 1.0f : 0.0f) - (held(GLFW_KEY_S) ? 1.0f : 0.0f),
++                    (held(GLFW_KEY_D) ? 1.0f : 0.0f) - (held(GLFW_KEY_A) ? 1.0f : 0.0f));
++            }
++        }
+         if (riddenMinecart != nullptr) {
+             bool cartStillThere = false;
+             for (const auto& entity : entityManager.entities()) {
+@@ -4998,7 +5025,8 @@ int main() {
+             for (const auto& entity : entityManager.entities()) {
+                 if (entity->dead || entity->dying || entity->mobType() == MobType::LlamaSpit ||
+                     entity->mobType() == MobType::Arrow ||
+-                    entity->mobType() == MobType::Minecart) // MINECART_NO_DESPAWN
++                    entity->mobType() == MobType::Minecart ||
++                    entity->mobType() == MobType::Boat) // MINECART_NO_DESPAWN
+                     continue;                               // SKELETON
+                 const float dx = entity->position.x - despawnCenter.x;
+                 const float dy = entity->position.y - despawnCenter.y;
+@@ -5155,6 +5183,11 @@ int main() {
+             player.teleport({cartPosition.x, cartPosition.y + 0.1f, cartPosition.z});
+             player.syncCamera(camera);
+         }
++        if (riddenBoat != nullptr) { // BOAT
++            const Vec3 boatPosition = riddenBoat->position;
++            player.teleport({boatPosition.x, boatPosition.y + 0.1f, boatPosition.z});
++            player.syncCamera(camera);
++        }
+         if (riddenNautilus != nullptr) {
+             // The rider sits on top of the nautilus.
+             const Vec3 ridePosition = riddenNautilus->position;
+@@ -11331,6 +11364,7 @@ int main() {
+         if (mobInFront && rightClicked && !inventoryOpen && !craftingOpen && !signEditorOpen &&
+             !worldMouseBlockedUntilRelease && meleeTarget != nullptr &&
+             meleeTarget->mobType() == MobType::Minecart && riddenMinecart == nullptr &&
++            riddenBoat == nullptr &&
+             riddenNautilus == nullptr) {
+             if (static_cast<Minecart*>(meleeTarget)->hasChest) { // CHEST_MINECART
+                 openCart = static_cast<Minecart*>(meleeTarget);
+@@ -11352,6 +11386,44 @@ int main() {
+             }
+             shearedSheep = true; // the click is used up
+         }
++        // BOAT: right click a boat to sit in it.
++        if (mobInFront && rightClicked && !inventoryOpen && !craftingOpen && !signEditorOpen &&
++            !worldMouseBlockedUntilRelease && meleeTarget != nullptr &&
++            meleeTarget->mobType() == MobType::Boat && riddenBoat == nullptr &&
++            riddenMinecart == nullptr && riddenNautilus == nullptr) {
++            // an empty rider input until the next frame reads the keys
++            riddenBoat = static_cast<Boat*>(meleeTarget);
++            player.setRiding(true);
++            shearedSheep = true; // the click is used up
++        }
++        // BOAT: place it on the first water or ground cell along the view (5 blocks).
++        else if (rightClicked && !inventoryOpen && !craftingOpen && !signEditorOpen &&
++                 !worldMouseBlockedUntilRelease && !mobInFront &&
++                 inventory.selectedStack().isCraftItem() &&
++                 inventory.selectedStack().craftItem == CraftItem::OakBoat) {
++            const Vec3 look = camera.forward();
++            for (float distance = 0.5f; distance <= 5.0f; distance += 0.1f) {
++                const int bx = static_cast<int>(std::floor(camera.position.x + look.x * distance));
++                const int by = static_cast<int>(std::floor(camera.position.y + look.y * distance));
++                const int bz = static_cast<int>(std::floor(camera.position.z + look.z * distance));
++                Block block = Block::Air;
++                if (!world.tryGetBlockAtWorld(bx, by, bz, block))
++                    break;
++                const bool water = isWaterBlock(block);
++                if (!water && !world.isSolidAtBlock(bx, by, bz))
++                    continue;
++                if (water || !world.isSolidAtBlock(bx, by + 1, bz)) {
++                    entityManager.spawn(std::make_unique<Boat>(
++                        Vec3{static_cast<float>(bx) + 0.5f,
++                             static_cast<float>(by) + (water ? 0.7f : 1.0f),
++                             static_cast<float>(bz) + 0.5f},
++                        std::atan2(look.x, look.z) * 57.2957795f));
++                    inventory.remove(Inventory::MainSlotCount + inventory.selectedHotbar(), 1);
++                    shearedSheep = true;
++                }
++                break;
++            }
++        }
+         // NAUTILUS: a fish heals it (a pufferfish may tame it), a saddle equips a
+         // tamed one, and a saddled one can be ridden. The click is used up like the
+         // shears on a sheep.
+@@ -14002,6 +14074,7 @@ int main() {
+     FrogModel::shutdown();
+     TadpoleModel::shutdown();  // TADPOLE
+     MinecartModel::shutdown(); // RAILS
++    BoatModel::shutdown();     // BOAT
+     DonkeyModel::shutdown();
+     SnowmanModel::shutdown(); // SNOWMAN
+     CatModel::shutdown(); // CAT

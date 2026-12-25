@@ -1,0 +1,219 @@
+diff --git a/src/BlockInteraction.cpp b/src/BlockInteraction.cpp
+index 7d31280..1ae67d6 100644
+--- a/src/BlockInteraction.cpp
++++ b/src/BlockInteraction.cpp
+@@ -3041,6 +3041,84 @@ void stepFallingStalactites(World& world, float deltaTime) {
+ 
+ } // namespace
+ 
++// ----- falling anvils (ANVIL) ------------------------------------------------------
++void updateFallingAnvils(World& world, int centerX, int centerY, int centerZ, float deltaTime,
++                         const std::function<void(FallingAnvil&)>& onMove,
++                         const std::function<void(const FallingAnvil&)>& onLand) {
++    static std::vector<FallingAnvil> falling;
++    static float scanTimer = 0.0f;
++    if (!std::isfinite(deltaTime) || deltaTime <= 0.0f)
++        return;
++    deltaTime = std::min(deltaTime, 0.1f);
++
++    // Look around the player for anvils that lost their support.
++    scanTimer += deltaTime;
++    if (scanTimer >= 0.2f) {
++        scanTimer = 0.0f;
++        for (int x = centerX - 16; x <= centerX + 16; ++x) {
++            for (int z = centerZ - 16; z <= centerZ + 16; ++z) {
++                for (int y = std::max(1, centerY - 16);
++                     y <= centerY + 24 && y < Chunk::Height; ++y) {
++                    Block block = Block::Air;
++                    Block below = Block::Air;
++                    if (!world.tryGetBlockAtWorld(x, y, z, block) || !isAnvilBlock(block) ||
++                        !world.tryGetBlockAtWorld(x, y - 1, z, below) ||
++                        !stalactiteCanFallInto(below))
++                        continue;
++                    const bool known = std::any_of(
++                        falling.begin(), falling.end(), [&](const FallingAnvil& anvil) {
++                            return anvil.x == x && anvil.y == y && anvil.z == z;
++                        });
++                    if (!known) {
++                        FallingAnvil anvil;
++                        anvil.x = x;
++                        anvil.y = y;
++                        anvil.z = z;
++                        falling.push_back(anvil);
++                    }
++                }
++            }
++        }
++    }
++
++    for (std::size_t index = 0; index < falling.size();) {
++        FallingAnvil& anvil = falling[index];
++        bool finished = false;
++        if (anvil.delay > 0.0f) {
++            anvil.delay -= deltaTime;
++        } else {
++            anvil.velocity += FallGravity * deltaTime;
++            anvil.pending += anvil.velocity * deltaTime;
++            while (anvil.pending >= 1.0f && !finished) {
++                anvil.pending -= 1.0f;
++                Block block = Block::Air;
++                Block below = Block::Air;
++                if (!world.tryGetBlockAtWorld(anvil.x, anvil.y, anvil.z, block) ||
++                    !isAnvilBlock(block)) {
++                    finished = true; // somebody broke it in the air
++                } else if (anvil.y <= 0 || !world.tryGetBlockAtWorld(anvil.x, anvil.y - 1,
++                                                                     anvil.z, below)) {
++                    anvil.pending = 0.0f; // wait for the chunk
++                    break;
++                } else if (!stalactiteCanFallInto(below)) {
++                    onLand(anvil);
++                    finished = true;
++                } else {
++                    world.setBlockAtWorld(anvil.x, anvil.y - 1, anvil.z, block);
++                    world.setBlockAtWorld(anvil.x, anvil.y, anvil.z, Block::Air);
++                    --anvil.y;
++                    ++anvil.fallen;
++                    onMove(anvil);
++                }
++            }
++        }
++        if (finished)
++            falling.erase(falling.begin() + static_cast<std::ptrdiff_t>(index));
++        else
++            ++index;
++    }
++}
++
+ void DripstoneManager::scan(World& world, int centerX, int centerY, int centerZ,
+                             const std::function<float()>& unit) const {
+     constexpr int ScanRadius = 16;
+diff --git a/src/BlockInteraction.hpp b/src/BlockInteraction.hpp
+index faf9ccf..737709b 100644
+--- a/src/BlockInteraction.hpp
++++ b/src/BlockInteraction.hpp
+@@ -115,6 +115,23 @@ inline bool isStalagmiteTip(Block block) {
+     return block == Block::PointedDripstoneUpTip;
+ }
+ 
++// ANVIL: an anvil with nothing under it falls, one real block per step.
++struct FallingAnvil {
++    int x{0};
++    int y{0}; // the cell it is in now
++    int z{0};
++    int fallen{0}; // blocks fallen so far
++    float delay{0.1f};
++    float velocity{0.0f};
++    float pending{0.0f};
++    bool playerHit{false}; // each creature is hurt once
++    std::vector<const void*> hitEntities;
++};
++// Call once per frame. onMove runs after every block fallen, onLand once at the end.
++void updateFallingAnvils(World& world, int centerX, int centerY, int centerZ, float deltaTime,
++                         const std::function<void(FallingAnvil&)>& onMove,
++                         const std::function<void(const FallingAnvil&)>& onLand);
++
+ class DripstoneManager {
+   public:
+     // Once per frame. Looks at the stalactites around the player about once per second.
+diff --git a/src/SoundManager.cpp b/src/SoundManager.cpp
+index 023f62d..785d89e 100644
+--- a/src/SoundManager.cpp
++++ b/src/SoundManager.cpp
+@@ -1135,6 +1135,9 @@ void SoundManager::loadInteractiveBlockSounds(const std::filesystem::path& audio
+         Sample broken;
+         if (loadOgg(audioDirectory / "random" / "anvil_break.ogg", broken))
+             anvilBreakSamples.variants.push_back(std::move(broken));
++        Sample land;
++        if (loadOgg(audioDirectory / "random" / "anvil_land.ogg", land))
++            anvilLandSamples.variants.push_back(std::move(land));
+     }
+     loadFlatGroup(bellUseSamples, "bell/bell_use", "bell_use"); // BELL
+     loadFlatGroup(blastFurnaceSamples, "blastfurnace", "blastfurnace");
+@@ -1235,6 +1238,10 @@ void SoundManager::playGrindstoneUse() {
+ void SoundManager::playAnvil(bool broke) {
+     playSampleSet(broke ? anvilBreakSamples : anvilUseSamples, 0.8f);
+ }
++void SoundManager::playAnvilLand() {
++    playSampleSet(anvilLandSamples, 0.9f);
++}
++
+ void SoundManager::playBellRing() {
+     playSampleSet(bellUseSamples, 1.0f);
+ }
+diff --git a/src/SoundManager.hpp b/src/SoundManager.hpp
+index a0a7b99..1cc479a 100644
+--- a/src/SoundManager.hpp
++++ b/src/SoundManager.hpp
+@@ -81,6 +81,7 @@ class SoundManager {
+     void playPiston(bool extend, float gain = 1.0f); // REDSTONE_PISTON_SOUND
+     void playGrindstoneUse();
+     void playAnvil(bool broke); // ANVIL
++    void playAnvilLand();
+     void playBellRing(); // BELL
+     // ENCHANT_SOUND: block.enchantment_table.use (enchant1..3.ogg, pitch 0.9 .. 1.0)
+     void playEnchantmentTableUse(float gain = 0.8f);
+@@ -168,6 +169,7 @@ class SoundManager {
+     SampleSet grindstoneUseSamples;
+     SampleSet anvilUseSamples; // ANVIL
+     SampleSet anvilBreakSamples;
++    SampleSet anvilLandSamples;
+     SampleSet bellUseSamples; // BELL
+     SampleSet enchantmentTableSamples; // ENCHANT_SOUND
+     SampleSet blastFurnaceSamples;
+diff --git a/src/main.cpp b/src/main.cpp
+index f4f4a9c..e213574 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -3824,6 +3824,52 @@ int main() {
+                          static_cast<int>(std::floor(player.position().x)),
+                          static_cast<int>(std::floor(player.position().y)),
+                          static_cast<int>(std::floor(player.position().z)), deltaTime);
++        { // ANVIL: falling, damage, landing
++            const auto hurt = [&](FallingAnvil& anvil) {
++                const float damage = static_cast<float>(std::min(40, 2 * (anvil.fallen - 1)));
++                if (damage <= 0.0f)
++                    return;
++                if (!anvil.playerHit && player.intersectsBlock(anvil.x, anvil.y, anvil.z)) {
++                    anvil.playerHit = true;
++                    if (survival.damage(damage, inventory))
++                        soundManager.playGlobalSound(MobSound::PlayerHurt);
++                }
++                for (const auto& entity : entityManager.entities()) {
++                    if (entity->dying || entity->dead ||
++                        std::find(anvil.hitEntities.begin(), anvil.hitEntities.end(), entity.get()) !=
++                            anvil.hitEntities.end())
++                        continue;
++                    const float half = entity->width * 0.5f;
++                    if (entity->position.x + half > static_cast<float>(anvil.x) &&
++                        entity->position.x - half < static_cast<float>(anvil.x) + 1.0f &&
++                        entity->position.z + half > static_cast<float>(anvil.z) &&
++                        entity->position.z - half < static_cast<float>(anvil.z) + 1.0f &&
++                        entity->position.y < static_cast<float>(anvil.y) + 1.0f &&
++                        entity->position.y + entity->height > static_cast<float>(anvil.y)) {
++                        anvil.hitEntities.push_back(entity.get());
++                        entity->hurt(damage, {0.0f, 2.0f, 0.0f});
++                    }
++                }
++            };
++            const auto land = [&](const FallingAnvil& anvil) {
++                soundManager.playAnvilLand();
++                // 5% per block fallen to become more damaged
++                Block block = Block::Air;
++                if (anvil.fallen >= 2 && world.tryGetBlockAtWorld(anvil.x, anvil.y, anvil.z, block) &&
++                    isAnvilBlock(block) &&
++                    static_cast<int>(std::random_device{}() % 100) < 5 * anvil.fallen) {
++                    const bool broke = anvilDamage(block) >= 2;
++                    world.setBlockAtWorld(anvil.x, anvil.y, anvil.z,
++                                          broke ? Block::Air
++                                                : static_cast<Block>(static_cast<int>(block) + 2));
++                    if (broke)
++                        soundManager.playAnvil(true);
++                }
++            };
++            updateFallingAnvils(world, static_cast<int>(std::floor(camera.position.x)),
++                                static_cast<int>(std::floor(camera.position.y)),
++                                static_cast<int>(std::floor(camera.position.z)), deltaTime, hurt, land);
++        }
+         lushPlants.update(world, player.position(), deltaTime); // LUSH_PHASE3
+         // LUSH_EXTRAS: spore blossoms let tiny green spores drift down (the
+         // blossoms near the player are looked for twice a second, the spores are
