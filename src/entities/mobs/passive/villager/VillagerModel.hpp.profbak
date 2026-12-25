@@ -1,0 +1,27 @@
+#pragma once
+
+#include "entities/render/SkinModel.hpp"
+
+namespace VillagerModel {
+
+enum Part {
+    Head,
+    Nose,
+    Hat,
+    Body,
+    Jacket,
+    Arms,
+    RightArm,
+    LeftArm,
+    RightLeg,
+    LeftLeg,
+    PartCount
+};
+
+// Call while the OpenGL context is current.
+bool initialize();
+void shutdown();
+const SkinModel* get();
+const SkinModel* getBaby();
+
+}

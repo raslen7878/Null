@@ -1,0 +1,9 @@
+راجعت الملفات: خامات المرجان الحي والميت موجودة لكل الأنواع الخمسة، وكذلك خامات الكتل والمراوح العادية. الناقص فقط خامات المراوح الجدارية العشر:
+
+- `tube_coral_wall_fan.png` و`dead_tube_coral_wall_fan.png`
+- `brain_coral_wall_fan.png` و`dead_brain_coral_wall_fan.png`
+- `bubble_coral_wall_fan.png` و`dead_bubble_coral_wall_fan.png`
+- `fire_coral_wall_fan.png` و`dead_fire_coral_wall_fan.png`
+- `horn_coral_wall_fan.png` و`dead_horn_coral_wall_fan.png`
+
+إذا أردنا إضافة مراوح المرجان كبلوكات أرضية فقط، فالخامات الموجودة تكفي.

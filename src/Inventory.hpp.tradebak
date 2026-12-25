@@ -1,0 +1,594 @@
+#pragma once
+
+#include "Chunk.hpp"
+#include "Tools.hpp"
+#include "DyeColor.hpp"   // DYES
+#include "TextureAtlas.hpp"   // WOOD_DOORS: UiTextureTile for the new items
+#include "Enchantments.hpp"
+
+#include <array>
+#include <cstddef>
+
+// Armor pieces are unstackable equipment items.
+enum class ArmorType : unsigned char {
+    None = 0,
+    IronHelmet,
+    IronChestplate,
+    IronLeggings,
+    IronBoots,
+    DiamondHelmet,
+    DiamondChestplate,
+    DiamondLeggings,
+    DiamondBoots,
+    LeatherHelmet,
+    LeatherChestplate,
+    LeatherLeggings,
+    LeatherBoots,
+    GoldHelmet,
+    GoldChestplate,
+    GoldLeggings,
+    GoldBoots,
+    ChainmailHelmet,
+    ChainmailChestplate,
+    ChainmailLeggings,
+    ChainmailBoots,
+    NetheriteHelmet,
+    NetheriteChestplate,
+    NetheriteLeggings,
+    NetheriteBoots,
+    TurtleShell,
+    CopperHelmet,
+    CopperChestplate,
+    CopperLeggings,
+    CopperBoots
+};
+
+inline bool isValidArmorType(ArmorType type) {
+    return type >= ArmorType::IronHelmet
+        && type <= ArmorType::CopperBoots;
+}
+
+struct ArmorDefinition {
+    int maximumDurability;
+    int protectionPoints;
+};
+
+const ArmorDefinition* armorDefinition(ArmorType armor);
+int armorMaximumDurability(ArmorType armor);
+int armorProtection(ArmorType armor);
+float armorToughness(ArmorType armor);
+
+inline bool isLeatherArmor(ArmorType type) {
+    return type >= ArmorType::LeatherHelmet && type <= ArmorType::LeatherBoots;
+}
+
+inline bool isHelmet(ArmorType type) {
+    return type == ArmorType::IronHelmet
+        || type == ArmorType::DiamondHelmet
+        || type == ArmorType::LeatherHelmet
+        || type == ArmorType::GoldHelmet
+        || type == ArmorType::ChainmailHelmet
+        || type == ArmorType::NetheriteHelmet
+        || type == ArmorType::CopperHelmet
+        || type == ArmorType::TurtleShell;
+}
+
+inline bool isChestplate(ArmorType type) {
+    return type == ArmorType::IronChestplate
+        || type == ArmorType::DiamondChestplate
+        || type == ArmorType::LeatherChestplate
+        || type == ArmorType::GoldChestplate
+        || type == ArmorType::ChainmailChestplate
+        || type == ArmorType::NetheriteChestplate
+        || type == ArmorType::CopperChestplate;
+}
+
+inline bool isLeggings(ArmorType type) {
+    return type == ArmorType::IronLeggings
+        || type == ArmorType::DiamondLeggings
+        || type == ArmorType::LeatherLeggings
+        || type == ArmorType::GoldLeggings
+        || type == ArmorType::ChainmailLeggings
+        || type == ArmorType::NetheriteLeggings
+        || type == ArmorType::CopperLeggings;
+}
+
+inline bool isBoots(ArmorType type) {
+    return type == ArmorType::IronBoots
+        || type == ArmorType::DiamondBoots
+        || type == ArmorType::LeatherBoots
+        || type == ArmorType::GoldBoots
+        || type == ArmorType::ChainmailBoots
+        || type == ArmorType::NetheriteBoots
+        || type == ArmorType::CopperBoots;
+}
+
+enum class ArmorSlot : std::size_t {
+    Helmet = 0,
+    Chestplate,
+    Leggings,
+    Boots,
+    Count
+};
+
+inline constexpr std::size_t ArmorSlotCount =
+    static_cast<std::size_t>(ArmorSlot::Count);
+
+inline ArmorSlot armorSlotFor(ArmorType type) {
+    if (isHelmet(type)) return ArmorSlot::Helmet;
+    if (isChestplate(type)) return ArmorSlot::Chestplate;
+    if (isLeggings(type)) return ArmorSlot::Leggings;
+    return ArmorSlot::Boots;
+}
+enum class CraftItem : unsigned char {
+    None = 0,
+    WoodenPlanks = 1,
+    Stick = 2,
+    CraftingTable = 3,
+    Chest = 4,
+    JunglePlanks = 5,
+    AcaciaPlanks = 6,
+    Coal = 7,
+    RawIron = 8,
+    Diamond = 9,
+    IronIngot = 10,
+    Furnace = 11,
+    Charcoal = 12,
+    RawBeef = 13,
+    RawMutton = 14,
+    CookedBeef = 15,
+    CookedMutton = 16,
+    RottenFlesh = 17,
+    WheatSeeds = 18,
+    Apple = 19,
+    Shield = 20,
+    Bed = 21,
+    Wool = 22,
+    Flint = 23,
+    FlintAndSteel = 24,
+    Gunpowder = 25,
+    Leather = 26,
+    RawPorkchop = 27,
+    CookedPorkchop = 28,
+    RawChicken = 29,
+    CookedChicken = 30,
+    RawRabbit = 31,
+    CookedRabbit = 32,
+    RawCopper = 33,
+    CopperIngot = 34,
+    RawGold = 35,
+    GoldIngot = 36,
+    Wheat = 37,
+    Carrot = 38,
+    Potato = 39,
+    RabbitFoot = 40,
+    Bucket = 41,
+    WaterBucket = 42,
+    Feather = 43,
+    Egg = 44,
+    // Appended to preserve numeric IDs in saved item stacks.
+    BirchPlanks = 45,
+    SweetBerries = 46,
+    ArmadilloScute = 47,
+    Snowball = 48,   // SNOWBALL
+    DriedKelp = 49,
+    Kelp = 50,
+    // DARK_FOREST: appended to preserve saved item IDs.
+    DarkOakPlanks = 51,
+    RawCod = 52,   // FISH_ITEMS
+    RawSalmon = 53,   // FISH_ITEMS
+    TropicalFish = 54,   // FISH_ITEMS
+    CookedCod = 55,   // FISH_ITEMS
+    CookedSalmon = 56,   // FISH_ITEMS
+    InkSac = 57,   // FISH_ITEMS
+    // DYES: 16 dyes in DyeColor order; appended to preserve saved item IDs.
+    WhiteDye = 58,
+    OrangeDye = 59,
+    MagentaDye = 60,
+    LightBlueDye = 61,
+    YellowDye = 62,
+    LimeDye = 63,
+    PinkDye = 64,
+    GrayDye = 65,
+    LightGrayDye = 66,
+    CyanDye = 67,
+    PurpleDye = 68,
+    BlueDye = 69,
+    BrownDye = 70,
+    GreenDye = 71,
+    RedDye = 72,
+    BlackDye = 73,
+    ClayBall = 74,
+    Brick = 75,
+    FlowerPot = 76,
+    OakDoor = 77,
+    WhiteBed = 78,
+    OrangeBed = 79,
+    MagentaBed = 80,
+    LightBlueBed = 81,
+    YellowBed = 82,
+    LimeBed = 83,
+    PinkBed = 84,
+    GrayBed = 85,
+    LightGrayBed = 86,
+    CyanBed = 87,
+    PurpleBed = 88,
+    BlueBed = 89,
+    BrownBed = 90,
+    GreenBed = 91,
+    RedBed = 92,
+    BlackBed = 93,
+    WhiteWool = 94,
+    OrangeWool = 95,
+    MagentaWool = 96,
+    LightBlueWool = 97,
+    YellowWool = 98,
+    LimeWool = 99,
+    PinkWool = 100,
+    GrayWool = 101,
+    LightGrayWool = 102,
+    CyanWool = 103,
+    PurpleWool = 104,
+    BlueWool = 105,
+    BrownWool = 106,
+    GreenWool = 107,
+    RedWool = 108,
+    BlackWool = 109,
+    // WOOD_DOORS: appended to preserve saved item IDs. Plank kinds, then one door per wood.
+    SprucePlanks = 110,
+    MangrovePlanks = 111,
+    CherryPlanks = 112,
+    PaleOakPlanks = 113,
+    BambooPlanks = 114,
+    CrimsonPlanks = 115,
+    WarpedPlanks = 116,
+    PoplarPlanks = 117,
+    SpruceDoor = 118,
+    BirchDoor = 119,
+    JungleDoor = 120,
+    AcaciaDoor = 121,
+    DarkOakDoor = 122,
+    MangroveDoor = 123,
+    CherryDoor = 124,
+    PaleOakDoor = 125,
+    BambooDoor = 126,
+    CrimsonDoor = 127,
+    WarpedDoor = 128,
+    PoplarDoor = 129,
+    // BREWING_STAND: appended to preserve saved item IDs.
+    BrewingStand = 130,
+    // METAL_DOORS: appended to preserve saved item IDs.
+    IronDoor = 131,
+    CopperDoor = 132,
+    ExposedCopperDoor = 133,
+    WeatheredCopperDoor = 134,
+    OxidizedCopperDoor = 135,
+    LapisLazuli = 136,
+    RedstoneDust = 137,
+    EmptyGlassBottle = 138,
+    NetherWart = 139,
+    WaterBottle = 140,
+    AwkwardPotion = 141,
+    Sugar = 142,
+    SugarCane = 143,
+    SpeedPotion = 144,
+    MelonSlice = 145,
+    GoldNugget = 146,
+    GlisteringMelonSlice = 147,
+    HealingPotion = 148,
+    MagmaCream = 149,
+    FireResistancePotion = 150,
+    NautilusShell = 151,
+    SlimeBall = 152,   // SLIME_LOOT
+    GoldenCarrot = 153,   // GOLDEN_CARROT
+    Pufferfish = 154,
+    Saddle = 155,
+    NightVisionPotion = 156,   // POTIONS_2
+    RegenerationPotion = 157,   // POTIONS_2
+    WaterBreathingPotion = 158,   // POTIONS_3
+    JumpBoostPotion = 159,   // POTIONS_3
+    MilkBucket = 160,   // MILK_BUCKET
+    HorseArmorLeather = 161,
+    HorseArmorCopper = 162,
+    HorseArmorIron = 163,
+    HorseArmorGold = 164,
+    HorseArmorDiamond = 165,
+    HorseArmorNetherite = 166,
+    Bone = 167,   // SKELETON
+    Arrow = 168,   // SKELETON
+    String = 169,   // SPIDER_LOOT
+    SpiderEye = 170,   // SPIDER_LOOT
+    FermentedSpiderEye = 171,   // FERMENTED_SPIDER_EYE
+    SlownessPotion = 172,   // FERMENTED_SPIDER_EYE
+    HarmingPotion = 173,   // FERMENTED_SPIDER_EYE
+    WeaknessPotion = 174,   // FERMENTED_SPIDER_EYE
+    InvisibilityPotion = 175,   // INVISIBILITY
+    Bread = 176,
+    BakedPotato = 177,
+    PoisonousPotato = 178,
+    Bow = 179,   // PLAYER_BOW
+    TurtleScute = 180,   // TURTLE_SCUTE
+    GlowstoneDust = 181,   // GLOWSTONE_DUST
+    AxolotlBucket = 182,   // AXOLOTL_BUCKET
+    CodBucket = 183,   // FISH_BUCKET
+    SalmonBucket = 184,   // FISH_BUCKET
+    PufferfishBucket = 185,   // FISH_BUCKET
+    TropicalFishBucket = 186,   // FISH_BUCKET
+    GlowBerries = 187,   // LUSH_GLOW_BERRIES
+    TadpoleBucket = 188,   // TADPOLE_BUCKET
+    GoldenApple = 189,   // GOLDEN_APPLE
+    Paper = 190,   // CARTOGRAPHY_TABLE
+    BoneMeal = 191,   // COMPOSTER
+    LavaBucket = 192,   // LAVA_BUCKET
+    CopperNugget = 193,
+    IronNugget = 194,
+    Book = 195,
+    Compass = 196,   // MAPS
+    EmptyMap = 197,   // MAPS
+    FilledMap = 198,   // MAPS
+    // HOPPER_BLOCK: appended to preserve saved item IDs.
+    Hopper = 199,
+    // PRISMARINE: appended to preserve saved item IDs.
+    PrismarineShard = 200,
+    PrismarineCrystals = 201,
+    Quartz = 202,
+    Comparator = 203,
+    EnchantedBook = 204,
+    // HONEY_BOTTLE: appended to preserve saved item IDs.
+    HoneyBottle = 205,
+    EnderPearl = 206,   // REDSTONE_ENDER_PEARL
+    Count = 207
+};
+
+inline bool isValidCraftItem(CraftItem item) {
+    return item >= CraftItem::WoodenPlanks
+        && item < CraftItem::Count;
+}
+
+inline int craftItemStackLimit(CraftItem item) {
+    if (item == CraftItem::EnderPearl) return 16;   // REDSTONE_ENDER_PEARL
+    if (item == CraftItem::HoneyBottle) return 16;   // HONEY_BOTTLE
+    return (item >= CraftItem::HorseArmorLeather && item <= CraftItem::HorseArmorNetherite)
+        || item == CraftItem::FilledMap || item == CraftItem::EnchantedBook
+        ? 1 : 64;
+}
+
+// POTIONS: filled bottles that can be drunk...
+inline bool isDrinkablePotion(CraftItem item) {
+    return item == CraftItem::SpeedPotion || item == CraftItem::HealingPotion
+        || item == CraftItem::FireResistancePotion
+        || item == CraftItem::NightVisionPotion
+        || item == CraftItem::RegenerationPotion
+        || item == CraftItem::WaterBreathingPotion
+        || item == CraftItem::JumpBoostPotion
+        || item == CraftItem::SlownessPotion
+        || item == CraftItem::HarmingPotion
+        || item == CraftItem::WeaknessPotion
+        || item == CraftItem::InvisibilityPotion;
+}
+// ...and everything that fits in a brewing stand's three bottle slots.
+inline bool isBrewingBottle(CraftItem item) {
+    return item == CraftItem::EmptyGlassBottle || item == CraftItem::WaterBottle
+        || item == CraftItem::AwkwardPotion || isDrinkablePotion(item);
+}
+
+// DYES
+inline bool isDyeItem(CraftItem item) {
+    return item >= CraftItem::WhiteDye && item <= CraftItem::BlackDye;
+}
+inline DyeColor dyeColorOf(CraftItem item) {
+    return static_cast<DyeColor>(static_cast<int>(item) - static_cast<int>(CraftItem::WhiteDye));
+}
+inline CraftItem dyeItemOf(DyeColor color) {
+    return static_cast<CraftItem>(static_cast<int>(CraftItem::WhiteDye)
+                                  + static_cast<int>(color));
+}
+
+inline bool isDyedBedItem(CraftItem item) {
+    return item >= CraftItem::WhiteBed && item <= CraftItem::BlackBed;
+}
+
+inline DyeColor bedItemColor(CraftItem item) {
+    if (!isDyedBedItem(item)) return DyeColor::White;
+    return static_cast<DyeColor>(static_cast<int>(item)
+        - static_cast<int>(CraftItem::WhiteBed));
+}
+
+inline CraftItem dyedBedItemOf(DyeColor color) {
+    const int index = std::clamp(static_cast<int>(color), 0, 15);
+    return static_cast<CraftItem>(static_cast<int>(CraftItem::WhiteBed) + index);
+}
+
+inline bool isDyedWoolItem(CraftItem item) {
+    return item >= CraftItem::WhiteWool && item <= CraftItem::BlackWool;
+}
+
+inline DyeColor woolItemColor(CraftItem item) {
+    if (!isDyedWoolItem(item)) return DyeColor::White;
+    return static_cast<DyeColor>(static_cast<int>(item)
+        - static_cast<int>(CraftItem::WhiteWool));
+}
+
+inline CraftItem dyedWoolItemOf(DyeColor color) {
+    const int index = std::clamp(static_cast<int>(color), 0, 15);
+    return static_cast<CraftItem>(static_cast<int>(CraftItem::WhiteWool) + index);
+}
+
+// WOOD_DOORS: the extra plank kinds (the same order as Block::SprucePlanks ... PoplarPlanks).
+inline bool isExtraPlanksItem(CraftItem item) {
+    return item >= CraftItem::SprucePlanks && item <= CraftItem::PoplarPlanks;
+}
+
+// Every kind of planks. Recipes written with CraftItem::WoodenPlanks accept any of them.
+inline bool isPlanksItem(CraftItem item) {
+    return item == CraftItem::WoodenPlanks || item == CraftItem::JunglePlanks
+        || item == CraftItem::AcaciaPlanks || item == CraftItem::BirchPlanks
+        || item == CraftItem::DarkOakPlanks || isExtraPlanksItem(item);
+}
+
+// The block a planks item places (Air for oak / jungle / acacia planks, which have none).
+inline Block planksBlockOf(CraftItem item) {
+    if (item == CraftItem::BirchPlanks) return Block::BirchPlanks;
+    if (item == CraftItem::DarkOakPlanks) return Block::DarkOakPlanks;
+    if (isExtraPlanksItem(item)) {
+        return static_cast<Block>(static_cast<int>(Block::SprucePlanks)
+            + static_cast<int>(item) - static_cast<int>(CraftItem::SprucePlanks));
+    }
+    return Block::Air;
+}
+
+inline bool isDoorItem(CraftItem item) {
+    return item == CraftItem::OakDoor
+        || (item >= CraftItem::SpruceDoor && item <= CraftItem::PoplarDoor)
+        || (item >= CraftItem::IronDoor && item <= CraftItem::OxidizedCopperDoor);
+}
+
+// Wood type of a door item: 0 = oak, 1..12 as in Chunk.hpp.
+inline int doorItemWoodType(CraftItem item) {
+    if (item >= CraftItem::IronDoor && item <= CraftItem::OxidizedCopperDoor) {
+        return FirstMetalDoorType + static_cast<int>(item) - static_cast<int>(CraftItem::IronDoor);
+    }
+    if (item >= CraftItem::SpruceDoor && item <= CraftItem::PoplarDoor) {
+        return 1 + static_cast<int>(item) - static_cast<int>(CraftItem::SpruceDoor);
+    }
+    return 0;
+}
+
+inline CraftItem doorItemOf(int woodType) {
+    if (woodType <= 0 || woodType >= WoodTypeCount) return CraftItem::OakDoor;
+    if (woodType >= FirstMetalDoorType) {
+        return static_cast<CraftItem>(static_cast<int>(CraftItem::IronDoor)
+                                      + woodType - FirstMetalDoorType);
+    }
+    return static_cast<CraftItem>(static_cast<int>(CraftItem::SpruceDoor) + woodType - 1);
+}
+
+inline UiTextureTile doorItemUiTile(CraftItem item) {
+    const int type = doorItemWoodType(item);
+    if (type >= FirstMetalDoorType) {
+        return static_cast<UiTextureTile>(static_cast<int>(UiTextureTile::IronDoor)
+                                          + type - FirstMetalDoorType);
+    }
+    return type <= 0 ? UiTextureTile::OakDoor
+        : static_cast<UiTextureTile>(static_cast<int>(UiTextureTile::SpruceDoor) + type - 1);
+}
+
+inline UiTextureTile extraPlanksUiTile(CraftItem item) {
+    return static_cast<UiTextureTile>(static_cast<int>(UiTextureTile::SprucePlanks)
+        + static_cast<int>(item) - static_cast<int>(CraftItem::SprucePlanks));
+}
+
+struct ItemStack {
+    Block type{Block::Air};
+    int count{0};
+    ToolType tool{ToolType::None};
+    int durability{0};
+    CraftItem craftItem{CraftItem::None};
+    // Appended to preserve existing aggregate initializers.
+    ArmorType armor{ArmorType::None};
+    std::uint8_t unbreakingLevel{0};
+    bool mending{false};
+    std::uint8_t efficiencyLevel{0};
+    EnchantmentLevels extraEnchantments{};
+
+    bool empty() const {
+        return type == Block::Air && tool == ToolType::None
+            && craftItem == CraftItem::None && armor == ArmorType::None;
+    }
+    bool isTool() const { return tool != ToolType::None; }
+    bool isCraftItem() const { return craftItem != CraftItem::None; }
+    bool isArmor() const { return armor != ArmorType::None; }
+};
+
+class Inventory {
+public:
+    static constexpr std::size_t MainSlotCount = 27;
+    static constexpr std::size_t HotbarSlotCount = 9;
+    static constexpr std::size_t SlotCount = MainSlotCount + HotbarSlotCount;
+    static constexpr int MaximumStackSize = 64;
+
+    Inventory();
+
+    const ItemStack& slot(std::size_t index) const;
+    bool setSlot(std::size_t index, ItemStack stack);
+    int add(Block type, int count);
+    int add(CraftItem type, int count);
+    bool addTool(ToolType tool);
+    bool addTool(ToolType tool, int durability);
+    bool addFlintAndSteel(int durability = 64);
+    bool damageTool(std::size_t index, ToolType expectedTool, int amount = 1);
+    bool damageFlintAndSteel(std::size_t index);
+    bool addBow(int durability = 384);   // BOW_PICKUP_DURABILITY
+    bool damageBow(std::size_t index);   // BOW_PICKUP_DURABILITY
+    bool damageArmor(std::size_t index, ArmorType expectedArmor, int amount = 1);
+    bool setEnchantments(std::size_t index, int unbreakingLevel, bool mending);
+    bool setEfficiencyLevel(std::size_t index, int efficiencyLevel);
+    int repairMendingItems(int experiencePoints);
+    bool remove(std::size_t index, int count);
+    int remove(Block type, int count);
+    int remove(CraftItem type, int count);
+    int count(Block type) const;
+    int count(CraftItem type) const;
+bool addArmor(ArmorType armor);
+bool addArmor(ItemStack stack);
+    bool selectHotbar(std::size_t index);
+    std::size_t selectedHotbar() const { return selected; }
+    const ItemStack& selectedStack() const { return slots[MainSlotCount + selected]; }
+    bool transfer(std::size_t source, std::size_t destination);
+    bool moveCarried(std::size_t destination, ItemStack& carried);
+    bool moveCarriedOne(std::size_t destination, ItemStack& carried);
+    // Right click: pick up half of a stack, or place a single carried item.
+    bool moveCarriedSplit(std::size_t destination, ItemStack& carried);
+    // Shift + click: main inventory <-> hotbar. Returns true if anything moved.
+    bool quickMove(std::size_t source);
+    // Double click: gather every compatible stack into the carried stack.
+    bool collectToCarried(ItemStack& carried);
+    // Number keys over a slot: swap it with a hotbar slot.
+    bool swapWithHotbar(std::size_t slotIndex, std::size_t hotbarIndex);
+    // Q / Ctrl+Q: remove one item (or the whole stack) from a slot.
+    bool takeFromSlot(std::size_t index, bool wholeStack, ItemStack& taken);
+    const std::array<ItemStack, SlotCount>& slotsView() const { return slots; }
+    static bool isValidBlock(Block type);
+
+    // Equipped armor slots: helmet, chestplate, leggings, boots.
+    const ItemStack& equippedArmor(ArmorSlot slot) const;
+    bool setEquippedArmor(ArmorSlot slot, ItemStack stack);
+    // Left/right click on an armor slot while holding `carried`:
+    //  - empty hand: take the equipped piece into the hand
+    //  - matching armor piece in hand: equip it (swap if the slot is occupied)
+    bool equipCarried(ArmorSlot slot, ItemStack& carried);
+    // Shift/right click on an armor item in the inventory: equip it (swaps with
+    // the piece already worn). Returns false if the slot does not hold armor.
+    bool quickEquip(std::size_t slotIndex);
+    // Shift click on an armor slot: move the worn piece back into the inventory.
+    bool quickUnequip(ArmorSlot slot);
+
+    const std::array<ItemStack, ArmorSlotCount>& equippedArmorView() const {
+        return equipped;
+    }
+    bool damageEquippedArmor(int amount = 1);
+
+private:
+    std::array<ItemStack, SlotCount> slots{};
+    std::size_t selected{0};
+    std::array<ItemStack, ArmorSlotCount> equipped{};
+
+    static bool validStack(ItemStack stack);
+};
+
+const char* blockDisplayName(Block block);
+const char* craftItemDisplayName(CraftItem item);
+const char* armorDisplayName(ArmorType armor);
+const char* itemDisplayName(const ItemStack& item);
+bool shouldDisplayStackCount(int count);
+bool moveOneCarried(ItemStack& target, ItemStack& carried);
+
+// True when both stacks hold the same stackable (non-tool) item.
+bool stacksMerge(const ItemStack& a, const ItemStack& b);
+// Left click on any slot-like container (inventory slot or crafting cell).
+bool placeCarried(ItemStack& target, ItemStack& carried);
+// Right click on any slot-like container.
+bool splitCarried(ItemStack& target, ItemStack& carried);
+// Moves as much of `stack` as fits into the inventory; the remainder stays in
+// `stack`. Returns true when the stack was inserted completely.
+bool insertStack(Inventory& inventory, ItemStack& stack);

@@ -1,0 +1,114 @@
+--- a/src/World.cpp
++++ b/src/World.cpp
+@@ -5059,7 +5059,7 @@
+     case BiomeType::Plains:    return {0.57f, 0.74f, 0.35f};
+     case BiomeType::Forest:    return {0.47f, 0.73f, 0.33f};
+     case BiomeType::Desert:    return {0.75f, 0.72f, 0.33f};
+-    case BiomeType::Mountains: return {0.55f, 0.72f, 0.46f};
++    case BiomeType::Mountains: return {0.54f, 0.71f, 0.54f};   // VANILLA_COLOR: #8AB689
+     case BiomeType::Jungle:    return {0.35f, 0.80f, 0.22f};
+     case BiomeType::Savanna:   return {0.75f, 0.72f, 0.33f};
+     case BiomeType::SnowyPlains:
+@@ -5092,19 +5092,21 @@
+     case BiomeType::SnowyBeach: return {0.50f, 0.68f, 0.55f};
+     case BiomeType::ColdOcean:
+     case BiomeType::DeepColdOcean: return {0.53f, 0.70f, 0.48f};
+-    case BiomeType::StonyShore: return {0.55f, 0.72f, 0.46f};
++    case BiomeType::StonyShore: return {0.54f, 0.71f, 0.54f};   // VANILLA_COLOR: #8AB689
+     }
+     return {0.57f, 0.74f, 0.35f};
+ }
+ 
+ Rgb biomeFoliageTint(BiomeType biome) {
+     switch (biome) {
+-    case BiomeType::Plains:    return {0.42f, 0.74f, 0.22f};
+-    case BiomeType::Forest:    return {0.36f, 0.78f, 0.24f};
+-    case BiomeType::Desert:    return {0.68f, 0.66f, 0.22f};
+-    case BiomeType::Mountains: return {0.40f, 0.68f, 0.35f};
+-    case BiomeType::Jungle:    return {0.25f, 0.82f, 0.10f};
+-    case BiomeType::Savanna:   return {0.68f, 0.68f, 0.20f};
++    // VANILLA_COLOR: Vanilla foliage colours. The old values were ~10-15% brighter and
++    // greener than Vanilla, which made leaves look neon.
++    case BiomeType::Plains:    return {0.47f, 0.67f, 0.18f};   // #77AB2F
++    case BiomeType::Forest:    return {0.35f, 0.68f, 0.19f};   // #59AE30
++    case BiomeType::Desert:    return {0.68f, 0.64f, 0.17f};   // #AEA42A
++    case BiomeType::Mountains: return {0.43f, 0.64f, 0.42f};   // #6DA36B
++    case BiomeType::Jungle:    return {0.19f, 0.73f, 0.04f};   // #30BB0B
++    case BiomeType::Savanna:   return {0.68f, 0.64f, 0.17f};   // #AEA42A
+     case BiomeType::SnowyPlains:
+     case BiomeType::IceSpikes:
+     case BiomeType::Grove:
+@@ -5113,14 +5115,14 @@
+     case BiomeType::JaggedPeaks:
+     case BiomeType::FrozenRiver:
+     case BiomeType::FrozenOcean:
+-    case BiomeType::DeepFrozenOcean: return {0.38f, 0.64f, 0.42f};
++    case BiomeType::DeepFrozenOcean: return {0.38f, 0.63f, 0.48f};   // #60A17B
+     case BiomeType::Taiga:       return {0.38f, 0.64f, 0.40f};
+-    case BiomeType::BirchForest: return {0.42f, 0.74f, 0.30f};
+-    case BiomeType::Badlands:    return {0.58f, 0.48f, 0.26f};
++    case BiomeType::BirchForest: return {0.42f, 0.66f, 0.25f};   // #6BA941
++    case BiomeType::Badlands:    return {0.62f, 0.51f, 0.30f};   // #9E814D
+     case BiomeType::CherryGrove: return {0.40f, 0.78f, 0.28f};
+-    case BiomeType::SnowyTaiga:     return {0.38f, 0.64f, 0.42f};
+-    case BiomeType::FlowerForest:   return {0.36f, 0.78f, 0.24f};
+-    case BiomeType::Meadow:         return {0.40f, 0.76f, 0.30f};
++    case BiomeType::SnowyTaiga:     return {0.38f, 0.63f, 0.48f};   // #60A17B
++    case BiomeType::FlowerForest:   return {0.35f, 0.68f, 0.19f};   // #59AE30
++    case BiomeType::Meadow:         return {0.39f, 0.66f, 0.28f};   // #63A948
+     case BiomeType::OldGrowthTaiga: return {0.38f, 0.64f, 0.40f};
+     case BiomeType::OldGrowthPineTaiga: return {0.38f, 0.64f, 0.40f};
+     case BiomeType::DarkForest: return {0.35f, 0.68f, 0.19f};
+@@ -5131,13 +5133,13 @@
+     case BiomeType::LukewarmOcean:
+     case BiomeType::WarmOcean:
+     case BiomeType::DeepOcean:
+-    case BiomeType::DeepLukewarmOcean: return {0.42f, 0.74f, 0.22f};   // SHORE_BIOMES
+-    case BiomeType::SnowyBeach: return {0.38f, 0.64f, 0.42f};
++    case BiomeType::DeepLukewarmOcean: return {0.47f, 0.67f, 0.18f};   // SHORE_BIOMES (plains foliage)
++    case BiomeType::SnowyBeach: return {0.38f, 0.63f, 0.48f};
+     case BiomeType::ColdOcean:
+     case BiomeType::DeepColdOcean: return {0.38f, 0.64f, 0.40f};
+-    case BiomeType::StonyShore: return {0.40f, 0.68f, 0.35f};
++    case BiomeType::StonyShore: return {0.43f, 0.64f, 0.42f};
+     }
+-    return {0.36f, 0.78f, 0.24f};
++    return {0.47f, 0.67f, 0.18f};
+ }
+ 
+ // Box-blurs the biome colours over 7x7 columns so borders fade instead of
+--- a/src/Chunk.cpp
++++ b/src/Chunk.cpp
+@@ -12,9 +12,9 @@
+         grassTint[at] = 0.57f;
+         grassTint[at + 1] = 0.74f;
+         grassTint[at + 2] = 0.35f;
+-        foliageTint[at] = 0.36f;
+-        foliageTint[at + 1] = 0.78f;
+-        foliageTint[at + 2] = 0.24f;
++        foliageTint[at] = 0.47f;       // VANILLA_COLOR: plains foliage #77AB2F
++        foliageTint[at + 1] = 0.67f;
++        foliageTint[at + 2] = 0.18f;
+         waterTint[at] = waterTint[at + 1] = waterTint[at + 2] = 1.0f;   // WATER_TINT
+     }
+ }
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -299,7 +299,7 @@
+         // Everything that is not world terrain (dropped items, mobs): fixed colours.
+         if (oakLeaves) texel.rgb *= foliageTint;
+         if (jungleLeaves) texel.rgb *= vec3(0.90, 1.0, 0.88);
+-        if (acaciaLeaves) texel.rgb *= vec3(0.62, 1.0, 0.30);
++        if (acaciaLeaves) texel.rgb *= vec3(0.68, 0.64, 0.17);   // VANILLA_COLOR: savanna foliage #AEA42A (was 0.62, 1.0, 0.30)
+         if (insideBounds(grassTopUvBounds)) texel.rgb *= vec3(0.57, 0.74, 0.35);
+         else if (insideBounds(grassSideUvBounds)) {
+             texel.rgb = tintGrassFringe(texel.rgb, vec3(0.57, 0.74, 0.35));
+@@ -487,7 +487,7 @@
+     glUniform4f(glGetUniformLocation(program, "foliageUvBounds"),
+                 foliageUv.u0, foliageUv.vTop, foliageUv.u1, foliageUv.vBottom);
+     glUniform3f(glGetUniformLocation(program, "foliageTint"),
+-                0.36f, 0.78f, 0.24f);
++                0.47f, 0.67f, 0.18f);   // VANILLA_COLOR: plains foliage #77AB2F
+     const auto setFoliageUvBounds = [program](const char* uniformName,
+                                                TextureTile tile) {
+         const AtlasUvRect uv = TextureAtlasLayout::blockTileUv(

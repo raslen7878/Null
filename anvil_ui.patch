@@ -1,0 +1,635 @@
+diff --git a/src/AnvilMenu.cpp b/src/AnvilMenu.cpp
+new file mode 100644
+index 0000000..44e346a
+--- /dev/null
++++ b/src/AnvilMenu.cpp
+@@ -0,0 +1,105 @@
++#include "AnvilMenu.hpp"
++
++#include "Anvil.hpp"
++#include "EnchantingTable.hpp"
++#include "Tools.hpp"
++
++namespace {
++
++int maximumDurability(const ItemStack& stack) {
++    if (stack.isTool()) {
++        const ToolDefinition* definition = toolDefinition(stack.tool);
++        return definition != nullptr ? definition->maximumDurability : 0;
++    }
++    if (stack.isArmor()) return armorMaximumDurability(stack.armor);
++    if (stack.craftItem == CraftItem::Bow) return 384;
++    if (stack.craftItem == CraftItem::FlintAndSteel) return 64;
++    return 0;
++}
++
++bool isBook(const ItemStack& stack) { return stack.craftItem == CraftItem::EnchantedBook; }
++
++AnvilItem toAnvilItem(const ItemStack& stack) {
++    AnvilItem item;
++    item.typeId = static_cast<int>(stack.tool) + 1000 * static_cast<int>(stack.armor)
++                  + 1000000 * static_cast<int>(stack.craftItem);
++    item.enchantedBook = isBook(stack);
++    item.maxDurability = maximumDurability(stack);
++    // Old armour and bow stacks store 0 for "full".
++    item.durability = stack.durability > 0 ? stack.durability : item.maxDurability;
++    item.efficiency = stack.efficiencyLevel;
++    item.unbreaking = stack.unbreakingLevel;
++    item.mending = stack.mending;
++    item.extra = stack.extraEnchantments;
++    for (int bit = 0; bit <= AnvilMending; ++bit) {
++        if (canReceiveEnchantment(stack, bit)) item.supported |= 1u << bit;
++    }
++    return item;
++}
++
++// Is `material` the item that repairs `stack`?
++bool repairs(const ItemStack& stack, const ItemStack& material) {
++    const auto is = [&](CraftItem item) { return material.craftItem == item; };
++    const auto block = [&](Block type) {
++        return !material.isCraftItem() && !material.isTool() && !material.isArmor()
++               && material.type == type;
++    };
++    if (stack.isTool()) {
++        const std::string name = toolDisplayName(stack.tool);
++        const auto starts = [&](const char* prefix) { return name.rfind(prefix, 0) == 0; };
++        if (starts("Wood")) return is(CraftItem::WoodenPlanks) || is(CraftItem::JunglePlanks)
++                                   || is(CraftItem::AcaciaPlanks);
++        if (starts("Stone")) return block(Block::Cobblestone);
++        if (starts("Iron")) return is(CraftItem::IronIngot);
++        if (starts("Gold")) return is(CraftItem::GoldIngot);
++        if (starts("Diamond")) return is(CraftItem::Diamond);
++        if (starts("Copper")) return is(CraftItem::CopperIngot);
++        return false;
++    }
++    switch (stack.armor) {
++    case ArmorType::LeatherHelmet: case ArmorType::LeatherChestplate:
++    case ArmorType::LeatherLeggings: case ArmorType::LeatherBoots: return is(CraftItem::Leather);
++    case ArmorType::IronHelmet: case ArmorType::IronChestplate:
++    case ArmorType::IronLeggings: case ArmorType::IronBoots:
++    case ArmorType::ChainmailHelmet: case ArmorType::ChainmailChestplate:
++    case ArmorType::ChainmailLeggings: case ArmorType::ChainmailBoots: return is(CraftItem::IronIngot);
++    case ArmorType::GoldHelmet: case ArmorType::GoldChestplate:
++    case ArmorType::GoldLeggings: case ArmorType::GoldBoots: return is(CraftItem::GoldIngot);
++    case ArmorType::DiamondHelmet: case ArmorType::DiamondChestplate:
++    case ArmorType::DiamondLeggings: case ArmorType::DiamondBoots: return is(CraftItem::Diamond);
++    case ArmorType::CopperHelmet: case ArmorType::CopperChestplate:
++    case ArmorType::CopperLeggings: case ArmorType::CopperBoots: return is(CraftItem::CopperIngot);
++    default: return false;
++    }
++}
++
++}  // namespace
++
++AnvilOffer makeAnvilOffer(const ItemStack& left, const ItemStack& right) {
++    AnvilOffer offer;
++    if (left.empty() || right.empty() || left.count != 1) return offer;
++    AnvilResult result;
++    if ((left.isTool() || left.isArmor()) && repairs(left, right)) {
++        result = anvilRepairWithMaterial(toAnvilItem(left), right.count);
++        offer.rightUsed = result.materialsUsed;
++    } else {
++        const bool gear = left.isTool() || left.isArmor() || isBook(left)
++                          || left.craftItem == CraftItem::Bow;
++        const bool usable = right.isTool() || right.isArmor() || isBook(right)
++                            || right.craftItem == CraftItem::Bow;
++        if (!gear || !usable) return offer;
++        result = anvilCombine(toAnvilItem(left), toAnvilItem(right));
++        offer.rightUsed = 1;
++    }
++    offer.valid = result.valid;
++    offer.tooExpensive = result.tooExpensive;
++    offer.levelCost = result.levelCost;
++    if (!offer.valid) return offer;
++    offer.result = left;
++    if (result.item.maxDurability > 0) offer.result.durability = result.item.durability;
++    offer.result.efficiencyLevel = static_cast<std::uint8_t>(result.item.efficiency);
++    offer.result.unbreakingLevel = static_cast<std::uint8_t>(result.item.unbreaking);
++    offer.result.mending = result.item.mending;
++    offer.result.extraEnchantments = result.item.extra;
++    return offer;
++}
+diff --git a/src/AnvilMenu.hpp b/src/AnvilMenu.hpp
+new file mode 100644
+index 0000000..e9f0fc4
+--- /dev/null
++++ b/src/AnvilMenu.hpp
+@@ -0,0 +1,14 @@
++#pragma once
++
++#include "Inventory.hpp"
++
++// ANVIL: what the anvil screen offers for the two input slots.
++struct AnvilOffer {
++    bool valid{false};
++    bool tooExpensive{false};
++    int levelCost{0};
++    int rightUsed{0}; // how many items of the right slot are consumed
++    ItemStack result{};
++};
++
++AnvilOffer makeAnvilOffer(const ItemStack& left, const ItemStack& right);
+diff --git a/src/EnchantingTable.cpp b/src/EnchantingTable.cpp
+index cb87ecc..d701ad7 100644
+--- a/src/EnchantingTable.cpp
++++ b/src/EnchantingTable.cpp
+@@ -441,3 +441,18 @@ bool applyEnchantmentOffer(ItemStack& item, const EnchantmentOffer& offer) {
+     }
+     return true;
+ }
++
++bool canReceiveEnchantment(const ItemStack& item, int bit) {
++    // A plain book takes nothing on the anvil (supports() accepts it for the table).
++    if (item.craftItem == CraftItem::Book) return false;
++    constexpr EnchantingChoice order[] = {
++        EnchantingChoice::Fortune, EnchantingChoice::SilkTouch, EnchantingChoice::Sharpness,
++        EnchantingChoice::Protection, EnchantingChoice::Power, EnchantingChoice::FireAspect,
++        EnchantingChoice::Knockback, EnchantingChoice::FeatherFalling, EnchantingChoice::Flame,
++        EnchantingChoice::Infinity, EnchantingChoice::Punch, EnchantingChoice::Efficiency,
++        EnchantingChoice::Unbreaking};
++    constexpr int count = static_cast<int>(sizeof(order) / sizeof(order[0]));
++    if (bit >= 0 && bit < count) return supports(item, order[bit]);
++    // Mending: anything with durability.
++    return bit == count && (item.isTool() || item.isArmor() || item.craftItem == CraftItem::Bow);
++}
+diff --git a/src/EnchantingTable.hpp b/src/EnchantingTable.hpp
+index 1485149..5a3378c 100644
+--- a/src/EnchantingTable.hpp
++++ b/src/EnchantingTable.hpp
+@@ -44,3 +44,6 @@ std::array<EnchantmentOffer, 3> makeEnchantmentOffers(
+ // Applies every enchantment of one offer to an item, or converts a regular book to an
+ // enchanted book. Returns false when nothing could be applied.
+ bool applyEnchantmentOffer(ItemStack& item, const EnchantmentOffer& offer);
++
++// ANVIL: bit is an EnchantmentId value, then Efficiency, Unbreaking, Mending.
++bool canReceiveEnchantment(const ItemStack& item, int bit);
+diff --git a/src/InventoryUI.cpp b/src/InventoryUI.cpp
+index 68371f9..fcf024d 100644
+--- a/src/InventoryUI.cpp
++++ b/src/InventoryUI.cpp
+@@ -1,4 +1,5 @@
+ #include "InventoryUI.hpp"
++#include "AnvilMenu.hpp"
+ #include "CompassIcon.hpp" // COMPASS
+ 
+ #include "Cartography.hpp"  // CARTOGRAPHY
+@@ -4486,6 +4487,220 @@ void InventoryUI::drawCartography(int width, int height, const Inventory& invent
+     }
+ }
+ 
++// ANVIL: gui/anvil.png. Slots: 0 = item, 1 = sacrifice / material, 2 = result.
++static Rect anvilSlotRect(const Layout& layout, int index) {
++    static const float positions[3] = {26.0f, 75.0f, 133.0f};
++    return guiRect(layout, positions[index], 46.0f, 18.0f, 18.0f);
++}
++
++int InventoryUI::anvilSlotAt(int width, int height, double cursorX, double cursorY) const {
++    if (width <= 0 || height <= 0)
++        return -1;
++    const Layout layout = makeLayout(width, height, false);
++    for (int index = 0; index < 3; ++index) {
++        if (anvilSlotRect(layout, index)
++                .contains(static_cast<float>(cursorX), static_cast<float>(cursorY)))
++            return index;
++    }
++    return -1;
++}
++
++void InventoryUI::drawAnvil(int width, int height, const Inventory& inventory,
++                            const ItemStack& carried, double cursorX, double cursorY,
++                            const ChestState& state, int experienceLevel, GLuint atlas,
++                            GLuint uiAtlas) {
++    if (width <= 0 || height <= 0 || program == 0)
++        return;
++    blockAtlas = atlas;
++    uiTextureAtlas = uiAtlas;
++    iconAlpha = 1.0f;
++    vertices.clear();
++    blockVertices.clear();
++    stonecutterRecipeTotal = 0;
++
++    if (!anvilTried) {
++        anvilTried = true;
++        static const char* const files[3] = {"assets/textures/gui/anvil.png",
++                                             "assets/textures/gui/anvil/error.png",
++                                             "assets/textures/gui/anvil/text_field_disabled.png"};
++        for (int index = 0; index < 3; ++index) {
++            LoadedImage image;
++            if (loadPngRgba(files[index], image)) {
++                while (glGetError() != GL_NO_ERROR) {
++                }
++                anvilTextures[index] = createTexture(image);
++                anvilSizes[index][0] = image.width;
++                anvilSizes[index][1] = image.height;
++            }
++        }
++    }
++
++    const Layout layout = makeLayout(width, height, false);
++    const float s = layout.s;
++    const float slotBox = 18.0f * s;
++    const float cursorPixelX = static_cast<float>(cursorX);
++    const float cursorPixelY = static_cast<float>(cursorY);
++    const int hoverSlot = slotAt(width, height, cursorX, cursorY, true, false);
++    const int hoverTable = anvilSlotAt(width, height, cursorX, cursorY);
++    const ItemStack& left = state.slots[0];
++    const ItemStack& right = state.slots[1];
++    const AnvilOffer offer = makeAnvilOffer(left, right);
++    const ItemStack resultIcon = offer.valid && !offer.tooExpensive ? offer.result : ItemStack{};
++
++    addQuad(0.0f, 0.0f, static_cast<float>(width), static_cast<float>(height), 0.06f, 0.06f, 0.06f,
++            0.72f, false);
++    if (anvilTextures[0] != 0) {
++        drawVertices(width, height, uiAtlas);
++        addQuad(layout.panel.x, layout.panel.y, layout.panel.width, layout.panel.height, 1.0f, 1.0f,
++                1.0f, 1.0f, true, 0.0f, 0.0f,
++                176.0f / static_cast<float>(std::max(1, anvilSizes[0][0])),
++                166.0f / static_cast<float>(std::max(1, anvilSizes[0][1])));
++        drawVertices(width, height, anvilTextures[0]);
++    } else {
++        addPanel(layout.panel.x, layout.panel.y, layout.panel.width, layout.panel.height, s);
++        for (int index = 0; index < static_cast<int>(Inventory::MainSlotCount); ++index) {
++            const Rect r = mainSlotRect(layout, index);
++            addInsetSlot(r.x, r.y, slotBox);
++        }
++        for (int column = 0; column < static_cast<int>(Inventory::HotbarSlotCount); ++column) {
++            const Rect r = hotbarSlotRect(layout, column);
++            addInsetSlot(r.x, r.y, slotBox);
++        }
++        for (int index = 0; index < 3; ++index) {
++            const Rect r = anvilSlotRect(layout, index);
++            addInsetSlot(r.x, r.y, slotBox);
++        }
++    }
++    const auto drawSprite = [&](int texture, float guiX, float guiY) {
++        if (anvilTextures[texture] == 0)
++            return;
++        vertices.clear();
++        addQuad(layout.panel.x + guiX * s, layout.panel.y + guiY * s,
++                static_cast<float>(anvilSizes[texture][0]) * s,
++                static_cast<float>(anvilSizes[texture][1]) * s, 1.0f, 1.0f, 1.0f, 1.0f, true, 0.0f,
++                0.0f, 1.0f, 1.0f);
++        drawVertices(width, height, anvilTextures[texture]);
++    };
++    drawSprite(2, 59.0f, 20.0f); // renaming is not available yet
++    if (!left.empty() && !right.empty() && !offer.valid)
++        drawSprite(1, 99.0f, 45.0f);
++    vertices.clear();
++
++    const float titleR = 0.25f;
++    addText(layout.panel.x + 60.0f * s, layout.panel.y + 6.0f * s, "Repair & Name", s, titleR,
++            titleR, titleR, false);
++    addText(layout.panel.x + 8.0f * s, layout.panel.y + 73.0f * s, "Inventory", s, titleR, titleR,
++            titleR, false);
++    if (offer.valid) {
++        const std::string cost = offer.tooExpensive
++                                     ? std::string("Too Expensive!")
++                                     : "Enchantment Cost: " + std::to_string(offer.levelCost);
++        const bool affordable = !offer.tooExpensive && experienceLevel >= offer.levelCost;
++        addText(layout.panel.x + 168.0f * s - textWidth(cost, s), layout.panel.y + 67.0f * s,
++                cost.c_str(), s, affordable ? 0.5f : 1.0f, affordable ? 1.0f : 0.38f,
++                affordable ? 0.13f : 0.38f);
++    }
++    if (hoverSlot >= 0) {
++        const Rect r =
++            hoverSlot < static_cast<int>(Inventory::MainSlotCount)
++                ? mainSlotRect(layout, hoverSlot)
++                : hotbarSlotRect(layout, hoverSlot - static_cast<int>(Inventory::MainSlotCount));
++        addSlotHover(r.x, r.y, slotBox);
++    }
++    if (hoverTable >= 0) {
++        const Rect r = anvilSlotRect(layout, hoverTable);
++        addSlotHover(r.x, r.y, slotBox);
++    }
++    drawVertices(width, height, uiAtlas);
++
++    vertices.clear();
++    const auto drawItem = [&](const Rect& r, const ItemStack& stack) {
++        if (stack.empty())
++            return;
++        const float pad = 1.0f * s;
++        const float size = r.width - 2.0f * pad;
++        if (stack.isTool())
++            addToolIcon(r.x + pad, r.y + pad, size, stack);
++        else if (stack.isArmor())
++            addArmorIcon(r.x + pad, r.y + pad, size, stack.armor, stack.durability,
++                         stackHasEnchantments(stack));
++        else if (stack.isCraftItem())
++            addCraftItemIcon(r.x + pad, r.y + pad, size, stack.craftItem, stack.durability);
++        else
++            addBlockIcon(r.x + pad, r.y + pad, size, stack.type);
++    };
++    for (int index = 0; index < static_cast<int>(Inventory::MainSlotCount); ++index) {
++        drawItem(mainSlotRect(layout, index), inventory.slot(static_cast<std::size_t>(index)));
++    }
++    for (int column = 0; column < static_cast<int>(Inventory::HotbarSlotCount); ++column) {
++        drawItem(hotbarSlotRect(layout, column),
++                 inventory.slot(Inventory::MainSlotCount + static_cast<std::size_t>(column)));
++    }
++    drawItem(anvilSlotRect(layout, 0), left);
++    drawItem(anvilSlotRect(layout, 1), right);
++    drawItem(anvilSlotRect(layout, 2), resultIcon);
++    drawVertices(width, height, uiAtlas);
++
++    vertices.clear();
++    const auto drawCount = [&](const Rect& r, const ItemStack& stack) {
++        if (!stack.empty() && shouldDisplayStackCount(stack.count)) {
++            addStackCount(r.x, r.y, s, stack.count);
++        }
++    };
++    for (int index = 0; index < static_cast<int>(Inventory::MainSlotCount); ++index) {
++        drawCount(mainSlotRect(layout, index), inventory.slot(static_cast<std::size_t>(index)));
++    }
++    for (int column = 0; column < static_cast<int>(Inventory::HotbarSlotCount); ++column) {
++        drawCount(hotbarSlotRect(layout, column),
++                  inventory.slot(Inventory::MainSlotCount + static_cast<std::size_t>(column)));
++    }
++    drawCount(anvilSlotRect(layout, 0), left);
++    drawCount(anvilSlotRect(layout, 1), right);
++    drawVertices(width, height, uiAtlas);
++
++    // Tooltip (only while the cursor is empty).
++    vertices.clear();
++    ItemStack hovered{};
++    if (hoverSlot >= 0)
++        hovered = inventory.slot(static_cast<std::size_t>(hoverSlot));
++    else if (hoverTable == 0)
++        hovered = left;
++    else if (hoverTable == 1)
++        hovered = right;
++    else if (hoverTable == 2)
++        hovered = resultIcon;
++    if (carried.empty() && !hovered.empty()) {
++        const std::string first = tooltipItemName(hovered);
++        const float lineAdvance = 10.0f * s;
++        const float boxWidth = textWidth(first, s) + 8.0f * s;
++        const float boxHeight = lineAdvance + 4.0f * s;
++        const float boxX = std::clamp(cursorPixelX + 6.0f * s, 2.0f,
++                                      std::max(2.0f, static_cast<float>(width) - boxWidth - 2.0f));
++        const float boxY =
++            std::clamp(cursorPixelY - 6.0f * s - boxHeight, 2.0f,
++                       std::max(2.0f, static_cast<float>(height) - boxHeight - 2.0f));
++        addQuad(boxX - s, boxY - s, boxWidth + 2.0f * s, boxHeight + 2.0f * s, 0.063f, 0.0f, 0.063f,
++                0.94f, false);
++        addQuad(boxX, boxY, boxWidth, boxHeight, 0.16f, 0.0f, 0.39f, 0.94f, false);
++        addQuad(boxX + s, boxY + s, boxWidth - 2.0f * s, boxHeight - 2.0f * s, 0.063f, 0.0f, 0.063f,
++                0.94f, false);
++        addText(boxX + 4.0f * s, boxY + 3.0f * s, first.c_str(), s);
++    }
++    drawVertices(width, height, uiAtlas);
++
++    // Carried stack follows the cursor.
++    if (!carried.empty()) {
++        const Rect hand{cursorPixelX - slotBox * 0.5f, cursorPixelY - slotBox * 0.5f, slotBox,
++                        slotBox};
++        vertices.clear();
++        drawItem(hand, carried);
++        drawVertices(width, height, uiAtlas);
++        vertices.clear();
++        drawCount(hand, carried);
++        drawVertices(width, height, uiAtlas);
++    }
++}
++
+ // HOPPER_UI: the hopper screen. Its 5 slots are the first 5 of a ChestState. The panel is
+ // vanilla's 176 x 133 hopper panel: its 96 px inventory part sits where every other screen has it,
+ // so the hopper panel fills the bottom 133 px of the usual 166 px panel.
+diff --git a/src/InventoryUI.hpp b/src/InventoryUI.hpp
+index 275c5ea..490f5f0 100644
+--- a/src/InventoryUI.hpp
++++ b/src/InventoryUI.hpp
+@@ -126,6 +126,11 @@ class InventoryUI {
+                             int offerCount) const;
+     int merchantScrollFromCursor(int width, int height, double cursorY, int offerCount) const;
+     bool merchantPanelContains(int width, int height, double cursorX, double cursorY) const;
++    // ANVIL: 0 = item, 1 = sacrifice / material, 2 = result, -1 = none.
++    int anvilSlotAt(int width, int height, double cursorX, double cursorY) const;
++    void drawAnvil(int width, int height, const Inventory& inventory, const ItemStack& carried,
++                   double cursorX, double cursorY, const ChestState& state, int experienceLevel,
++                   GLuint atlas, GLuint uiAtlas);
+     // CARTOGRAPHY: 0 = map, 1 = paper / empty map / glass, 2 = result, -1 = none.
+     int cartographySlotAt(int width, int height, double cursorX, double cursorY) const;
+     void drawCartography(int width, int height, const Inventory& inventory,
+@@ -186,6 +191,9 @@ class InventoryUI {
+     GLuint enchantBookTarget{0};
+     int enchantBookTargetSize[2]{0, 0};
+     bool drawEnchantBook(int width, int height, float left, float top, float scale);
++    GLuint anvilTextures[3]{}; // ANVIL: panel, error arrow, disabled name field
++    int anvilSizes[3][2]{};
++    bool anvilTried{false};
+     GLuint nautilusPanel{0};
+     bool nautilusPanelTried{false};
+     GLuint hopperPanel{0}; // HOPPER_POLISH: gui/hopper.png (loaded on first use)
+diff --git a/src/SoundManager.cpp b/src/SoundManager.cpp
+index da49aaa..023f62d 100644
+--- a/src/SoundManager.cpp
++++ b/src/SoundManager.cpp
+@@ -1128,6 +1128,14 @@ void SoundManager::loadInteractiveBlockSounds(const std::filesystem::path& audio
+             pistonInSamples.variants.push_back(std::move(pistonIn));
+     }
+     loadFlatGroup(grindstoneUseSamples, "grindstone", "grindstone");
++    { // ANVIL
++        Sample use;
++        if (loadOgg(audioDirectory / "random" / "anvil_use.ogg", use))
++            anvilUseSamples.variants.push_back(std::move(use));
++        Sample broken;
++        if (loadOgg(audioDirectory / "random" / "anvil_break.ogg", broken))
++            anvilBreakSamples.variants.push_back(std::move(broken));
++    }
+     loadFlatGroup(bellUseSamples, "bell/bell_use", "bell_use"); // BELL
+     loadFlatGroup(blastFurnaceSamples, "blastfurnace", "blastfurnace");
+     loadFlatGroup(smokerSamples, "smoker/smoker", "smoker");
+@@ -1224,6 +1232,9 @@ void SoundManager::playComposter(const char* action) {
+ void SoundManager::playGrindstoneUse() {
+     playSampleSet(grindstoneUseSamples, 0.8f);
+ }
++void SoundManager::playAnvil(bool broke) {
++    playSampleSet(broke ? anvilBreakSamples : anvilUseSamples, 0.8f);
++}
+ void SoundManager::playBellRing() {
+     playSampleSet(bellUseSamples, 1.0f);
+ }
+diff --git a/src/SoundManager.hpp b/src/SoundManager.hpp
+index 7cee3a7..a0a7b99 100644
+--- a/src/SoundManager.hpp
++++ b/src/SoundManager.hpp
+@@ -80,6 +80,7 @@ class SoundManager {
+     void playComposter(const char* action);
+     void playPiston(bool extend, float gain = 1.0f); // REDSTONE_PISTON_SOUND
+     void playGrindstoneUse();
++    void playAnvil(bool broke); // ANVIL
+     void playBellRing(); // BELL
+     // ENCHANT_SOUND: block.enchantment_table.use (enchant1..3.ogg, pitch 0.9 .. 1.0)
+     void playEnchantmentTableUse(float gain = 0.8f);
+@@ -165,6 +166,8 @@ class SoundManager {
+     SampleSet composterFillSuccessSamples;
+     SampleSet composterReadySamples;
+     SampleSet grindstoneUseSamples;
++    SampleSet anvilUseSamples; // ANVIL
++    SampleSet anvilBreakSamples;
+     SampleSet bellUseSamples; // BELL
+     SampleSet enchantmentTableSamples; // ENCHANT_SOUND
+     SampleSet blastFurnaceSamples;
+diff --git a/src/main.cpp b/src/main.cpp
+index e05f532..cde61f2 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -36,6 +36,7 @@ template <class Animal> bool animalIsBaby(const Animal&, long) {
+     return false;
+ }
+ #include "Cartography.hpp" // CARTOGRAPHY
++#include "AnvilMenu.hpp" // ANVIL
+ #include "CompassIcon.hpp" // COMPASS
+ #include "ExperienceSave.hpp"
+ #include "Explosion.hpp"
+@@ -235,6 +236,7 @@ bool signEditorOpen = false; // WOOD_SIGN_TEXT: the sign editor is on the screen
+ SignEditState signEdit;
+ bool brewingStandOpen = false;
+ bool stonecutterOpen = false;
++bool anvilScreen = false; // ANVIL
+ bool cartographyScreen = false; // CARTOGRAPHY: the stonecutter screen slot is the table's
+ bool merchantOpen = false;   // VILLAGER_TRADES: the trading screen
+ villager_trades::TradeMenu tradeMenu;
+@@ -2220,7 +2222,7 @@ int main() {
+         if (!carried.empty() && !insertStack(inventory, carried) && dropStack(carried)) {
+             carried = {};
+         }
+-        if (enchantingScreen && stonecutterOpen) { // ENCHANT_CLOSE: the table gives its items back
++        if ((enchantingScreen || anvilScreen) && stonecutterOpen) { // ENCHANT_CLOSE: the table gives its items back
+             ChestState& tableState = chests.open(stonecutterX, stonecutterY, stonecutterZ);
+             for (std::size_t slot = 0; slot < 2; ++slot) {
+                 ItemStack moving = tableState.slots[slot];
+@@ -2286,6 +2288,7 @@ int main() {
+         stonecutterOpen = false;
+         cartographyScreen = false; // CARTOGRAPHY
+         enchantingScreen = false;  // ENCHANTING
++        anvilScreen = false;       // ANVIL
+         recipeBook.close();
+         craftingGridSize = 2;
+         glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
+@@ -10380,6 +10383,47 @@ int main() {
+                             }
+                         }
+                     }
++                } else if (anvilScreen) { // ANVIL: slots 0 = item, 1 = sacrifice, 2 = result
++                    const int anvilSlot = inventoryUI.anvilSlotAt(
++                        framebufferWidth, framebufferHeight, cursorX, cursorY);
++                    stationSlot = anvilSlot >= 0 ? 99 : -1;
++                    if (anvilSlot == 0 || anvilSlot == 1) {
++                        ItemStack& target = table.slots[anvilSlot];
++                        if (shiftDown && carried.empty()) {
++                            ItemStack moving = target;
++                            insertStack(inventory, moving);
++                            target = moving;
++                        } else if (leftClicked) {
++                            placeCarried(target, carried);
++                        } else {
++                            splitCarried(target, carried);
++                        }
++                    } else if (anvilSlot == 2 && carried.empty()) {
++                        const AnvilOffer offer = makeAnvilOffer(table.slots[0], table.slots[1]);
++                        Block anvil = Block::Air;
++                        if (offer.valid && !offer.tooExpensive &&
++                            survival.experienceLevel() >= offer.levelCost &&
++                            world.tryGetBlockAtWorld(stonecutterX, stonecutterY, stonecutterZ,
++                                                     anvil) &&
++                            isAnvilBlock(anvil)) {
++                            carried = offer.result;
++                            table.slots[0] = {};
++                            table.slots[1].count -= offer.rightUsed;
++                            if (table.slots[1].count <= 0)
++                                table.slots[1] = {};
++                            survival.removeExperienceLevels(offer.levelCost);
++                            // every use has a 12% chance to damage the anvil
++                            bool broke = false;
++                            if (std::random_device{}() % 100 < 12) {
++                                broke = anvilDamage(anvil) >= 2;
++                                world.setBlockAtWorld(
++                                    stonecutterX, stonecutterY, stonecutterZ,
++                                    broke ? Block::Air
++                                          : static_cast<Block>(static_cast<int>(anvil) + 2));
++                            }
++                            soundManager.playAnvil(broke);
++                        }
++                    }
+                 } else if (cartographyScreen) { // CARTOGRAPHY: slots 0 = map, 1 =
+                                                 // material, 2 = result
+                     const int tableSlot = inventoryUI.cartographySlotAt(
+@@ -10418,7 +10462,7 @@ int main() {
+                         }
+                     }
+                 }
+-                if (!enchantingScreen && stationSlot == 0) {
++                if (!enchantingScreen && !anvilScreen && stationSlot == 0) {
+                     if (shiftDown && carried.empty()) {
+                         ItemStack moving = input;
+                         insertStack(inventory, moving);
+@@ -11111,7 +11155,8 @@ int main() {
+                            target.blockType); // TRAPPED_CHEST: its items come back too
+                 const bool stonecutterTarget =
+                     target.blockType == Block::Stonecutter ||
+-                    target.blockType == Block::CartographyTable; // CARTOGRAPHY
++                    target.blockType == Block::CartographyTable // CARTOGRAPHY
++                    || isAnvilBlock(target.blockType);          // ANVIL
+                 if ((!furnaceTarget || furnaces.canRelease(target.block.x, target.block.y,
+                                                            target.block.z, inventory)) &&
+                     (target.blockType != Block::Chest ||
+@@ -12213,6 +12258,21 @@ int main() {
+                 recipeBook.close();
+                 glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
+                 firstMouse = true;
++            } else if (isAnvilBlock(target.blockType)) { // ANVIL
++                stonecutterX = target.block.x;
++                stonecutterY = target.block.y;
++                stonecutterZ = target.block.z;
++                chests.open(stonecutterX, stonecutterY, stonecutterZ);
++                selectedStonecutterRecipe = -1;
++                stonecutterOpen = true;
++                anvilScreen = true;
++                cartographyScreen = false;
++                enchantingScreen = false;
++                craftingOpen = true;
++                craftingGridSize = 3;
++                recipeBook.close();
++                glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
++                firstMouse = true;
+             } else if (target.blockType == Block::CartographyTable) { // CARTOGRAPHY
+                 stonecutterX = target.block.x;
+                 stonecutterY = target.block.y;
+@@ -12221,6 +12281,7 @@ int main() {
+                 selectedStonecutterRecipe = -1;
+                 stonecutterOpen = true;
+                 cartographyScreen = true;
++                anvilScreen = false; // ANVIL
+                 enchantingScreen = false;
+                 craftingOpen = true;
+                 craftingGridSize = 3;
+@@ -12235,6 +12296,7 @@ int main() {
+                 selectedStonecutterRecipe = -1;
+                 stonecutterOpen = true;
+                 cartographyScreen = false;
++                anvilScreen = false; // ANVIL
+                 enchantingScreen = true;
+                 craftingOpen = true;
+                 craftingGridSize = 3;
+@@ -12245,6 +12307,7 @@ int main() {
+                 stonecutterX = target.block.x;
+                 cartographyScreen = false; // CARTOGRAPHY
+                 enchantingScreen = false;  // ENCHANTING
++                anvilScreen = false;       // ANVIL
+                 stonecutterY = target.block.y;
+                 stonecutterZ = target.block.z;
+                 const ChestState& station = chests.open(stonecutterX, stonecutterY, stonecutterZ);
+@@ -13419,7 +13482,11 @@ int main() {
+             } else if (stonecutterOpen) {
+                 const ChestState* station = chests.find(stonecutterX, stonecutterY, stonecutterZ);
+                 const ChestState emptyStation{};
+-                if (cartographyScreen) { // CARTOGRAPHY
++                if (anvilScreen) { // ANVIL
++                    inventoryUI.drawAnvil(width, height, inventory, carried, cursorX, cursorY,
++                                          station != nullptr ? *station : emptyStation,
++                                          survival.experienceLevel(), textureAtlas, uiAtlas);
++                } else if (cartographyScreen) { // CARTOGRAPHY
+                     inventoryUI.drawCartography(width, height, inventory, carried, cursorX, cursorY,
+                                                 station != nullptr ? *station : emptyStation,
+                                                 textureAtlas, uiAtlas);

@@ -1,0 +1,54 @@
+# Build & binaries
+*build*/
+cmake-build-*/
+*.o
+*.obj
+*.a
+*.so
+*.dylib
+*.exe
+*.out
+
+# Archives & saves
+*.zip*
+*.tar.gz*
+*.7z
+worlds/
+Decompiled/*
+
+# Generated logs, dumps & scratch files
+*.txt*
+*.txy*
+*.log*
+*.bak*
+*.tmp
+temp_local.wav
+resul
+result
+te
+'this is'
+__pycache__/
+build*/
+**/decompiled/
+assets/minecraft/
+assets/data/
+*.png
+*.ogg
+*.bin
+*.zip
+*.bak*
+__pycache__/
+*.dat
+
+this is/
+structers/
+**/decompiled/
+assets/minecraft/
+assets/data/
+*.png
+*.ogg
+*.class
+*.bin
+*.zip
+*.before_*
+*.bak*

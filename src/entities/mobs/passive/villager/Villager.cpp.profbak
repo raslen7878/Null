@@ -1,0 +1,73 @@
+#include "entities/mobs/passive/villager/Villager.hpp"
+
+#include "entities/ai/goal/CommonGoals.hpp"
+#include "entities/ai/goal/PassiveGoals.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+
+namespace {
+// X rotation (degrees) of the folded arms. If they point backwards in game,
+// flip the sign of both values (depends on the engine's rotationXMatrix).
+constexpr float AdultArmsTilt = -43.0f;   // vanilla -0.75 rad
+constexpr float BabyArmsTilt = -60.0f;    // vanilla -1.0472 rad
+}
+
+Villager::Villager(Vec3 position, bool baby)
+    : Mob(position, 0.6f, 1.95f, 20.0f)
+    , isBabyFlag(baby)
+{
+    movementSpeed = 0.5f;
+    eyeHeight = 1.62f;
+
+    if (baby) {
+        startAsBaby(2400.0f, 0.5f);
+    }
+
+    registerGoals();
+}
+
+void Villager::afterPhysics(float deltaTime) {
+    const bool moving = isMoving();
+    walkBlend += ((moving ? 1.0f : 0.0f) - walkBlend)
+        * std::min(1.0f, 10.0f * deltaTime);
+    walkPhase += (moving ? moveSpeed : 0.0f) * deltaTime * 4.0f;
+    animTime += deltaTime;
+}
+
+void Villager::draw(GLuint shaderProgram) const {
+    const SkinModel* model = isBabyFlag ? VillagerModel::getBaby() : VillagerModel::get();
+    if (model == nullptr) return;
+
+    std::array<float, VillagerModel::PartCount> angles{};
+    std::array<float, VillagerModel::PartCount> yawAngles{};
+    const float blend = dying ? 0.0f : walkBlend;
+    const float swing = std::sin(walkPhase) * 40.0f * blend;
+    angles[VillagerModel::RightLeg] = swing;
+    angles[VillagerModel::LeftLeg] = -swing;
+    // Folded arms: the three arm cuboids share one pose, tilted forward.
+    const float armsTilt = isBabyFlag ? BabyArmsTilt : AdultArmsTilt;
+    angles[VillagerModel::Arms] = armsTilt;
+    angles[VillagerModel::RightArm] = armsTilt;
+    angles[VillagerModel::LeftArm] = armsTilt;
+    angles[VillagerModel::Head] = dying ? 0.0f : modelHeadPitch();
+    angles[VillagerModel::Hat] = angles[VillagerModel::Head];
+    yawAngles[VillagerModel::Head] = dying ? 0.0f : relativeHeadYaw();
+    yawAngles[VillagerModel::Hat] = yawAngles[VillagerModel::Head];
+
+    const float progress = deathProgress();
+    const float roll = -90.0f * std::sqrt(std::min(1.0f, progress * 1.6f));
+    const float flash = dying ? 0.3f + 0.7f * (1.0f - progress)
+                              : hurtTimer / Entity::HurtDuration;
+    model->draw(shaderProgram, position, yaw, angles.data(), angles.size(), flash, roll,
+                yawAngles.data());
+}
+
+void Villager::registerGoals() {
+    goalSelector.add<FloatGoal>(0, *this);
+    goalSelector.add<PanicGoal>(1, *this, 0.7f);
+    goalSelector.add<RandomStrollGoal>(2, *this, 0.5f);
+    goalSelector.add<LookAtPlayerGoal>(3, *this, 6.0f);
+    goalSelector.add<RandomLookAroundGoal>(4, *this);
+}

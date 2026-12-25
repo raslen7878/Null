@@ -1,0 +1,39 @@
+diff --git a/src/main.cpp b/src/main.cpp
+index cde61f2..f4f4a9c 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -2804,6 +2804,34 @@ int main() {
+                 (void)inventory.add(bannerBlock(color), 16);
+             for (int color : {0, 4, 11, 14, 15}) // white, yellow, blue, red, black dye
+                 (void)inventory.add(dyeItemOf(static_cast<DyeColor>(color)), 16);
++            { // ANVIL: everything needed to test the anvil
++                (void)inventory.add(Block::AnvilState0, 4);
++                (void)inventory.add(CraftItem::IronIngot, 64);
++                (void)inventory.addTool(ToolType::IronPickaxe, 20); // damaged: repair / merge
++                (void)inventory.addTool(ToolType::IronPickaxe, 60);
++                (void)inventory.addTool(ToolType::DiamondSword);
++                const auto giveBook = [&](int efficiency, EnchantmentId id, int level) {
++                    ItemStack book;
++                    book.count = 1;
++                    book.craftItem = CraftItem::EnchantedBook;
++                    book.efficiencyLevel = static_cast<std::uint8_t>(efficiency);
++                    if (level > 0)
++                        book.extraEnchantments[enchantmentIndex(id)] =
++                            static_cast<std::uint8_t>(level);
++                    for (std::size_t slot = 0; slot < Inventory::SlotCount; ++slot) {
++                        if (inventory.slot(slot).empty() && inventory.setSlot(slot, book))
++                            break;
++                    }
++                };
++                giveBook(4, EnchantmentId::Sharpness, 0);  // Efficiency IV
++                giveBook(0, EnchantmentId::Sharpness, 3);  // Sharpness III
++                giveBook(0, EnchantmentId::Power, 4);      // Power IV (for the bow)
++                int points = -survival.experiencePoints(); // top up to level 100
++                for (int level = survival.experienceLevel(); level < 100; ++level)
++                    points += SurvivalStats::pointsForNextLevel(level);
++                if (survival.experienceLevel() < 100)
++                    survival.addExperience(points);
++            }
+             std::cout << "Bow kit: inventory emptied, 1 bow, 64 arrows, 16 bells and 16 banners of each colour and 5 dyes given\n";
+         }
+         bowKitKeyWasDown = bowKitKeyDown;

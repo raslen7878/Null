@@ -1,0 +1,25 @@
+#pragma once
+
+#include "entities/core/Mob.hpp"
+#include "entities/mobs/passive/villager/VillagerModel.hpp"
+
+#include <array>
+
+class Villager : public Mob {
+public:
+    explicit Villager(Vec3 position, bool baby = false);
+
+    MobType mobType() const override { return MobType::Villager; }
+    void draw(GLuint shaderProgram) const override;
+
+    void registerGoals() override;
+
+protected:
+    void afterPhysics(float deltaTime) override;
+
+private:
+    bool isBabyFlag = false;
+    float walkPhase{0.0f};
+    float walkBlend{0.0f};
+    float animTime{0.0f};
+};

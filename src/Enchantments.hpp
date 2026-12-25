@@ -1,0 +1,40 @@
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+
+// Enchantments currently implemented by this game. Existing Efficiency,
+// Unbreaking, and Mending values remain in ItemStack's legacy fields so saved
+// worlds keep their current layout until the inventory format is migrated.
+enum class EnchantmentId : std::uint8_t {
+    Fortune = 0,
+    SilkTouch,
+    Sharpness,
+    Protection,
+    Power,
+    FireAspect,
+    Knockback,
+    FeatherFalling,   // REDSTONE_ENCHANT_IDS
+    Flame,   // REDSTONE_ENCHANT_IDS
+    Infinity,   // REDSTONE_ENCHANT_IDS
+    Punch,   // REDSTONE_ENCHANT_IDS
+    Count
+};
+
+inline constexpr std::size_t EnchantmentCount = static_cast<std::size_t>(EnchantmentId::Count);
+using EnchantmentLevels = std::array<std::uint8_t, EnchantmentCount>;
+
+inline constexpr std::size_t enchantmentIndex(EnchantmentId id) {
+    return static_cast<std::size_t>(id);
+}
+
+inline constexpr EnchantmentLevels EnchantmentMaximumLevels{{3, 1, 5, 4, 5, 2, 2, 4, 1, 1, 2}};
+
+inline bool validEnchantmentLevels(const EnchantmentLevels& levels) {
+    for (std::size_t index = 0; index < levels.size(); ++index) {
+        if (levels[index] > EnchantmentMaximumLevels[index])
+            return false;
+    }
+    return true;
+}
