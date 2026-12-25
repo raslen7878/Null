@@ -1609,7 +1609,7 @@ bool breakTargetedBlock(World& world, DroppedItems& droppedItems, BlockBreakPart
         actual == Block::RedstoneBlock || actual == Block::LapisBlock ||
         actual == Block::IronBlock || actual == Block::RawIronBlock ||
         actual == Block::RawCopperBlock || actual == Block::BlueIce || actual == Block::PackedIce ||
-        actual == Block::IronBars || actual == Block::IronChain || actual == Block::Stonecutter ||
+        actual == Block::IronBars || actual == Block::IronChain || actual == Block::Stonecutter || isAnvilBlock(actual) ||
         actual == Block::StoneBricks || actual == Block::ChiseledStoneBricks ||
         actual == Block::Sandstone || actual == Block::ChiseledSandstone ||
         actual == Block::CutSandstone || actual == Block::SmoothSandstone ||
@@ -1634,6 +1634,7 @@ bool breakTargetedBlock(World& world, DroppedItems& droppedItems, BlockBreakPart
         : actual == Block::DirtPath            ? Block::Dirt
         : actual == Block::SnowyGrass          ? Block::Dirt
         : isFurnaceLikeBlock(actual)           ? unlitFurnaceBlock(actual)
+        : isAnvilBlock(actual) ? Block::AnvilState0 // ANVIL
         : isBellBlock(actual)                  ? Block::BellState0 // BELL
         : isBannerBlock(actual)                ? bannerDrop(hit.block.x, hit.block.y, hit.block.z, actual)
         : isComposterBlock(actual)             ? Block::Composter // COMPOSTER
@@ -3051,6 +3052,84 @@ void stepFallingStalactites(World& world, float deltaTime) {
 }
 
 } // namespace
+
+// ----- falling anvils (ANVIL) ------------------------------------------------------
+void updateFallingAnvils(World& world, int centerX, int centerY, int centerZ, float deltaTime,
+                         const std::function<void(FallingAnvil&)>& onMove,
+                         const std::function<void(const FallingAnvil&)>& onLand) {
+    static std::vector<FallingAnvil> falling;
+    static float scanTimer = 0.0f;
+    if (!std::isfinite(deltaTime) || deltaTime <= 0.0f)
+        return;
+    deltaTime = std::min(deltaTime, 0.1f);
+
+    // Look around the player for anvils that lost their support.
+    scanTimer += deltaTime;
+    if (scanTimer >= 0.2f) {
+        scanTimer = 0.0f;
+        for (int x = centerX - 16; x <= centerX + 16; ++x) {
+            for (int z = centerZ - 16; z <= centerZ + 16; ++z) {
+                for (int y = std::max(1, centerY - 16);
+                     y <= centerY + 24 && y < Chunk::Height; ++y) {
+                    Block block = Block::Air;
+                    Block below = Block::Air;
+                    if (!world.tryGetBlockAtWorld(x, y, z, block) || !isAnvilBlock(block) ||
+                        !world.tryGetBlockAtWorld(x, y - 1, z, below) ||
+                        !stalactiteCanFallInto(below))
+                        continue;
+                    const bool known = std::any_of(
+                        falling.begin(), falling.end(), [&](const FallingAnvil& anvil) {
+                            return anvil.x == x && anvil.y == y && anvil.z == z;
+                        });
+                    if (!known) {
+                        FallingAnvil anvil;
+                        anvil.x = x;
+                        anvil.y = y;
+                        anvil.z = z;
+                        falling.push_back(anvil);
+                    }
+                }
+            }
+        }
+    }
+
+    for (std::size_t index = 0; index < falling.size();) {
+        FallingAnvil& anvil = falling[index];
+        bool finished = false;
+        if (anvil.delay > 0.0f) {
+            anvil.delay -= deltaTime;
+        } else {
+            anvil.velocity += FallGravity * deltaTime;
+            anvil.pending += anvil.velocity * deltaTime;
+            while (anvil.pending >= 1.0f && !finished) {
+                anvil.pending -= 1.0f;
+                Block block = Block::Air;
+                Block below = Block::Air;
+                if (!world.tryGetBlockAtWorld(anvil.x, anvil.y, anvil.z, block) ||
+                    !isAnvilBlock(block)) {
+                    finished = true; // somebody broke it in the air
+                } else if (anvil.y <= 0 || !world.tryGetBlockAtWorld(anvil.x, anvil.y - 1,
+                                                                     anvil.z, below)) {
+                    anvil.pending = 0.0f; // wait for the chunk
+                    break;
+                } else if (!stalactiteCanFallInto(below)) {
+                    onLand(anvil);
+                    finished = true;
+                } else {
+                    world.setBlockAtWorld(anvil.x, anvil.y - 1, anvil.z, block);
+                    world.setBlockAtWorld(anvil.x, anvil.y, anvil.z, Block::Air);
+                    --anvil.y;
+                    ++anvil.fallen;
+                    onMove(anvil);
+                }
+            }
+        }
+        if (finished)
+            falling.erase(falling.begin() + static_cast<std::ptrdiff_t>(index));
+        else
+            ++index;
+    }
+}
 
 void DripstoneManager::scan(World& world, int centerX, int centerY, int centerZ,
                             const std::function<float()>& unit) const {

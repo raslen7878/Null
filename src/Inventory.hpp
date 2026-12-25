@@ -346,7 +346,11 @@ enum class CraftItem : unsigned char {
     SplashPoisonPotion = 230,   // REDSTONE_POISON_POTION
     Cookie = 231, // COCOA_RECIPES
     Trident = 232,   // REDSTONE_TRIDENT_ITEM
-    Count = 233
+    RabbitHide = 233,
+    PumpkinPie = 234,
+    RabbitStew = 235,
+    Clock = 236,
+    Count = 237
 };
 
 inline bool isValidCraftItem(CraftItem item) {

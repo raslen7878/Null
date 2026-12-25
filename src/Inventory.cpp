@@ -2593,6 +2593,14 @@ const char* craftItemDisplayName(CraftItem item) {
         return "Bucket of Axolotl"; // AXOLOTL_BUCKET
     case CraftItem::ArmadilloScute:
         return "Armadillo Scute";
+    case CraftItem::RabbitHide:
+        return "Rabbit Hide";
+    case CraftItem::PumpkinPie:
+        return "Pumpkin Pie";
+    case CraftItem::RabbitStew:
+        return "Rabbit Stew";
+    case CraftItem::Clock:
+        return "Clock";
     case CraftItem::Paper:
         return "Paper"; // CARTOGRAPHY_TABLE
     case CraftItem::Compass:

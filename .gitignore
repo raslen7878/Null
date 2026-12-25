@@ -52,3 +52,5 @@ assets/data/
 *.zip
 *.before_*
 *.bak*
+
+!CMakeLists.txt

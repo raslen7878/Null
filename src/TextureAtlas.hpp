@@ -345,7 +345,11 @@ enum class UiTextureTile : int {
     Emerald = 338,   // VILLAGER_TRADES: assets/textures/items/emerald.png
     Beetroot = 339,   // VILLAGER_TRADES: assets/textures/items/beetroot.png
     Cookie = 340, // COCOA_RECIPES
-    Trident = 341   // REDSTONE_TRIDENT_ITEM
+    Trident = 341,  // REDSTONE_TRIDENT_ITEM
+    RabbitHide,
+    PumpkinPie,
+    RabbitStew,
+    Clock,
 };
 
 // BOW_ANIM: which picture the bow in the hand shows: 0 = at rest, 1..3 = being drawn.

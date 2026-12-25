@@ -81,6 +81,7 @@ class SoundManager {
     void playPiston(bool extend, float gain = 1.0f); // REDSTONE_PISTON_SOUND
     void playGrindstoneUse();
     void playAnvil(bool broke); // ANVIL
+    void playAnvilLand();
     void playBellRing(); // BELL
     // ENCHANT_SOUND: block.enchantment_table.use (enchant1..3.ogg, pitch 0.9 .. 1.0)
     void playEnchantmentTableUse(float gain = 0.8f);
@@ -168,6 +169,7 @@ class SoundManager {
     SampleSet grindstoneUseSamples;
     SampleSet anvilUseSamples; // ANVIL
     SampleSet anvilBreakSamples;
+    SampleSet anvilLandSamples;
     SampleSet bellUseSamples; // BELL
     SampleSet enchantmentTableSamples; // ENCHANT_SOUND
     SampleSet blastFurnaceSamples;

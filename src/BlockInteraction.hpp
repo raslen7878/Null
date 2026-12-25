@@ -115,6 +115,23 @@ inline bool isStalagmiteTip(Block block) {
     return block == Block::PointedDripstoneUpTip;
 }
 
+// ANVIL: an anvil with nothing under it falls, one real block per step.
+struct FallingAnvil {
+    int x{0};
+    int y{0}; // the cell it is in now
+    int z{0};
+    int fallen{0}; // blocks fallen so far
+    float delay{0.1f};
+    float velocity{0.0f};
+    float pending{0.0f};
+    bool playerHit{false}; // each creature is hurt once
+    std::vector<const void*> hitEntities;
+};
+// Call once per frame. onMove runs after every block fallen, onLand once at the end.
+void updateFallingAnvils(World& world, int centerX, int centerY, int centerZ, float deltaTime,
+                         const std::function<void(FallingAnvil&)>& onMove,
+                         const std::function<void(const FallingAnvil&)>& onLand);
+
 class DripstoneManager {
   public:
     // Once per frame. Looks at the stalactites around the player about once per second.

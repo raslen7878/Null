@@ -412,6 +412,14 @@ int craftItemTile(CraftItem item) {
         return static_cast<int>(UiTextureTile::AxolotlBucket); // AXOLOTL_BUCKET
     case CraftItem::ArmadilloScute:
         return static_cast<int>(UiTextureTile::ArmadilloScute);
+    case CraftItem::RabbitHide:
+        return static_cast<int>(UiTextureTile::RabbitHide);
+    case CraftItem::PumpkinPie:
+        return static_cast<int>(UiTextureTile::PumpkinPie);
+    case CraftItem::RabbitStew:
+        return static_cast<int>(UiTextureTile::RabbitStew);
+    case CraftItem::Clock:
+        return static_cast<int>(UiTextureTile::Clock);
     case CraftItem::Paper:
         return static_cast<int>(UiTextureTile::Paper); // CARTOGRAPHY_TABLE
     case CraftItem::Compass:
@@ -2485,6 +2493,126 @@ void DroppedItems::draw(GLuint program, const Mat4& projection, const Mat4& view
 // shoulder, the arm hangs along -y, units are blocks). Like Minecraft's ItemInHandLayer the item
 // sits 10 px down the arm (and 1 px in, 2 px forward), turned so that the icon's top points
 // forward; then the item's thirdperson_righthand display transform is applied.
+// REDSTONE_TRIDENT_3P_HELPER: the vanilla trident (TridentModel.java, texture 32 x 32) drawn in the avatar's hand.
+namespace {
+struct HeldTridentMesh {
+    GLuint vao = 0;
+    GLuint vbo = 0;
+    GLuint texture = 0;
+    GLsizei count = 0;
+    bool tried = false;
+};
+HeldTridentMesh g_heldTrident;
+
+bool buildHeldTrident() {
+    HeldTridentMesh& mesh = g_heldTrident;
+    if (mesh.tried)
+        return mesh.vao != 0;
+    mesh.tried = true;
+    LoadedImage image;
+    if (!loadPngRgba("assets/textures/entity/trident/trident.png", image) || image.width != 32 ||
+        image.height != 32) {
+        std::cerr << "Could not load the held trident skin\n";
+        return false;
+    }
+    while (glGetError() != GL_NO_ERROR) {
+    } // drop stale errors so createTexture does not take them for its own
+    mesh.texture = createTexture(image);
+    if (mesh.texture == 0)
+        return false;
+    struct Part { float mn[3]; float mx[3]; float u; float v; };
+    // y-up: the prongs point to +Y, the shaft hangs below the origin (same boxes as the thrown one).
+    const Part parts[5] = {{{-0.5f, -27.0f, -0.5f}, {0.5f, -2.0f, 0.5f}, 0.0f, 6.0f},
+                           {{-1.5f, -2.0f, -0.5f}, {1.5f, 0.0f, 0.5f}, 4.0f, 0.0f},
+                           {{-2.5f, -1.0f, -0.5f}, {-1.5f, 3.0f, 0.5f}, 4.0f, 3.0f},
+                           {{-0.5f, 0.0f, -0.5f}, {0.5f, 4.0f, 0.5f}, 0.0f, 0.0f},
+                           {{1.5f, -1.0f, -0.5f}, {2.5f, 3.0f, 0.5f}, 4.0f, 3.0f}};
+    constexpr int order[6] = {0, 1, 2, 2, 3, 0};
+    constexpr float uvCorners[4][2] = {{0.0f, 0.0f}, {0.0f, 1.0f}, {1.0f, 1.0f}, {1.0f, 0.0f}};
+    std::vector<float> data;
+    for (const Part& part : parts) {
+        const float w = part.mx[0] - part.mn[0], h = part.mx[1] - part.mn[1], d = part.mx[2] - part.mn[2];
+        const float u = part.u, v = part.v;
+        // -x, +x, +y, -y, -z, +z (x, y, width, height) in the 32 px layout
+        const float regions[6][4] = {{u, v + d, d, h}, {u + d + w, v + d, d, h}, {u + d, v, w, d},
+                                      {u + d + w, v, w, d}, {u + 2.0f * d + w, v + d, w, h},
+                                      {u + d, v + d, w, h}};
+        for (int face = 0; face < 6; ++face) {
+            const float u0 = regions[face][0] / 32.0f;
+            const float u1 = (regions[face][0] + regions[face][2]) / 32.0f;
+            const float vTop = regions[face][1] / 32.0f;
+            const float vBottom = (regions[face][1] + regions[face][3]) / 32.0f;
+            float corner[4][3];
+            for (int index = 0; index < 4; ++index)
+                for (int axis = 0; axis < 3; ++axis)
+                    corner[index][axis] = (Chunk::FaceCornerOffsets[face][index][axis] > 0.5f
+                                               ? part.mx[axis]
+                                               : part.mn[axis]) / 16.0f;
+            for (int index : order) {
+                data.insert(data.end(), {corner[index][0], corner[index][1], corner[index][2],
+                                         uvCorners[index][0] == 0.0f ? u0 : u1,
+                                         uvCorners[index][1] == 0.0f ? vBottom : vTop,
+                                         1.0f, 1.0f, 1.0f, 1.0f, 0.0f});
+            }
+        }
+    }
+    mesh.count = static_cast<GLsizei>(data.size() / 10);
+    glGenVertexArrays(1, &mesh.vao);
+    glGenBuffers(1, &mesh.vbo);
+    glBindVertexArray(mesh.vao);
+    glBindBuffer(GL_ARRAY_BUFFER, mesh.vbo);
+    glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(data.size() * sizeof(float)), data.data(),
+                 GL_STATIC_DRAW);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 10 * sizeof(float), nullptr);
+    glEnableVertexAttribArray(0);
+    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 10 * sizeof(float),
+                          reinterpret_cast<void*>(3 * sizeof(float)));
+    glEnableVertexAttribArray(1);
+    glVertexAttribPointer(4, 1, GL_FLOAT, GL_FALSE, 10 * sizeof(float),
+                          reinterpret_cast<void*>(5 * sizeof(float)));
+    glEnableVertexAttribArray(4);
+    glVertexAttribPointer(5, 4, GL_FLOAT, GL_FALSE, 10 * sizeof(float),
+                          reinterpret_cast<void*>(6 * sizeof(float)));
+    glEnableVertexAttribArray(5);
+    glBindVertexArray(0);
+    return true;
+}
+} // namespace
+
+// REDSTONE_DROWNED_HOLD
+void drawHeldTridentModel(GLuint program, const Mat4& model) {
+    if (!buildHeldTrident())
+        return;
+    glUseProgram(program);
+    const GLint modelLoc = glGetUniformLocation(program, "model");
+    const GLint foliageLoc = glGetUniformLocation(program, "foliageUvBounds");
+    const GLint jungleLoc = glGetUniformLocation(program, "jungleFoliageUvBounds");
+    const GLint acaciaLoc = glGetUniformLocation(program, "acaciaFoliageUvBounds");
+    GLfloat savedModel[16]{}, savedF[4]{}, savedJ[4]{}, savedA[4]{};
+    GLint previousTexture = 0;
+    glGetUniformfv(program, modelLoc, savedModel);
+    glGetUniformfv(program, foliageLoc, savedF);
+    glGetUniformfv(program, jungleLoc, savedJ);
+    glGetUniformfv(program, acaciaLoc, savedA);
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &previousTexture);
+    glUniform4f(foliageLoc, -1.0f, -1.0f, -1.0f, -1.0f);
+    glUniform4f(jungleLoc, -1.0f, -1.0f, -1.0f, -1.0f);
+    glUniform4f(acaciaLoc, -1.0f, -1.0f, -1.0f, -1.0f);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, g_heldTrident.texture);
+    glBindVertexArray(g_heldTrident.vao);
+    glVertexAttrib1f(4, 1.0f);
+    glVertexAttrib4f(5, 1.0f, 1.0f, 1.0f, 0.0f);
+    glUniformMatrix4fv(modelLoc, 1, GL_FALSE, model.value.data());
+    glDrawArrays(GL_TRIANGLES, 0, g_heldTrident.count);
+    glBindVertexArray(0);
+    glUniformMatrix4fv(modelLoc, 1, GL_FALSE, savedModel);
+    glUniform4fv(foliageLoc, 1, savedF);
+    glUniform4fv(jungleLoc, 1, savedJ);
+    glUniform4fv(acaciaLoc, 1, savedA);
+    glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(previousTexture));
+}
+
 void DroppedItems::drawHeld(GLuint program, const Mat4& projection, const Mat4& view,
                             GLuint blockAtlas, GLuint uiAtlas, const ItemStack& stack,
                             const Mat4& armModel, int bowFrame) const {
@@ -2546,6 +2674,50 @@ void DroppedItems::drawHeld(GLuint program, const Mat4& projection, const Mat4& 
                 texture = pulling.texture != 0 ? pulling.texture : uiAtlas;
             }
         }
+    }
+    if (item.craftItem == CraftItem::Trident && buildHeldTrident()) { // REDSTONE_TRIDENT_3P
+    constexpr float TridentTwist = 60.000f, TridentTilt = 0.000f, TridentGrip = 10.000f, TridentScale = 1.000f; // REDSTONE_TRIDENT_3P_POSE
+        Mat4 tridentScale = Mat4::identity();
+        tridentScale.value[0] = TridentScale;
+        tridentScale.value[5] = TridentScale;
+        tridentScale.value[10] = TridentScale;
+        Mat4 tridentToArm{};
+        tridentToArm.value = {-1.0f,          0.0f,           0.0f,         0.0f,
+                              0.0f,           0.0f,           1.0f,         0.0f,
+                              0.0f,           1.0f,           0.0f,         0.0f,
+                              -1.0f / 16.0f, -10.0f / 16.0f,  2.0f / 16.0f, 1.0f};
+        const Mat4 tridentModel =
+            armModel * tridentToArm * rotationXMatrix(TridentTilt + (bowFrame == 9 ? 180.0f : 0.0f)) /* REDSTONE_TRIDENT_CHARGE */ *
+            Mat4::translationYaw(Vec3{0.0f, 0.0f, 0.0f}, TridentTwist) * tridentScale *
+            translationMatrix(Vec3{0.0f, TridentGrip / 16.0f, 0.0f});
+        glUseProgram(program);
+        const GLint foliageLoc = glGetUniformLocation(program, "foliageUvBounds");
+        const GLint jungleLoc = glGetUniformLocation(program, "jungleFoliageUvBounds");
+        const GLint acaciaLoc = glGetUniformLocation(program, "acaciaFoliageUvBounds");
+        GLfloat savedF[4]{}, savedJ[4]{}, savedA[4]{};
+        glGetUniformfv(program, foliageLoc, savedF);
+        glGetUniformfv(program, jungleLoc, savedJ);
+        glGetUniformfv(program, acaciaLoc, savedA);
+        glUniform4f(foliageLoc, -1.0f, -1.0f, -1.0f, -1.0f);
+        glUniform4f(jungleLoc, -1.0f, -1.0f, -1.0f, -1.0f);
+        glUniform4f(acaciaLoc, -1.0f, -1.0f, -1.0f, -1.0f);
+        glUniformMatrix4fv(glGetUniformLocation(program, "projection"), 1, GL_FALSE,
+                           projection.value.data());
+        glUniformMatrix4fv(glGetUniformLocation(program, "view"), 1, GL_FALSE, view.value.data());
+        glUniform1i(glGetUniformLocation(program, "textureAtlas"), 0);
+        glVertexAttrib1f(4, 1.0f);
+        glVertexAttrib4f(5, 1.0f, 1.0f, 1.0f, 0.0f);
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, g_heldTrident.texture);
+        glBindVertexArray(g_heldTrident.vao);
+        glUniformMatrix4fv(glGetUniformLocation(program, "model"), 1, GL_FALSE,
+                           tridentModel.value.data());
+        glDrawArrays(GL_TRIANGLES, 0, g_heldTrident.count);
+        glBindVertexArray(0);
+        glUniform4fv(foliageLoc, 1, savedF);
+        glUniform4fv(jungleLoc, 1, savedJ);
+        glUniform4fv(acaciaLoc, 1, savedA);
+        return;
     }
     if (item.craftItem == CraftItem::Shield)
         return; // the shield has its own model; not drawn yet

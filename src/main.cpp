@@ -36,6 +36,7 @@ template <class Animal> bool animalIsBaby(const Animal&, long) {
     return false;
 }
 #include "Cartography.hpp" // CARTOGRAPHY
+#include "AnvilMenu.hpp" // ANVIL
 #include "CompassIcon.hpp" // COMPASS
 #include "ExperienceSave.hpp"
 #include "Explosion.hpp"
@@ -56,6 +57,7 @@ template <class Animal> bool animalIsBaby(const Animal&, long) {
 #include "SceneBuffer.hpp"  // RENDER_SCALE
 #include "ShadowMap.hpp"
 #include "SkyRenderer.hpp"
+#include "WeatherRenderer.hpp" // WEATHER_COLUMNS
 #include "SoundManager.hpp"
 #include "SurvivalSave.hpp"
 #include "SurvivalStats.hpp"
@@ -235,6 +237,7 @@ bool signEditorOpen = false; // WOOD_SIGN_TEXT: the sign editor is on the screen
 SignEditState signEdit;
 bool brewingStandOpen = false;
 bool stonecutterOpen = false;
+bool anvilScreen = false; // ANVIL
 bool cartographyScreen = false; // CARTOGRAPHY: the stonecutter screen slot is the table's
 bool merchantOpen = false;   // VILLAGER_TRADES: the trading screen
 villager_trades::TradeMenu tradeMenu;
@@ -505,15 +508,26 @@ void main() {
     float skyBrightness = mix(skyLevel, skyCurve, 0.22);
     float blockLevel = clamp(fragmentBlockLight, 0.0, 1.0);
     float blockCurve = blockLevel / max(0.25, 4.0 - 3.0 * blockLevel);
-    float blockBrightness = mix(blockLevel, blockCurve, 0.18) * 0.62;
+    // LIGHTMAP_VANILLA: Minecraft's full curve for block light (no face shading is mixed in)
+    const float BlockLightFactor = 1.0;
+    float blockBrightness = blockCurve * BlockLightFactor;
     float blockParabola = (2.0 * blockLevel - 1.0) * (2.0 * blockLevel - 1.0);
     vec3 skyTint = mix(vec3(0.66, 0.78, 1.0), vec3(1.0),
                        smoothstep(0.25, 0.90, daylight));
-    vec3 blockTint = mix(vec3(1.0, 0.58, 0.30), vec3(1.0),
+    vec3 blockTint = mix(vec3(1.0, 0.847, 0.549), vec3(1.0), // #FFD88C
                          0.90 * blockParabola);
-    vec3 lightColor = vec3(0.025, 0.030, 0.045)
+    vec3 lightColor = vec3(0.039)
         + skyTint * skyBrightness + blockTint * blockBrightness;
     lightColor = clamp(lightColor, vec3(0.025), vec3(1.0));
+    // LIGHTMAP_VANILLA: Minecraft's brightness option (0 = off, 0.5 = Moody)
+    const float LightmapBrightness = 0.0;
+    {
+        float biggest = max(max(lightColor.r, lightColor.g), lightColor.b);
+        float inverted = 1.0 - biggest;
+        float scaled = 1.0 - inverted * inverted * inverted * inverted;
+        vec3 notGamma = lightColor * (scaled / max(biggest, 0.0001));
+        lightColor = mix(lightColor, notGamma, LightmapBrightness);
+    }
     // NIGHT_VISION: keep the world readable without removing its face shading.
     float nightVisionBrightness = max(max(lightColor.r, lightColor.g),
         max(lightColor.b, 0.55 + 0.40 * fragmentSurfaceLight * shadow));
@@ -581,6 +595,8 @@ struct MobPotionState {
     bool seen{false};
 };
 static std::unordered_map<const Entity*, MobPotionState> g_mobPotion;
+
+static float g_tridentChargeSeconds = 0.0f; // REDSTONE_TRIDENT_CHARGE
 
 int main() {
     if (glfwInit() != GLFW_TRUE) {
@@ -660,6 +676,8 @@ int main() {
     SoundManager soundManager;
     soundManager.initialize("assets/audio", masterVolume);
     ShadowMap shadowMap;
+    WeatherRenderer weatherRenderer; // WEATHER_COLUMNS
+    weatherRenderer.initialize();
     SkyRenderer skyRenderer;
     if (!skyRenderer.initialize()) {
         std::cerr << "Warning: sky shader unavailable; using a flat sky colour\n";
@@ -2220,7 +2238,7 @@ int main() {
         if (!carried.empty() && !insertStack(inventory, carried) && dropStack(carried)) {
             carried = {};
         }
-        if (enchantingScreen && stonecutterOpen) { // ENCHANT_CLOSE: the table gives its items back
+        if ((enchantingScreen || anvilScreen) && stonecutterOpen) { // ENCHANT_CLOSE: the table gives its items back
             ChestState& tableState = chests.open(stonecutterX, stonecutterY, stonecutterZ);
             for (std::size_t slot = 0; slot < 2; ++slot) {
                 ItemStack moving = tableState.slots[slot];
@@ -2286,6 +2304,7 @@ int main() {
         stonecutterOpen = false;
         cartographyScreen = false; // CARTOGRAPHY
         enchantingScreen = false;  // ENCHANTING
+        anvilScreen = false;       // ANVIL
         recipeBook.close();
         craftingGridSize = 2;
         glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
@@ -2801,6 +2820,34 @@ int main() {
                 (void)inventory.add(bannerBlock(color), 16);
             for (int color : {0, 4, 11, 14, 15}) // white, yellow, blue, red, black dye
                 (void)inventory.add(dyeItemOf(static_cast<DyeColor>(color)), 16);
+            { // ANVIL: everything needed to test the anvil
+                (void)inventory.add(Block::AnvilState0, 4);
+                (void)inventory.add(CraftItem::IronIngot, 64);
+                (void)inventory.addTool(ToolType::IronPickaxe, 20); // damaged: repair / merge
+                (void)inventory.addTool(ToolType::IronPickaxe, 60);
+                (void)inventory.addTool(ToolType::DiamondSword);
+                const auto giveBook = [&](int efficiency, EnchantmentId id, int level) {
+                    ItemStack book;
+                    book.count = 1;
+                    book.craftItem = CraftItem::EnchantedBook;
+                    book.efficiencyLevel = static_cast<std::uint8_t>(efficiency);
+                    if (level > 0)
+                        book.extraEnchantments[enchantmentIndex(id)] =
+                            static_cast<std::uint8_t>(level);
+                    for (std::size_t slot = 0; slot < Inventory::SlotCount; ++slot) {
+                        if (inventory.slot(slot).empty() && inventory.setSlot(slot, book))
+                            break;
+                    }
+                };
+                giveBook(4, EnchantmentId::Sharpness, 0);  // Efficiency IV
+                giveBook(0, EnchantmentId::Sharpness, 3);  // Sharpness III
+                giveBook(0, EnchantmentId::Power, 4);      // Power IV (for the bow)
+                int points = -survival.experiencePoints(); // top up to level 100
+                for (int level = survival.experienceLevel(); level < 100; ++level)
+                    points += SurvivalStats::pointsForNextLevel(level);
+                if (survival.experienceLevel() < 100)
+                    survival.addExperience(points);
+            }
             std::cout << "Bow kit: inventory emptied, 1 bow, 64 arrows, 16 bells and 16 banners of each colour and 5 dyes given\n";
         }
         bowKitKeyWasDown = bowKitKeyDown;
@@ -3381,6 +3428,7 @@ int main() {
                     handFrame.light = 0.9f;
                     handFrame.swingHeld = swingHeld;
                     handFrame.swingNow = swingNow;
+                    HandRenderer::TridentCharge = std::min(1.0f, g_tridentChargeSeconds / 0.5f); // REDSTONE_TRIDENT_CHARGE
                     handRenderer.draw(inventory.selectedStack(), textureAtlas, uiAtlas, handFrame,
                                       uiAssets.enchantedGlintItem);
                 };
@@ -3793,6 +3841,52 @@ int main() {
                          static_cast<int>(std::floor(player.position().x)),
                          static_cast<int>(std::floor(player.position().y)),
                          static_cast<int>(std::floor(player.position().z)), deltaTime);
+        { // ANVIL: falling, damage, landing
+            const auto hurt = [&](FallingAnvil& anvil) {
+                const float damage = static_cast<float>(std::min(40, 2 * (anvil.fallen - 1)));
+                if (damage <= 0.0f)
+                    return;
+                if (!anvil.playerHit && player.intersectsBlock(anvil.x, anvil.y, anvil.z)) {
+                    anvil.playerHit = true;
+                    if (survival.damage(damage, inventory))
+                        soundManager.playGlobalSound(MobSound::PlayerHurt);
+                }
+                for (const auto& entity : entityManager.entities()) {
+                    if (entity->dying || entity->dead ||
+                        std::find(anvil.hitEntities.begin(), anvil.hitEntities.end(), entity.get()) !=
+                            anvil.hitEntities.end())
+                        continue;
+                    const float half = entity->width * 0.5f;
+                    if (entity->position.x + half > static_cast<float>(anvil.x) &&
+                        entity->position.x - half < static_cast<float>(anvil.x) + 1.0f &&
+                        entity->position.z + half > static_cast<float>(anvil.z) &&
+                        entity->position.z - half < static_cast<float>(anvil.z) + 1.0f &&
+                        entity->position.y < static_cast<float>(anvil.y) + 1.0f &&
+                        entity->position.y + entity->height > static_cast<float>(anvil.y)) {
+                        anvil.hitEntities.push_back(entity.get());
+                        entity->hurt(damage, {0.0f, 2.0f, 0.0f});
+                    }
+                }
+            };
+            const auto land = [&](const FallingAnvil& anvil) {
+                soundManager.playAnvilLand();
+                // 5% per block fallen to become more damaged
+                Block block = Block::Air;
+                if (anvil.fallen >= 2 && world.tryGetBlockAtWorld(anvil.x, anvil.y, anvil.z, block) &&
+                    isAnvilBlock(block) &&
+                    static_cast<int>(std::random_device{}() % 100) < 5 * anvil.fallen) {
+                    const bool broke = anvilDamage(block) >= 2;
+                    world.setBlockAtWorld(anvil.x, anvil.y, anvil.z,
+                                          broke ? Block::Air
+                                                : static_cast<Block>(static_cast<int>(block) + 2));
+                    if (broke)
+                        soundManager.playAnvil(true);
+                }
+            };
+            updateFallingAnvils(world, static_cast<int>(std::floor(camera.position.x)),
+                                static_cast<int>(std::floor(camera.position.y)),
+                                static_cast<int>(std::floor(camera.position.z)), deltaTime, hurt, land);
+        }
         lushPlants.update(world, player.position(), deltaTime); // LUSH_PHASE3
         // LUSH_EXTRAS: spore blossoms let tiny green spores drift down (the
         // blossoms near the player are looked for twice a second, the spores are
@@ -4944,17 +5038,20 @@ int main() {
             farMobs.resize(kept);
         }
         // MOB-DESPAWN-END
-        // OUTPOST_PILLAGERS: pillagers live at pillager outposts. Near an outpost a group appears;
-        // while it has fewer than GuardCount pillagers around, a new one comes every few seconds.
+        // OUTPOST_PILLAGERS: pillagers live at pillager outposts (numbers of the Minecraft wiki).
+        // 8 appear when you come near; new ones keep coming while fewer than GuardCount are inside the
+        // spawn box (72 x 54 x 72 blocks centred on the top floor of the watchtower).
         {
             constexpr float CheckSeconds = 1.0f;
-            constexpr float ActiveRadius = 72.0f;      // outposts this close to the player are awake
-            constexpr float GuardRadius = 40.0f;       // pillagers this close to the middle are its guards
-            constexpr int GuardCount = 4;              // guards an outpost keeps
-            constexpr int FirstGroup = 3;              // guards that appear together
-            constexpr float RespawnSeconds = 25.0f;    // between two single new guards
+            constexpr float ActiveRadius = 52.0f;      // outposts this close (to the tower) are awake
+            constexpr float BoxHalfWidth = 36.0f;      // the wiki box: 72 wide ...
+            constexpr float BoxHalfHeight = 27.0f;     // ... and 54 high, centred on the tower's top floor
+            constexpr int GuardCount = 8;              // pillagers an outpost keeps
+            constexpr int FirstGroup = 8;              // pillagers that appear together
+            constexpr float RespawnSeconds = 20.0f;    // between two single new pillagers
             constexpr float GroupSeconds = 120.0f;     // before a whole new group (nobody left)
-            constexpr float MinPlayerDistance = 16.0f; // never appear right in front of the player
+            constexpr float MinPlayerDistance = 24.0f; // Minecraft never spawns closer to the player
+            constexpr float SpawnRadius = 26.0f;       // they appear this far from the tower at most
             struct OutpostGarrison {
                 int x;
                 int z;
@@ -4968,11 +5065,12 @@ int main() {
             if (outpostCheckTimer >= CheckSeconds) {
                 outpostCheckTimer = 0.0f;
                 const Vec3 playerPoint = player.position();
-                std::vector<std::array<int, 4>> outposts;
+                // {tower x, tower z, top floor y, ground y, half width}
+                std::vector<std::array<int, 5>> outposts;
                 world.findStructuresNear("pillager_outpost", static_cast<int>(std::floor(playerPoint.x)),
                                          static_cast<int>(std::floor(playerPoint.z)),
                                          static_cast<int>(ActiveRadius), outposts);
-                for (const std::array<int, 4>& outpost : outposts) {
+                for (const std::array<int, 5>& outpost : outposts) {
                     OutpostGarrison* garrison = nullptr;
                     for (OutpostGarrison& entry : outpostGarrisons) {
                         if (entry.x == outpost[0] && entry.z == outpost[1])
@@ -4988,8 +5086,11 @@ int main() {
                             continue;
                         const float guardX = entity->position.x - static_cast<float>(outpost[0]);
                         const float guardZ = entity->position.z - static_cast<float>(outpost[1]);
-                        if (guardX * guardX + guardZ * guardZ <= GuardRadius * GuardRadius)
+                        const float guardY = entity->position.y - static_cast<float>(outpost[2]);
+                        if (std::abs(guardX) <= BoxHalfWidth && std::abs(guardZ) <= BoxHalfWidth &&
+                            std::abs(guardY) <= BoxHalfHeight) {
                             ++guards;
+                        }
                     }
                     int toSpawn = 0;
                     if (garrison->cooldown <= 0.0f) {
@@ -5000,12 +5101,12 @@ int main() {
                     }
                     int spawned = 0;
                     for (int index = 0; index < toSpawn; ++index) {
-                        // a place to stand 4-14 blocks from the middle (the platforms and the ground)
-                        for (int attempt = 0; attempt < 14; ++attempt) {
+                        // a place to stand around the tower: its top floor, the platforms, the ground
+                        for (int attempt = 0; attempt < 24; ++attempt) {
                             const float angle =
                                 std::uniform_real_distribution<float>(0.0f, 6.2831853f)(naturalMobSpawnRandom);
                             const float distance =
-                                std::uniform_real_distribution<float>(4.0f, 14.0f)(naturalMobSpawnRandom);
+                                std::uniform_real_distribution<float>(0.0f, SpawnRadius)(naturalMobSpawnRandom);
                             const int wx = outpost[0] + static_cast<int>(std::lround(std::cos(angle) * distance));
                             const int wz = outpost[1] + static_cast<int>(std::lround(std::sin(angle) * distance));
                             if (!world.isChunkLoadedAt(wx, wz))
@@ -5014,8 +5115,10 @@ int main() {
                             const float awayZ = static_cast<float>(wz) + 0.5f - playerPoint.z;
                             if (awayX * awayX + awayZ * awayZ < MinPlayerDistance * MinPlayerDistance)
                                 continue;
+                            // from just above the top floor down: inside the tower this finds its top
+                            // floor, outside it finds the platform or the ground
                             int standY = -1;
-                            for (int y = outpost[2] + 6; y >= outpost[2] - 3; --y) {
+                            for (int y = outpost[2] + 3; y >= outpost[3] - 3; --y) {
                                 Block floor = Block::Air;
                                 Block above = Block::Air;
                                 Block head = Block::Air;
@@ -9492,7 +9595,8 @@ int main() {
                                biome == BiomeType::DeepFrozenOcean ||
                                biome == BiomeType::FrozenRiver || biome == BiomeType::SnowyTaiga;
                     };
-                    if (snowIntensity > 0.02f && ambientParticles.particleCount() < 380 &&
+                    if (!weatherRenderer.ready() && snowIntensity > 0.02f &&
+                        ambientParticles.particleCount() < 380 &&
                         coldBiome(static_cast<int>(std::floor(eye.x)),
                                   static_cast<int>(std::floor(eye.z)))) {
                         for (int flake = 0; flake < 2; ++flake) {
@@ -9538,7 +9642,8 @@ int main() {
                     };
                     const int playerX = static_cast<int>(std::floor(eye.x));
                     const int playerZ = static_cast<int>(std::floor(eye.z));
-                    if (worldWeatherIntensity > 0.03f && !coldBiome(playerX, playerZ) &&
+                    if (!weatherRenderer.ready() && worldWeatherIntensity > 0.03f &&
+                        !coldBiome(playerX, playerZ) &&
                         ambientParticles.particleCount() < 440) {
                         const int drops = 3 + static_cast<int>(worldWeatherIntensity * 4.0f) +
                                           static_cast<int>(worldThunderIntensity * 4.0f);
@@ -10380,6 +10485,47 @@ int main() {
                             }
                         }
                     }
+                } else if (anvilScreen) { // ANVIL: slots 0 = item, 1 = sacrifice, 2 = result
+                    const int anvilSlot = inventoryUI.anvilSlotAt(
+                        framebufferWidth, framebufferHeight, cursorX, cursorY);
+                    stationSlot = anvilSlot >= 0 ? 99 : -1;
+                    if (anvilSlot == 0 || anvilSlot == 1) {
+                        ItemStack& target = table.slots[anvilSlot];
+                        if (shiftDown && carried.empty()) {
+                            ItemStack moving = target;
+                            insertStack(inventory, moving);
+                            target = moving;
+                        } else if (leftClicked) {
+                            placeCarried(target, carried);
+                        } else {
+                            splitCarried(target, carried);
+                        }
+                    } else if (anvilSlot == 2 && carried.empty()) {
+                        const AnvilOffer offer = makeAnvilOffer(table.slots[0], table.slots[1]);
+                        Block anvil = Block::Air;
+                        if (offer.valid && !offer.tooExpensive &&
+                            survival.experienceLevel() >= offer.levelCost &&
+                            world.tryGetBlockAtWorld(stonecutterX, stonecutterY, stonecutterZ,
+                                                     anvil) &&
+                            isAnvilBlock(anvil)) {
+                            carried = offer.result;
+                            table.slots[0] = {};
+                            table.slots[1].count -= offer.rightUsed;
+                            if (table.slots[1].count <= 0)
+                                table.slots[1] = {};
+                            survival.removeExperienceLevels(offer.levelCost);
+                            // every use has a 12% chance to damage the anvil
+                            bool broke = false;
+                            if (std::random_device{}() % 100 < 12) {
+                                broke = anvilDamage(anvil) >= 2;
+                                world.setBlockAtWorld(
+                                    stonecutterX, stonecutterY, stonecutterZ,
+                                    broke ? Block::Air
+                                          : static_cast<Block>(static_cast<int>(anvil) + 2));
+                            }
+                            soundManager.playAnvil(broke);
+                        }
+                    }
                 } else if (cartographyScreen) { // CARTOGRAPHY: slots 0 = map, 1 =
                                                 // material, 2 = result
                     const int tableSlot = inventoryUI.cartographySlotAt(
@@ -10418,7 +10564,7 @@ int main() {
                         }
                     }
                 }
-                if (!enchantingScreen && stationSlot == 0) {
+                if (!enchantingScreen && !anvilScreen && stationSlot == 0) {
                     if (shiftDown && carried.empty()) {
                         ItemStack moving = input;
                         insertStack(inventory, moving);
@@ -11111,7 +11257,8 @@ int main() {
                            target.blockType); // TRAPPED_CHEST: its items come back too
                 const bool stonecutterTarget =
                     target.blockType == Block::Stonecutter ||
-                    target.blockType == Block::CartographyTable; // CARTOGRAPHY
+                    target.blockType == Block::CartographyTable // CARTOGRAPHY
+                    || isAnvilBlock(target.blockType);          // ANVIL
                 if ((!furnaceTarget || furnaces.canRelease(target.block.x, target.block.y,
                                                            target.block.z, inventory)) &&
                     (target.blockType != Block::Chest ||
@@ -11679,7 +11826,7 @@ int main() {
         }
         // REDSTONE_TRIDENT_ITEM: hold the right mouse button with a trident for 0.5 s, release to throw it.
         {
-            static float tridentChargeSeconds = 0.0f;
+            float& tridentChargeSeconds = g_tridentChargeSeconds; // REDSTONE_TRIDENT_CHARGE
             const std::size_t tridentSlot = Inventory::MainSlotCount + inventory.selectedHotbar();
             const ItemStack& tridentHeld = inventory.slot(tridentSlot);
             const bool tridentUsable =
@@ -12213,6 +12360,21 @@ int main() {
                 recipeBook.close();
                 glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
                 firstMouse = true;
+            } else if (isAnvilBlock(target.blockType)) { // ANVIL
+                stonecutterX = target.block.x;
+                stonecutterY = target.block.y;
+                stonecutterZ = target.block.z;
+                chests.open(stonecutterX, stonecutterY, stonecutterZ);
+                selectedStonecutterRecipe = -1;
+                stonecutterOpen = true;
+                anvilScreen = true;
+                cartographyScreen = false;
+                enchantingScreen = false;
+                craftingOpen = true;
+                craftingGridSize = 3;
+                recipeBook.close();
+                glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
+                firstMouse = true;
             } else if (target.blockType == Block::CartographyTable) { // CARTOGRAPHY
                 stonecutterX = target.block.x;
                 stonecutterY = target.block.y;
@@ -12221,6 +12383,7 @@ int main() {
                 selectedStonecutterRecipe = -1;
                 stonecutterOpen = true;
                 cartographyScreen = true;
+                anvilScreen = false; // ANVIL
                 enchantingScreen = false;
                 craftingOpen = true;
                 craftingGridSize = 3;
@@ -12235,6 +12398,7 @@ int main() {
                 selectedStonecutterRecipe = -1;
                 stonecutterOpen = true;
                 cartographyScreen = false;
+                anvilScreen = false; // ANVIL
                 enchantingScreen = true;
                 craftingOpen = true;
                 craftingGridSize = 3;
@@ -12245,6 +12409,7 @@ int main() {
                 stonecutterX = target.block.x;
                 cartographyScreen = false; // CARTOGRAPHY
                 enchantingScreen = false;  // ENCHANTING
+                anvilScreen = false;       // ANVIL
                 stonecutterY = target.block.y;
                 stonecutterZ = target.block.z;
                 const ChestState& station = chests.open(stonecutterX, stonecutterY, stonecutterZ);
@@ -12292,6 +12457,18 @@ int main() {
                            isBannerBlock(inventory.selectedStack().type)) { // BANNER
                     if (placeBanner(world, inventory, target, camera.forward())) {
                         soundManager.playPlace(Block::Wood);
+                    }
+                } else if (!inventory.selectedStack().isCraftItem() &&
+                           inventory.selectedStack().type == Block::AnvilState0) { // ANVIL
+                    const Vec3 look = camera.forward();
+                    if (!player.intersectsBlock(target.placement.x, target.placement.y,
+                                                target.placement.z) &&
+                        placeSelectedBlock(world, inventory, target, false)) {
+                        if (std::abs(look.x) > std::abs(look.z))
+                            world.setBlockAtWorld(
+                                target.placement.x, target.placement.y, target.placement.z,
+                                static_cast<Block>(static_cast<int>(Block::AnvilState0) + 1));
+                        soundManager.playPlace(Block::AnvilState0);
                     }
                 } else if (!inventory.selectedStack().isCraftItem() &&
                            inventory.selectedStack().type == Block::BellState0) { // BELL
@@ -13188,6 +13365,7 @@ int main() {
                 avatarLastHealth = avatarHealth;
                 playerAvatar.setUsing(eatTimer >= 0.0f, drinkTimer >= 0.0f); // EAT_DRINK
                 playerAvatar.setBowDrawn(bowHandFrame != 0); // BOW
+                playerAvatar.setTridentRaised(g_tridentChargeSeconds > 0.12f); // REDSTONE_TRIDENT_CHARGE
                 playerAvatar.setDead(survival.health() <= 0.0f); // DEATH
                 playerAvatar.setSneaking(player.isSneaking()); // SNEAK
                 playerAvatar.update(deltaTime, camera.yaw, camera.pitch, avatarSpeed, avatarSwims,
@@ -13200,7 +13378,7 @@ int main() {
                     if (playerAvatar.rightArmModel(handArmModel)) {
                         droppedItems.drawHeld(program, projection, view, textureAtlas, uiAtlas,
                                               inventory.selectedStack(), handArmModel,
-                                              bowHandFrame); // BOW_PULLING
+                                              (g_tridentChargeSeconds > 0.12f ? 9 : bowHandFrame)); // BOW_PULLING, REDSTONE_TRIDENT_CHARGE: 9 = trident raised
                     }
                 }
             }
@@ -13228,6 +13406,38 @@ int main() {
                 debugOverlay.passMark("water");
                 glDepthMask(GL_TRUE);
                 glDisable(GL_BLEND);
+            }
+            // WEATHER_COLUMNS: rain and snow columns around the player, like Minecraft
+            if (!underwater && weatherRenderer.ready() && worldWeatherIntensity > 0.01f) {
+                const auto weatherProbe = [&](int x, int z, int yLow, int yHigh) {
+                    WeatherRenderer::Column column;
+                    const BiomeType biome = world.biomeAtWorld(x, z);
+                    if (biome == BiomeType::Desert || biome == BiomeType::Badlands)
+                        return column; // no precipitation there
+                    const bool cold =
+                        biome == BiomeType::SnowyPlains || biome == BiomeType::IceSpikes ||
+                        biome == BiomeType::SnowySlopes || biome == BiomeType::Grove ||
+                        biome == BiomeType::FrozenPeaks || biome == BiomeType::JaggedPeaks ||
+                        biome == BiomeType::FrozenOcean || biome == BiomeType::DeepFrozenOcean ||
+                        biome == BiomeType::FrozenRiver || biome == BiomeType::SnowyTaiga;
+                    column.kind = cold ? 2 : 1;
+                    for (int y = yHigh; y >= yLow; --y) {
+                        Block block = Block::Air;
+                        if (!world.tryGetBlockAtWorld(x, y, z, block)) {
+                            column.kind = 0; // chunk not loaded
+                            return column;
+                        }
+                        if (world.isSolidAtBlock(x, y, z) || isWaterBlock(block)) {
+                            column.top = y;
+                            break;
+                        }
+                    }
+                    return column;
+                };
+                weatherRenderer.update(camera.position, deltaTime, weatherProbe);
+                weatherRenderer.draw(projection, view, camera.position,
+                                     static_cast<float>(glfwGetTime()), worldWeatherIntensity,
+                                     std::max(atmosphereDaylight, 0.18f));
             }
             particleEngine.draw(projection, view, textureAtlas, uiAtlas);
             if (!inventoryOpen && hasTarget) {
@@ -13334,6 +13544,7 @@ int main() {
                     rotationXMatrix(std::sin(swimHandPhase) * 12.0f * swimHandBlend);
                 handFrame.bob = bobMatrix * swimHandMatrix;
                 if (!thirdPerson) {
+                    HandRenderer::TridentCharge = std::min(1.0f, g_tridentChargeSeconds / 0.5f); // REDSTONE_TRIDENT_CHARGE
                     handRenderer.draw(inventory.selectedStack(), textureAtlas, uiAtlas, handFrame,
                                       uiAssets.enchantedGlintItem);
                 }
@@ -13410,7 +13621,11 @@ int main() {
             } else if (stonecutterOpen) {
                 const ChestState* station = chests.find(stonecutterX, stonecutterY, stonecutterZ);
                 const ChestState emptyStation{};
-                if (cartographyScreen) { // CARTOGRAPHY
+                if (anvilScreen) { // ANVIL
+                    inventoryUI.drawAnvil(width, height, inventory, carried, cursorX, cursorY,
+                                          station != nullptr ? *station : emptyStation,
+                                          survival.experienceLevel(), textureAtlas, uiAtlas);
+                } else if (cartographyScreen) { // CARTOGRAPHY
                     inventoryUI.drawCartography(width, height, inventory, carried, cursorX, cursorY,
                                                 station != nullptr ? *station : emptyStation,
                                                 textureAtlas, uiAtlas);
@@ -13803,6 +14018,7 @@ int main() {
     soundManager.shutdown();
     shadowMap.clear();
     skyRenderer.clear();
+    weatherRenderer.clear(); // WEATHER_COLUMNS
     handRenderer.clear();
     playerAvatar.clear();
     celestialRenderer.clear();

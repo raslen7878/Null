@@ -850,6 +850,14 @@ class HandRenderer {
                 return static_cast<int>(UiTextureTile::AxolotlBucket); // AXOLOTL_BUCKET
             case CraftItem::ArmadilloScute:
                 return static_cast<int>(UiTextureTile::ArmadilloScute);
+    case CraftItem::RabbitHide:
+        return static_cast<int>(UiTextureTile::RabbitHide);
+    case CraftItem::PumpkinPie:
+        return static_cast<int>(UiTextureTile::PumpkinPie);
+    case CraftItem::RabbitStew:
+        return static_cast<int>(UiTextureTile::RabbitStew);
+    case CraftItem::Clock:
+        return static_cast<int>(UiTextureTile::Clock);
             case CraftItem::Paper:
                 return static_cast<int>(UiTextureTile::Paper); // CARTOGRAPHY_TABLE
             case CraftItem::Compass:
@@ -910,7 +918,7 @@ class HandRenderer {
                          translationMatrix({-3.0f / 16.0f, 11.0f / 16.0f, 1.0f / 16.0f}) *
                          handRotationY(-90.0f) * handRotationZ(0.0f) *
                          handScale(1.0f, 1.0f, 1.0f); // REDSTONE_TRIDENT_HAND_TUNE
-            appendHeldTrident(call.vertices, call.model);
+            appendHeldTrident(call.vertices, translationMatrix({0.0f, 0.2f * TridentCharge, 0.25f * TridentCharge}) * call.model); // REDSTONE_TRIDENT_CHARGE
         } else if (held.isCraftItem() && held.craftItem == CraftItem::Shield && hasShieldTexture) {
             call.kind = Kind::Shield;
             appendHeldShield(call.vertices);
@@ -945,9 +953,11 @@ class HandRenderer {
             (held.craftItem == CraftItem::Sugar || held.craftItem == CraftItem::SugarCane)) {
             call.model = call.model * handScale(0.92f, 0.92f, 0.92f);
         }
-        if (call.kind == Kind::Sprite && held.isCraftItem() &&
-            held.craftItem == CraftItem::Bow && bowHandFrame != 0) {
-            call.model = minecraftBowDrawModel(lift, bowHandFrame); // BOW_FIRST_PERSON
+        if (call.kind == Kind::Sprite && held.isCraftItem() && held.craftItem == CraftItem::Bow) {
+            if (bowHandFrame != 0)
+                call.model = minecraftBowDrawModel(lift, bowHandFrame); // BOW_FIRST_PERSON
+            else
+                call.model = call.model * handRotationY(180.0f); // BOW_FLIP: idle bow
         }
         return call;
     }
@@ -960,6 +970,9 @@ class HandRenderer {
     GLuint shieldTexture{0};
     GLuint tridentTexture{0}; // REDSTONE_TRIDENT_HAND
     static inline bool TridentTextureReady{false};
+public: // REDSTONE_TRIDENT_CHARGE_FIX
+    static inline float TridentCharge{0.0f}; // 0..1
+private:
     float skinWidth{64.0f};
     float skinHeight{64.0f};
     bool slimArm{false};
@@ -999,7 +1012,8 @@ class HandRenderer {
                translationMatrix({-0.2785682f, 0.18344387f, 0.15731531f}) *
                handRotationX(-13.935f) * handRotationY(35.3f) * handRotationZ(-9.785f) *
                translationMatrix({0.0f, 0.0f, pull * 0.04f}) *
-               handScale(1.0f, 1.0f, 1.0f + pull * 0.2f) * handRotationY(-45.0f) * display;
+               handScale(1.0f, 1.0f, 1.0f + pull * 0.2f) * handRotationY(-45.0f) * display *
+               handRotationY(180.0f); // BOW_FLIP: turn the bow around its vertical axis
     }
 
     // Minecraft's applyEatTransform. `elapsed` is the eaten fraction 0..1 of 32 ticks.

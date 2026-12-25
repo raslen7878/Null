@@ -1136,6 +1136,9 @@ void SoundManager::loadInteractiveBlockSounds(const std::filesystem::path& audio
         Sample broken;
         if (loadOgg(audioDirectory / "random" / "anvil_break.ogg", broken))
             anvilBreakSamples.variants.push_back(std::move(broken));
+        Sample land;
+        if (loadOgg(audioDirectory / "random" / "anvil_land.ogg", land))
+            anvilLandSamples.variants.push_back(std::move(land));
     }
     loadFlatGroup(bellUseSamples, "bell/bell_use", "bell_use"); // BELL
     loadFlatGroup(blastFurnaceSamples, "blastfurnace", "blastfurnace");
@@ -1236,6 +1239,10 @@ void SoundManager::playGrindstoneUse() {
 void SoundManager::playAnvil(bool broke) {
     playSampleSet(broke ? anvilBreakSamples : anvilUseSamples, 0.8f);
 }
+void SoundManager::playAnvilLand() {
+    playSampleSet(anvilLandSamples, 0.9f);
+}
+
 void SoundManager::playBellRing() {
     playSampleSet(bellUseSamples, 1.0f);
 }

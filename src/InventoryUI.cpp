@@ -1,5 +1,6 @@
 #include "BannerShape.hpp" // BANNER
 #include "InventoryUI.hpp"
+#include "AnvilMenu.hpp"
 #include "CompassIcon.hpp" // COMPASS
 
 #include "Cartography.hpp"  // CARTOGRAPHY
@@ -1632,7 +1633,7 @@ void InventoryUI::addCraftItemIcon(float x, float y, float size, CraftItem item,
                || item == CraftItem::PufferfishBucket                           // FISH_BUCKET
                || item == CraftItem::TropicalFishBucket                         // FISH_BUCKET
                || item == CraftItem::AxolotlBucket                              // AXOLOTL_BUCKET
-               || item == CraftItem::ArmadilloScute || item == CraftItem::Paper // CARTOGRAPHY_TABLE
+               || item == CraftItem::ArmadilloScute || item == CraftItem::Paper || item == CraftItem::RabbitHide || item == CraftItem::PumpkinPie || item == CraftItem::RabbitStew || item == CraftItem::Clock // CARTOGRAPHY_TABLE
                || item == CraftItem::Compass                                    // MAPS
                || item == CraftItem::EmptyMap                                   // MAPS
                || item == CraftItem::FilledMap                                  // MAPS
@@ -1711,6 +1712,10 @@ void InventoryUI::addCraftItemIcon(float x, float y, float size, CraftItem item,
                 ? UiTextureTile::TropicalFishBucket                            // FISH_BUCKET
             : item == CraftItem::AxolotlBucket  ? UiTextureTile::AxolotlBucket // AXOLOTL_BUCKET
             : item == CraftItem::ArmadilloScute ? UiTextureTile::ArmadilloScute
+            : item == CraftItem::RabbitHide ? UiTextureTile::RabbitHide
+            : item == CraftItem::PumpkinPie ? UiTextureTile::PumpkinPie
+            : item == CraftItem::RabbitStew ? UiTextureTile::RabbitStew
+            : item == CraftItem::Clock ? UiTextureTile::Clock
             : item == CraftItem::Paper          ? UiTextureTile::Paper // CARTOGRAPHY_TABLE
             : item == CraftItem::Compass      ? static_cast<UiTextureTile>(compassUiTile()) // MAPS
             : item == CraftItem::EmptyMap     ? UiTextureTile::EmptyMap                     // MAPS
@@ -4464,6 +4469,220 @@ void InventoryUI::drawCartography(int width, int height, const Inventory& invent
             if (what != nullptr)
                 first = what;
         }
+        const float lineAdvance = 10.0f * s;
+        const float boxWidth = textWidth(first, s) + 8.0f * s;
+        const float boxHeight = lineAdvance + 4.0f * s;
+        const float boxX = std::clamp(cursorPixelX + 6.0f * s, 2.0f,
+                                      std::max(2.0f, static_cast<float>(width) - boxWidth - 2.0f));
+        const float boxY =
+            std::clamp(cursorPixelY - 6.0f * s - boxHeight, 2.0f,
+                       std::max(2.0f, static_cast<float>(height) - boxHeight - 2.0f));
+        addQuad(boxX - s, boxY - s, boxWidth + 2.0f * s, boxHeight + 2.0f * s, 0.063f, 0.0f, 0.063f,
+                0.94f, false);
+        addQuad(boxX, boxY, boxWidth, boxHeight, 0.16f, 0.0f, 0.39f, 0.94f, false);
+        addQuad(boxX + s, boxY + s, boxWidth - 2.0f * s, boxHeight - 2.0f * s, 0.063f, 0.0f, 0.063f,
+                0.94f, false);
+        addText(boxX + 4.0f * s, boxY + 3.0f * s, first.c_str(), s);
+    }
+    drawVertices(width, height, uiAtlas);
+
+    // Carried stack follows the cursor.
+    if (!carried.empty()) {
+        const Rect hand{cursorPixelX - slotBox * 0.5f, cursorPixelY - slotBox * 0.5f, slotBox,
+                        slotBox};
+        vertices.clear();
+        drawItem(hand, carried);
+        drawVertices(width, height, uiAtlas);
+        vertices.clear();
+        drawCount(hand, carried);
+        drawVertices(width, height, uiAtlas);
+    }
+}
+
+// ANVIL: gui/anvil.png. Slots: 0 = item, 1 = sacrifice / material, 2 = result.
+static Rect anvilSlotRect(const Layout& layout, int index) {
+    static const float positions[3] = {26.0f, 75.0f, 133.0f};
+    return guiRect(layout, positions[index], 46.0f, 18.0f, 18.0f);
+}
+
+int InventoryUI::anvilSlotAt(int width, int height, double cursorX, double cursorY) const {
+    if (width <= 0 || height <= 0)
+        return -1;
+    const Layout layout = makeLayout(width, height, false);
+    for (int index = 0; index < 3; ++index) {
+        if (anvilSlotRect(layout, index)
+                .contains(static_cast<float>(cursorX), static_cast<float>(cursorY)))
+            return index;
+    }
+    return -1;
+}
+
+void InventoryUI::drawAnvil(int width, int height, const Inventory& inventory,
+                            const ItemStack& carried, double cursorX, double cursorY,
+                            const ChestState& state, int experienceLevel, GLuint atlas,
+                            GLuint uiAtlas) {
+    if (width <= 0 || height <= 0 || program == 0)
+        return;
+    blockAtlas = atlas;
+    uiTextureAtlas = uiAtlas;
+    iconAlpha = 1.0f;
+    vertices.clear();
+    blockVertices.clear();
+    stonecutterRecipeTotal = 0;
+
+    if (!anvilTried) {
+        anvilTried = true;
+        static const char* const files[3] = {"assets/textures/gui/anvil.png",
+                                             "assets/textures/gui/anvil/error.png",
+                                             "assets/textures/gui/anvil/text_field_disabled.png"};
+        for (int index = 0; index < 3; ++index) {
+            LoadedImage image;
+            if (loadPngRgba(files[index], image)) {
+                while (glGetError() != GL_NO_ERROR) {
+                }
+                anvilTextures[index] = createTexture(image);
+                anvilSizes[index][0] = image.width;
+                anvilSizes[index][1] = image.height;
+            }
+        }
+    }
+
+    const Layout layout = makeLayout(width, height, false);
+    const float s = layout.s;
+    const float slotBox = 18.0f * s;
+    const float cursorPixelX = static_cast<float>(cursorX);
+    const float cursorPixelY = static_cast<float>(cursorY);
+    const int hoverSlot = slotAt(width, height, cursorX, cursorY, true, false);
+    const int hoverTable = anvilSlotAt(width, height, cursorX, cursorY);
+    const ItemStack& left = state.slots[0];
+    const ItemStack& right = state.slots[1];
+    const AnvilOffer offer = makeAnvilOffer(left, right);
+    const ItemStack resultIcon = offer.valid && !offer.tooExpensive ? offer.result : ItemStack{};
+
+    addQuad(0.0f, 0.0f, static_cast<float>(width), static_cast<float>(height), 0.06f, 0.06f, 0.06f,
+            0.72f, false);
+    if (anvilTextures[0] != 0) {
+        drawVertices(width, height, uiAtlas);
+        addQuad(layout.panel.x, layout.panel.y, layout.panel.width, layout.panel.height, 1.0f, 1.0f,
+                1.0f, 1.0f, true, 0.0f, 0.0f,
+                176.0f / static_cast<float>(std::max(1, anvilSizes[0][0])),
+                166.0f / static_cast<float>(std::max(1, anvilSizes[0][1])));
+        drawVertices(width, height, anvilTextures[0]);
+    } else {
+        addPanel(layout.panel.x, layout.panel.y, layout.panel.width, layout.panel.height, s);
+        for (int index = 0; index < static_cast<int>(Inventory::MainSlotCount); ++index) {
+            const Rect r = mainSlotRect(layout, index);
+            addInsetSlot(r.x, r.y, slotBox);
+        }
+        for (int column = 0; column < static_cast<int>(Inventory::HotbarSlotCount); ++column) {
+            const Rect r = hotbarSlotRect(layout, column);
+            addInsetSlot(r.x, r.y, slotBox);
+        }
+        for (int index = 0; index < 3; ++index) {
+            const Rect r = anvilSlotRect(layout, index);
+            addInsetSlot(r.x, r.y, slotBox);
+        }
+    }
+    const auto drawSprite = [&](int texture, float guiX, float guiY) {
+        if (anvilTextures[texture] == 0)
+            return;
+        vertices.clear();
+        addQuad(layout.panel.x + guiX * s, layout.panel.y + guiY * s,
+                static_cast<float>(anvilSizes[texture][0]) * s,
+                static_cast<float>(anvilSizes[texture][1]) * s, 1.0f, 1.0f, 1.0f, 1.0f, true, 0.0f,
+                0.0f, 1.0f, 1.0f);
+        drawVertices(width, height, anvilTextures[texture]);
+    };
+    drawSprite(2, 59.0f, 20.0f); // renaming is not available yet
+    if (!left.empty() && !right.empty() && !offer.valid)
+        drawSprite(1, 99.0f, 45.0f);
+    vertices.clear();
+
+    const float titleR = 0.25f;
+    addText(layout.panel.x + 60.0f * s, layout.panel.y + 6.0f * s, "Repair & Name", s, titleR,
+            titleR, titleR, false);
+    addText(layout.panel.x + 8.0f * s, layout.panel.y + 73.0f * s, "Inventory", s, titleR, titleR,
+            titleR, false);
+    if (offer.valid) {
+        const std::string cost = offer.tooExpensive
+                                     ? std::string("Too Expensive!")
+                                     : "Enchantment Cost: " + std::to_string(offer.levelCost);
+        const bool affordable = !offer.tooExpensive && experienceLevel >= offer.levelCost;
+        addText(layout.panel.x + 168.0f * s - textWidth(cost, s), layout.panel.y + 67.0f * s,
+                cost.c_str(), s, affordable ? 0.5f : 1.0f, affordable ? 1.0f : 0.38f,
+                affordable ? 0.13f : 0.38f);
+    }
+    if (hoverSlot >= 0) {
+        const Rect r =
+            hoverSlot < static_cast<int>(Inventory::MainSlotCount)
+                ? mainSlotRect(layout, hoverSlot)
+                : hotbarSlotRect(layout, hoverSlot - static_cast<int>(Inventory::MainSlotCount));
+        addSlotHover(r.x, r.y, slotBox);
+    }
+    if (hoverTable >= 0) {
+        const Rect r = anvilSlotRect(layout, hoverTable);
+        addSlotHover(r.x, r.y, slotBox);
+    }
+    drawVertices(width, height, uiAtlas);
+
+    vertices.clear();
+    const auto drawItem = [&](const Rect& r, const ItemStack& stack) {
+        if (stack.empty())
+            return;
+        const float pad = 1.0f * s;
+        const float size = r.width - 2.0f * pad;
+        if (stack.isTool())
+            addToolIcon(r.x + pad, r.y + pad, size, stack);
+        else if (stack.isArmor())
+            addArmorIcon(r.x + pad, r.y + pad, size, stack.armor, stack.durability,
+                         stackHasEnchantments(stack));
+        else if (stack.isCraftItem())
+            addCraftItemIcon(r.x + pad, r.y + pad, size, stack.craftItem, stack.durability);
+        else
+            addBlockIcon(r.x + pad, r.y + pad, size, stack.type);
+    };
+    for (int index = 0; index < static_cast<int>(Inventory::MainSlotCount); ++index) {
+        drawItem(mainSlotRect(layout, index), inventory.slot(static_cast<std::size_t>(index)));
+    }
+    for (int column = 0; column < static_cast<int>(Inventory::HotbarSlotCount); ++column) {
+        drawItem(hotbarSlotRect(layout, column),
+                 inventory.slot(Inventory::MainSlotCount + static_cast<std::size_t>(column)));
+    }
+    drawItem(anvilSlotRect(layout, 0), left);
+    drawItem(anvilSlotRect(layout, 1), right);
+    drawItem(anvilSlotRect(layout, 2), resultIcon);
+    drawVertices(width, height, uiAtlas);
+
+    vertices.clear();
+    const auto drawCount = [&](const Rect& r, const ItemStack& stack) {
+        if (!stack.empty() && shouldDisplayStackCount(stack.count)) {
+            addStackCount(r.x, r.y, s, stack.count);
+        }
+    };
+    for (int index = 0; index < static_cast<int>(Inventory::MainSlotCount); ++index) {
+        drawCount(mainSlotRect(layout, index), inventory.slot(static_cast<std::size_t>(index)));
+    }
+    for (int column = 0; column < static_cast<int>(Inventory::HotbarSlotCount); ++column) {
+        drawCount(hotbarSlotRect(layout, column),
+                  inventory.slot(Inventory::MainSlotCount + static_cast<std::size_t>(column)));
+    }
+    drawCount(anvilSlotRect(layout, 0), left);
+    drawCount(anvilSlotRect(layout, 1), right);
+    drawVertices(width, height, uiAtlas);
+
+    // Tooltip (only while the cursor is empty).
+    vertices.clear();
+    ItemStack hovered{};
+    if (hoverSlot >= 0)
+        hovered = inventory.slot(static_cast<std::size_t>(hoverSlot));
+    else if (hoverTable == 0)
+        hovered = left;
+    else if (hoverTable == 1)
+        hovered = right;
+    else if (hoverTable == 2)
+        hovered = resultIcon;
+    if (carried.empty() && !hovered.empty()) {
+        const std::string first = tooltipItemName(hovered);
         const float lineAdvance = 10.0f * s;
         const float boxWidth = textWidth(first, s) + 8.0f * s;
         const float boxHeight = lineAdvance + 4.0f * s;

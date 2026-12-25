@@ -141,6 +141,10 @@ class DroppedItems {
     static bool collides(const World& world, Vec3 center);
 };
 
+// REDSTONE_DROWNED_HOLD: draws the held-trident model with an already positioned model matrix
+// (hand matrix of a mob). The shader program must already have projection / view set.
+void drawHeldTridentModel(GLuint program, const Mat4& model);
+
 bool saveDroppedItems(const std::filesystem::path& worldDirectory,
                       const std::vector<DroppedItem>& items, std::string& error);
 bool loadDroppedItems(const std::filesystem::path& worldDirectory, std::vector<DroppedItem>& items,

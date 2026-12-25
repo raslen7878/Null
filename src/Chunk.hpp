@@ -1272,7 +1272,11 @@ enum class Block : std::uint16_t {
     BellStateLast = BellState0 + 23,
     BannerState0, // BANNER: 16 colours x (16 standing turns + 4 wall sides)
     BannerStateLast = BannerState0 + 319,
-    BannerDesign0, // BANNER_DESIGNS: items only, one per painted design of this world
+    AnvilState0, // ANVIL: damage (3) x axis (2)
+    AnvilStateLast = AnvilState0 + 5,
+    SmithingTable,   // SMITHING_TABLE
+    // BANNER_DESIGNS: items only, one per painted design of this world
+    BannerDesign0,
     BannerDesignLast = BannerDesign0 + 255
 };
 #include "ShapedBlocks.hpp" // SHAPED_BLOCKS: ids after the last block of the enum
@@ -1292,6 +1296,17 @@ inline Block cocoaBlock(int stage, int facing) {
 }
 inline bool isCocoaLog(Block block) {
     return block == Block::JungleLog || block == Block::StrippedJungleLog;
+}
+// ANVIL
+inline bool isAnvilBlock(Block block) {
+    return block >= Block::AnvilState0 && block <= Block::AnvilStateLast;
+}
+inline int anvilDamage(Block block) {
+    return (static_cast<int>(block) - static_cast<int>(Block::AnvilState0)) / 2;
+}
+// 0 = long side along x, 1 = along z
+inline int anvilAxis(Block block) {
+    return (static_cast<int>(block) - static_cast<int>(Block::AnvilState0)) % 2;
 }
 // BELL
 enum BellAttach { BellFloor, BellWall, BellCeiling };
@@ -1349,8 +1364,7 @@ static_assert(ShapedFamilyCount ==
                       ShapedExtraFamilyCountForBlockIds,
               "Append shaped block states without shifting saved block IDs");
 inline constexpr std::size_t BlockCount =
-    static_cast<std::size_t>(Block::BannerDesignLast) +
-    1; // RAILS   // CRAFTER   // BEE_NEST_HONEY   // HONEY_BLOCK   // COPPER_BULB   // TRIPWIRE //
+    static_cast<std::size_t>(Block::BannerDesignLast) + 1; // RAILS   // CRAFTER   // BEE_NEST_HONEY   // HONEY_BLOCK   // COPPER_BULB   // TRIPWIRE //
        // ENCHANTING
 enum class RailKind : unsigned char { Normal, Powered, Detector, Activator };
 inline bool isRailBlock(Block block) {
@@ -2350,7 +2364,15 @@ enum class TextureTile : int {
     CocoaStage2Texture,
     BellTop, // BELL: tiles 804..806
     BellSide,
-    BellBottom
+    BellBottom,
+    AnvilSide, // ANVIL: tiles 807..810
+    AnvilTop,
+    ChippedAnvilTop,
+    DamagedAnvilTop,
+    SmithingTableTop,   // SMITHING_TABLE
+    SmithingTableBottom,   // SMITHING_TABLE
+    SmithingTableFront,   // SMITHING_TABLE
+    SmithingTableSide,   // SMITHING_TABLE
 };
 
 // TURTLE_EGGS: 12 block ids = (number of eggs 1-4) x (crack stage 0-2).
@@ -3420,7 +3442,7 @@ inline bool isMangroveRootsBlock(Block block) {
 
 inline float skyLightAfterBlock(Block block, float incomingLight) {
     if (block == Block::Air || isPlantBlock(block) || isThinGroundCover(block) ||
-        isBedBlock(block) || isTurtleEgg(block) || isBellBlock(block) || isBannerBlock(block)) { // TURTLE_EGGS
+        isBedBlock(block) || isTurtleEgg(block) || isBellBlock(block) || isBannerBlock(block) || isAnvilBlock(block)) { // TURTLE_EGGS
         return incomingLight;
     }
     // DOOR_LIGHT: a door (or an open trapdoor) is a thin board; the light goes past it.
@@ -3493,7 +3515,7 @@ class Chunk {
         {{1, 0, 0}, {1, 1, 0}, {0, 1, 0}, {0, 0, 0}}, {{0, 0, 1}, {0, 1, 1}, {1, 1, 1}, {1, 0, 1}}};
 
 static bool occludesAmbientLight(Block block) {
-return block != Block::Air && !isBellBlock(block) && !isBannerBlock(block) && block != Block::Glass && !isStainedGlassBlock(block) && block != Block::IronBars && !isGlassPaneBlock(block) &&block != Block::BrewingStand // BREWING_STAND
+return block != Block::Air && !isBellBlock(block) && !isAnvilBlock(block) && !isBannerBlock(block) && block != Block::Glass && !isStainedGlassBlock(block) && block != Block::IronBars && !isGlassPaneBlock(block) &&block != Block::BrewingStand // BREWING_STAND
                && !redstone::isHopper(block)                             // HOPPER_BLOCK
                && !redstone::isPistonHead(block)                         // REDSTONE_PISTON_SHAPE
                && !(redstone::isPiston(block) && redstone::pistonExtended(block)) &&
@@ -3881,6 +3903,7 @@ return block != Block::Air && !isBellBlock(block) && !isBannerBlock(block) && bl
                       || isBedBlock(other) || isFenceBlock(other) || isFenceGateBlock(other) ||
                       isSignBlock(other) /* WOOD_SIGNS */ // WOOD_FENCES
                       || isBellBlock(other) // BELL
+                      || isAnvilBlock(other) // ANVIL
                       || isBannerBlock(other)
                       || isShapedPartial(
                              other)); // SHAPED_BLOCKS: they do not hide the faces next to them
@@ -4293,6 +4316,13 @@ return block != Block::Air && !isBellBlock(block) && !isBannerBlock(block) && bl
                         continue;
                     }
 
+                    if (isAnvilBlock(block)) { // ANVIL
+                        addAnvil(vertices, worldX, y, worldZ, block,
+                                 blockFaceLight(BlockFace::Top,
+                                                columnSkyLight[static_cast<std::size_t>(y)]));
+                        continue;
+                    }
+
                     if (block == Block::Stonecutter) {
                         // STONECUTTER_SHAPE: low stone body with a raised, animated saw strip.
                         const float light = blockFaceLight(
@@ -4404,6 +4434,7 @@ return block != Block::Air && !isBellBlock(block) && !isBannerBlock(block) && bl
                                    isFenceGateBlock(other) ||
                                    isSignBlock(other) /* WOOD_SIGNS */ // WOOD_FENCES
                       || isBellBlock(other) // BELL
+                      || isAnvilBlock(other) // ANVIL
                       || isBannerBlock(other)
                                    || isShapedPartial(other);          // SHAPED_BLOCKS
                         };
@@ -4826,6 +4857,8 @@ return block != Block::Air && !isBellBlock(block) && !isBannerBlock(block) && bl
                         float light); // RAILS
     static void addDaylightSensor(std::vector<float>& vertices, int worldX, int y, int worldZ,
                                   Block state); // REDSTONE_NOTE_DAYLIGHT
+    static void addAnvil(std::vector<float>& vertices, int worldX, int y, int worldZ,
+                         Block block, float light); // ANVIL
     static void addStonecutter(std::vector<float>& vertices, int worldX, int y, int worldZ,
                                float light);
     // COMPOSTER: open wooden frame with a compost surface that rises by fill level.

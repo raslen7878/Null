@@ -1296,6 +1296,50 @@ bool patchUiAtlas(LoadedImage& atlas, const std::filesystem::path& directory) {
         std::cerr << "Could not add axolotl bucket item texture '" << axolotlBucketPath << "'\n";
     }
 
+    // VILLAGER_ITEMS: a missing icon only blanks that tile.
+    {
+        LoadedImage icon;
+        const std::filesystem::path iconPath = directory / "items" / "rabbit_hide.png";
+        if (!loadPngRgba(iconPath.string(), icon)
+            || !copyAtlasTile(atlas, icon, static_cast<int>(UiTextureTile::RabbitHide),
+                              TextureAtlasLayout::UiTileSize, TextureAtlasLayout::UiPadding,
+                              TextureAtlasLayout::UiColumns)) {
+            std::cerr << "Could not add item texture " << iconPath << "\n";
+        }
+    }
+    // VILLAGER_ITEMS: a missing icon only blanks that tile.
+    {
+        LoadedImage icon;
+        const std::filesystem::path iconPath = directory / "items" / "pumpkin_pie.png";
+        if (!loadPngRgba(iconPath.string(), icon)
+            || !copyAtlasTile(atlas, icon, static_cast<int>(UiTextureTile::PumpkinPie),
+                              TextureAtlasLayout::UiTileSize, TextureAtlasLayout::UiPadding,
+                              TextureAtlasLayout::UiColumns)) {
+            std::cerr << "Could not add item texture " << iconPath << "\n";
+        }
+    }
+    // VILLAGER_ITEMS: a missing icon only blanks that tile.
+    {
+        LoadedImage icon;
+        const std::filesystem::path iconPath = directory / "items" / "rabbit_stew.png";
+        if (!loadPngRgba(iconPath.string(), icon)
+            || !copyAtlasTile(atlas, icon, static_cast<int>(UiTextureTile::RabbitStew),
+                              TextureAtlasLayout::UiTileSize, TextureAtlasLayout::UiPadding,
+                              TextureAtlasLayout::UiColumns)) {
+            std::cerr << "Could not add item texture " << iconPath << "\n";
+        }
+    }
+    // VILLAGER_ITEMS: a missing icon only blanks that tile.
+    {
+        LoadedImage icon;
+        const std::filesystem::path iconPath = directory / "items" / "clock.png";
+        if (!loadPngRgba(iconPath.string(), icon)
+            || !copyAtlasTile(atlas, icon, static_cast<int>(UiTextureTile::Clock),
+                              TextureAtlasLayout::UiTileSize, TextureAtlasLayout::UiPadding,
+                              TextureAtlasLayout::UiColumns)) {
+            std::cerr << "Could not add item texture " << iconPath << "\n";
+        }
+    }
     // CARTOGRAPHY_TABLE: a missing icon only blanks that tile.
     LoadedImage paperIcon;
     const std::filesystem::path paperPath = directory / "items" / "paper.png";
