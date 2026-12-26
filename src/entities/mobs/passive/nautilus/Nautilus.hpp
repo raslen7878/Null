@@ -43,6 +43,10 @@ class Nautilus : public Entity {
     bool isTamed() const {
         return tamed;
     }
+    void restoreTamed() { // PET-SAVE
+        tamed = true;
+        persistent = true;
+    }
     bool isSaddled() const {
         return saddled;
     }

@@ -33,6 +33,12 @@ class Parrot final : public Entity {
     bool isTamed() const {
         return tamed;
     }
+    Variant coat() const { // PET-SAVE
+        return variant;
+    }
+    void restoreTamed() {
+        tamed = true;
+    }
     bool isPerched() const {
         return perched;
     }

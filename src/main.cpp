@@ -153,6 +153,7 @@ template <class Animal> bool animalIsBaby(const Animal&, long) {
 #include "entities/mobs/passive/villager/VillagerTradeMenu.hpp"   // VILLAGER_TRADES
 #include "entities/mobs/passive/villager/VillagerModel.hpp"
 #include "entities/mobs/passive/villager/VillagerSave.hpp"   // VILLAGER-SAVE
+#include "TimeSave.hpp"   // TIME-SAVE
 #include "entities/mobs/passive/wolf/Wolf.hpp"
 #include "entities/mobs/passive/wolf/WolfModel.hpp"
 #include "entities/vehicles/Minecart.hpp" // RAILS
@@ -1753,6 +1754,8 @@ int main() {
     // STRUCTURE_TELEPORT: Shift+F11 = nearest desert well, Shift+F12 = nearest pillager outpost
     bool structureWellKeyWasDown = false;
     bool structureOutpostKeyWasDown = false;
+    bool structureVillageKeyWasDown = false;
+    std::vector<std::pair<int, int>> structureVillageVisited;
     std::vector<std::pair<int, int>> structureWellVisited;
     std::vector<std::pair<int, int>> structureOutpostVisited;
     struct StructureTeleportTarget {
@@ -2710,6 +2713,7 @@ int main() {
         }
     }
     float villagerAutosaveSeconds = 0.0f;
+    loadTime(worldDirectory, dayNight); // TIME-SAVE
     bool vehiclesLoaded = false; // a damaged file is kept, never overwritten
     {
         std::string vehicleError;
@@ -3140,6 +3144,8 @@ int main() {
                  "desert_well", "desert well", 8},
                 {GLFW_KEY_F12, &structureOutpostKeyWasDown, &structureOutpostVisited,
                  "pillager_outpost", "pillager outpost", 24},
+                {GLFW_KEY_F10, &structureVillageKeyWasDown, &structureVillageVisited,
+                 "village", "village", 26}, // VILLAGE_V1: Shift+F10
             };
             for (const StructureKey& entry : structureKeys) {
                 const bool keyDown = structureShiftDown && glfwGetKey(window, entry.key) == GLFW_PRESS;
@@ -5072,6 +5078,9 @@ int main() {
         entityManager.update(world, player.position(), deltaTime);
         if ((villagerAutosaveSeconds += deltaTime) >= 300.0f) {
             villagerAutosaveSeconds = 0.0f;
+            if (!saveTime(worldDirectory, dayNight)) {
+                std::cerr << "Could not save the time of day\n";
+            }
             std::string villagerError;
             storeVehicles();
             if (!villagerStore.save(worldDirectory, entityManager, villagerError)) {
@@ -5219,6 +5228,52 @@ int main() {
             farMobs.resize(kept);
         }
         // MOB-DESPAWN-END
+        // VILLAGE_V1: villagers move into a village the first time you come near it.
+        {
+            static std::vector<std::pair<int, int>> populatedVillages;
+            static float villageCheckTimer = 0.0f;
+            villageCheckTimer += deltaTime;
+            if (villageCheckTimer >= 1.0f) {
+                villageCheckTimer = 0.0f;
+                const Vec3 playerPoint = player.position();
+                std::vector<std::array<int, 5>> villages;
+                world.findStructuresNear("village", static_cast<int>(std::floor(playerPoint.x)),
+                                         static_cast<int>(std::floor(playerPoint.z)), 48, villages);
+                for (const std::array<int, 5>& site : villages) {
+                    const std::pair<int, int> centre{site[0], site[1]};
+                    if (std::find(populatedVillages.begin(), populatedVillages.end(), centre) !=
+                        populatedVillages.end())
+                        continue;
+                    // wait until the whole village is loaded
+                    if (!world.isChunkLoadedAt(site[0] - 23, site[1] - 23) ||
+                        !world.isChunkLoadedAt(site[0] + 23, site[1] + 23) ||
+                        !world.isChunkLoadedAt(site[0] - 23, site[1] + 23) ||
+                        !world.isChunkLoadedAt(site[0] + 23, site[1] - 23))
+                        continue;
+                    populatedVillages.push_back(centre);
+                    bool lived = false; // saved villagers: do not add more
+                    for (const auto& entity : entityManager.entities()) {
+                        if (entity->mobType() == MobType::Villager &&
+                            std::abs(entity->position.x - static_cast<float>(site[0])) < 32.0f &&
+                            std::abs(entity->position.z - static_cast<float>(site[1])) < 32.0f)
+                            lived = true;
+                    }
+                    if (lived)
+                        continue;
+                    // on the square, around the well
+                    constexpr int Spots[6][2] = {{-4, -1}, {-4, 2}, {4, -2}, {4, 1}, {-1, -4}, {1, 4}};
+                    for (int i = 0; i < 6; ++i) {
+                        entityManager.spawn(std::make_unique<Villager>(
+                            Vec3{static_cast<float>(site[0] + Spots[i][0]) + 0.5f,
+                                 static_cast<float>(site[2]),
+                                 static_cast<float>(site[1] + Spots[i][1]) + 0.5f},
+                            false,
+                            i < 2 ? VillagerModel::Profession::Farmer
+                                  : VillagerModel::Profession::None));
+                    }
+                }
+            }
+        }
         // OUTPOST_PILLAGERS: pillagers live at pillager outposts (numbers of the Minecraft wiki).
         // 8 appear when you come near; new ones keep coming while fewer than GuardCount are inside the
         // spawn box (72 x 54 x 72 blocks centred on the top floor of the watchtower).
@@ -13256,7 +13311,9 @@ int main() {
         // Shift: baby). It needs water.
         {
             static bool spawnGlowSquidKeyWasDown = false;
-            const bool spawnGlowSquidKeyDown = glfwGetKey(window, GLFW_KEY_F10) == GLFW_PRESS;
+            const bool spawnGlowSquidKeyDown = glfwGetKey(window, GLFW_KEY_F10) == GLFW_PRESS &&
+                glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) != GLFW_PRESS &&
+                glfwGetKey(window, GLFW_KEY_RIGHT_SHIFT) != GLFW_PRESS;
             if (spawnGlowSquidKeyDown && !spawnGlowSquidKeyWasDown && !inventoryOpen &&
                 !craftingOpen && !signEditorOpen) {
                 const Vec3 f = camera.forward();
@@ -14450,6 +14507,9 @@ int main() {
     outline.clear();
     signRenderer.clear(); // WOOD_SIGN_TEXT
     storeVehicles();
+    if (!saveTime(worldDirectory, dayNight)) { // TIME-SAVE
+        std::cerr << "Could not save the time of day\n";
+    }
     { // VILLAGER-SAVE
         std::string villagerError;
         if (!villagerStore.save(worldDirectory, entityManager, villagerError)) {

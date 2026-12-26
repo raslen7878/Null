@@ -1,5 +1,6 @@
 #include "World.hpp"
 #include "StructureData.hpp"
+#include "VillageStructure.hpp"
 #include <cstring>
 #include "biomes/Biome.hpp"
 
@@ -8532,6 +8533,10 @@ bool World::findNearestLushCave(int fromX, int fromZ, int minDistance, int searc
 // found again from the seed in every chunk it reaches, so it needs no neighbour chunk.
 namespace {
 
+const structures::Kind* lookupStructure(const char* name) { // VILLAGE_V1
+    return std::strcmp(name, "village") == 0 ? village::kind() : structures::findKind(name);
+}
+
 struct StructureRule {
     const char* kind;
     std::uint64_t salt; // hashing salt (also +1, +2)
@@ -8546,6 +8551,7 @@ struct StructureRule {
 constexpr StructureRule StructureRules[] = {
     {"desert_well", 6101, 64, 12, 0.14f, 48, 2, 12},
     {"pillager_outpost", 6201, 512, 48, 0.5f, 160, 7, 48}, // OUTPOSTS_WIKI: one per 512 x 512, 50%
+    {"village", 6301, 384, 64, 0.7f, 96, 4, 48}, // VILLAGE_V1
 };
 
 bool isMountainBiome(BiomeType biome) { // OUTPOSTS_WIKI
@@ -8557,6 +8563,10 @@ bool isMountainBiome(BiomeType biome) { // OUTPOSTS_WIKI
 bool structureBiomeAllowed(const char* kind, BiomeType biome) {
     if (std::strcmp(kind, "desert_well") == 0)
         return biome == BiomeType::Desert;
+    if (std::strcmp(kind, "village") == 0) // VILLAGE_V1
+        return biome == BiomeType::Plains || biome == BiomeType::Meadow ||
+               biome == BiomeType::Savanna || biome == BiomeType::Desert ||
+               biome == BiomeType::Taiga || biome == BiomeType::SnowyPlains;
     switch (biome) { // pillager outpost: the Java Edition list of the wiki (OUTPOSTS_WIKI)
     case BiomeType::Plains:
     case BiomeType::Desert:
@@ -8701,7 +8711,7 @@ void placeStructures(Chunk& chunk, std::uint64_t seed, const ColumnGrid& grid,
     const int chunkMinX = chunk.x * ChunkSize;
     const int chunkMinZ = chunk.z * ChunkSize;
     for (const StructureRule& rule : StructureRules) {
-        const structures::Kind* kind = structures::findKind(rule.kind);
+        const structures::Kind* kind = lookupStructure(rule.kind);
         if (kind == nullptr || kind->variantCount <= 0)
             continue;
         const int firstCellX = floorDiv(chunkMinX - rule.reach, rule.cellSize);
@@ -8731,7 +8741,7 @@ bool World::findNearestStructure(const char* kindName, int fromX, int fromZ, int
         if (std::strcmp(candidate.kind, kindName) == 0)
             rule = &candidate;
     }
-    const structures::Kind* kind = structures::findKind(kindName);
+    const structures::Kind* kind = lookupStructure(kindName);
     if (rule == nullptr || kind == nullptr || kind->variantCount <= 0)
         return false;
     const int originCellX = floorDiv(fromX, rule->cellSize);
@@ -8793,7 +8803,7 @@ void World::findStructuresNear(const char* kindName, int centerX, int centerZ, i
         if (std::strcmp(candidate.kind, kindName) == 0)
             rule = &candidate;
     }
-    const structures::Kind* kind = structures::findKind(kindName);
+    const structures::Kind* kind = lookupStructure(kindName);
     if (rule == nullptr || kind == nullptr || kind->variantCount <= 0)
         return;
     const int reach = radius + rule->reach;

@@ -2,6 +2,11 @@
 
 #include "World.hpp"
 #include "entities/mobs/passive/villager/Villager.hpp"
+#include "entities/mobs/passive/villager/VillagerClock.hpp"
+#include "entities/mobs/passive/cat/Cat.hpp"
+#include "entities/mobs/passive/nautilus/Nautilus.hpp"
+#include "entities/mobs/passive/parrot/Parrot.hpp"
+#include "entities/mobs/passive/wolf/Wolf.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -164,7 +169,7 @@ std::unique_ptr<Villager> readVillager(const std::vector<std::uint8_t>& data) {
     trader.xp = static_cast<int>(in.u(2));
     trader.reputation = static_cast<std::int16_t>(in.u(2));
     trader.restocksToday = static_cast<int>(in.upTo(1, 2));
-    trader.lastRestockDay = 0;
+    trader.lastRestockDay = villager_clock::day;
     const bool hasSite = in.upTo(1, 1) != 0;
     villager_jobs::Cell site;
     site.x = static_cast<std::int32_t>(in.u(4));
@@ -190,6 +195,8 @@ std::unique_ptr<Villager> readVillager(const std::vector<std::uint8_t>& data) {
     }
     return villager;
 }
+
+#include "entities/mobs/passive/villager/PetSave.inl"
 
 } // namespace
 
@@ -234,7 +241,7 @@ bool VillagerStore::load(const std::filesystem::path& directory, std::string& er
 
 void VillagerStore::spawnReady(World& world, EntityManager& entities) {
     for (auto record = pending.begin(); record != pending.end();) {
-        if (record->type != VillagerType || record->data.size() < 12) {
+        if (record->type < VillagerType || record->type > NautilusType || record->data.size() < 12) {
             ++record;
             continue;
         }
@@ -248,7 +255,10 @@ void VillagerStore::spawnReady(World& world, EntityManager& entities) {
                 ++record;
                 continue;
             }
-            entities.spawn(readVillager(record->data));
+            if (record->type == VillagerType)
+                entities.spawn(readVillager(record->data));
+            else
+                entities.spawn(readPet(record->type, record->data));
             record = pending.erase(record);
         } catch (const std::exception&) {
             record->type = 0xFFFF; // unreadable: kept in the file, not tried again
@@ -265,9 +275,13 @@ bool VillagerStore::save(const std::filesystem::path& directory, const EntityMan
     }
     std::vector<Record> records = pending;
     for (const auto& entity : entities.entities()) {
-        if (entity->mobType() != MobType::Villager || entity->dying || entity->dead)
+        if (entity->dying || entity->dead)
             continue;
-        records.push_back({VillagerType, writeVillager(static_cast<const Villager&>(*entity))});
+        Record pet;
+        if (entity->mobType() == MobType::Villager)
+            records.push_back({VillagerType, writeVillager(static_cast<const Villager&>(*entity))});
+        else if (writePet(*entity, pet.type, pet.data))
+            records.push_back(std::move(pet));
     }
     Writer out;
     out.u(0x53424F4Du, 4);

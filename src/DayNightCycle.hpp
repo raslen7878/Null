@@ -16,6 +16,11 @@ class DayNightCycle {
     // Jumps to the morning (used when the player sleeps).
     void skipToMorning();
     void setNight();
+    // TIME-SAVE
+    void restore(float phase, unsigned long long days);
+    unsigned long long days() const {
+        return completedCycles;
+    }
     float phase() const {
         return currentPhase;
     }

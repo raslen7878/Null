@@ -47,6 +47,13 @@ void DayNightCycle::update(float deltaTime) {
     villager_clock::day = static_cast<unsigned long>(completedCycles);
 }
 
+void DayNightCycle::restore(float phase, unsigned long long days) { // TIME-SAVE
+    currentPhase = phase;
+    completedCycles = days;
+    villager_clock::phase = phase;
+    villager_clock::day = static_cast<unsigned long>(days);
+}
+
 void DayNightCycle::skipToMorning() {
     constexpr float Morning = 0.30f;
     if (currentPhase > Morning)
