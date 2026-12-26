@@ -214,6 +214,54 @@ class HandRenderer {
         return program != 0 && vao != 0 && vbo != 0;
     }
 
+    // SHIELD_IN_HAND: the shield in the third-person avatar's hand (world pass, nothing is cleared).
+    // armModel = model matrix of the right arm (PlayerAvatar::rightArmModel). The plate (12 x 22
+    // pixels like Minecraft's) hangs in front of the hand, which is 1 px in, 10 px down the arm and
+    // 2 px forward; tiltDegrees keeps it upright when the arm is raised (PlayerAvatar::shieldTilt).
+    void drawWorldShield(const Mat4& projection, const Mat4& view, const Mat4& armModel,
+                         float tiltDegrees, float light) {
+        if (!isReady() || shieldTexture == 0)
+            return;
+        std::vector<float> vertices;
+        appendHeldShield(vertices);
+        const Mat4 model =
+            armModel * translationMatrix({-1.0f / 16.0f, -10.0f / 16.0f, 2.0f / 16.0f}) *
+            rotationXMatrix(tiltDegrees) * translationMatrix({0.0f, 0.0f, 3.5f / 16.0f}) *
+            handScale(1.375f, 1.375f, 1.375f);
+        const Mat4 mvp = projection * view * model;
+        GLint previousProgram = 0;
+        GLint previousVao = 0;
+        GLint previousArrayBuffer = 0;
+        GLint previousTexture = 0;
+        GLint previousActiveTexture = 0;
+        const GLboolean previousCull = glIsEnabled(GL_CULL_FACE);
+        glGetIntegerv(GL_CURRENT_PROGRAM, &previousProgram);
+        glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &previousVao);
+        glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &previousArrayBuffer);
+        glGetIntegerv(GL_ACTIVE_TEXTURE, &previousActiveTexture);
+        glActiveTexture(GL_TEXTURE0);
+        glGetIntegerv(GL_TEXTURE_BINDING_2D, &previousTexture);
+        glUseProgram(program);
+        glUniformMatrix4fv(glGetUniformLocation(program, "mvp"), 1, GL_FALSE, mvp.value.data());
+        glUniform1f(glGetUniformLocation(program, "light"), light);
+        glUniform1i(glGetUniformLocation(program, "tex"), 0);
+        glUniform1i(glGetUniformLocation(program, "glintPass"), 0);
+        glDisable(GL_CULL_FACE);
+        glBindTexture(GL_TEXTURE_2D, shieldTexture);
+        glBindVertexArray(vao);
+        glBindBuffer(GL_ARRAY_BUFFER, vbo);
+        glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(vertices.size() * sizeof(float)),
+                     vertices.data(), GL_STREAM_DRAW);
+        glDrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(vertices.size() / 10));
+        glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(previousTexture));
+        glActiveTexture(static_cast<GLenum>(previousActiveTexture));
+        glBindBuffer(GL_ARRAY_BUFFER, static_cast<GLuint>(previousArrayBuffer));
+        glBindVertexArray(static_cast<GLuint>(previousVao));
+        glUseProgram(static_cast<GLuint>(previousProgram));
+        if (previousCull == GL_TRUE)
+            glEnable(GL_CULL_FACE);
+    }
+
     void draw(const ItemStack& held, GLuint blockAtlas, GLuint uiAtlas, const Frame& frame,
               GLuint glintTexture = 0) {
         advanceAnimation(held, frame);

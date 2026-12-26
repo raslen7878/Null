@@ -1,0 +1,177 @@
+diff --git a/src/InventoryUI.cpp b/src/InventoryUI.cpp
+index 8d6aea0..f319c58 100644
+--- a/src/InventoryUI.cpp
++++ b/src/InventoryUI.cpp
+@@ -1,5 +1,6 @@
+ #include "BannerShape.hpp" // BANNER
+ #include "InventoryUI.hpp"
++#include <filesystem>
+ #include "AnvilMenu.hpp"
+ #include "LoomMenu.hpp" // LOOM
+ #include "CompassIcon.hpp" // COMPASS
+@@ -4589,21 +4590,34 @@ void InventoryUI::drawLoom(int width, int height, const Inventory& inventory,
+             0.72f, false);
+     if (!loomTried) {
+         loomTried = true;
+-        static const char* const names[4] = {"loom.png", "pattern.png", "pattern_selected.png",
+-                                             "pattern_highlighted.png"};
+-        for (int index = 0; index < 4; ++index) {
+-            // the panel sits in gui/; the button sprites may be in either folder
+-            for (const char* folder : {"assets/textures/gui/", "assets/textures/gui/loom/",
+-                                       "assets/textures/gui/sprites/container/loom/"}) {
+-                LoadedImage image;
+-                if (!loadPngRgba(std::string(folder) + names[index], image))
+-                    continue;
+-                while (glGetError() != GL_NO_ERROR) {
++        // each sprite under its current name and its older one; missing ones are just skipped
++        static const char* const files[8][2] = {
++            {"loom.png", "loom.png"},
++            {"pattern.png", "pattern.png"},
++            {"pattern_selected.png", "pattern_selected.png"},
++            {"pattern_highlighted.png", "pattern_highlighted.png"},
++            {"scroller_disabled.png", "scroller_disabled.png"},
++            {"banner.png", "banner_slot.png"},
++            {"dye.png", "dye_slot.png"},
++            {"banner_pattern.png", "pattern_slot.png"}};
++        static const char* const folders[5] = {
++            "assets/textures/gui/", "assets/textures/gui/loom/",
++            "assets/textures/gui/sprites/container/loom/",
++            "assets/textures/gui/sprites/container/slot/", "assets/textures/gui/slot/"};
++        for (int index = 0; index < 8; ++index) {
++            for (const char* name : files[index]) {
++                for (const char* folder : folders) {
++                    const std::string path = std::string(folder) + name;
++                    LoadedImage image;
++                    if (loomTextures[index] != 0 || !std::filesystem::exists(path) ||
++                        !loadPngRgba(path, image))
++                        continue;
++                    while (glGetError() != GL_NO_ERROR) {
++                    }
++                    loomTextures[index] = createTexture(image);
++                    loomSizes[index][0] = image.width;
++                    loomSizes[index][1] = image.height;
+                 }
+-                loomTextures[index] = createTexture(image);
+-                loomSizes[index][0] = image.width;
+-                loomSizes[index][1] = image.height;
+-                break;
+             }
+         }
+     }
+@@ -4631,7 +4645,29 @@ void InventoryUI::drawLoom(int width, int height, const Inventory& inventory,
+             addInsetSlot(r.x, r.y, slotBox);
+         }
+     }
+-    for (int index = 0; index < BannerPatternCount; ++index) {
++    // one sprite at its own size, at a place of the 176x166 panel
++    const auto loomSprite = [&](int index, float guiX, float guiY) {
++        if (loomTextures[index] == 0)
++            return;
++        drawVertices(width, height, uiAtlas);
++        vertices.clear();
++        addQuad(layout.panel.x + guiX * s, layout.panel.y + guiY * s,
++                static_cast<float>(loomSizes[index][0]) * s,
++                static_cast<float>(loomSizes[index][1]) * s, 1.0f, 1.0f, 1.0f, 1.0f, true, 0.0f,
++                0.0f, 1.0f, 1.0f);
++        drawVertices(width, height, loomTextures[index]);
++        vertices.clear();
++    };
++    loomSprite(4, 119.0f, 13.0f); // eleven patterns fit, so the scroller never moves
++    if (banner.empty())
++        loomSprite(5, 13.0f, 26.0f);
++    if (dye.empty())
++        loomSprite(6, 33.0f, 26.0f);
++    loomSprite(7, 23.0f, 45.0f);
++    // as in Minecraft, the patterns appear once there is a banner and a dye
++    const bool showPatterns = loomIsBanner(banner) && loomIsDye(dye) &&
++                              bannerItemLayers(banner.type).size() < BannerMaxLayers;
++    for (int index = 0; showPatterns && index < BannerPatternCount; ++index) {
+         const Rect r = loomSlotRect(layout, 3 + index);
+         const int state = index == pattern ? 2 : hoverTable == 3 + index ? 3 : 1;
+         if (loomTextures[state] != 0) {
+@@ -4688,9 +4724,9 @@ void InventoryUI::drawLoom(int width, int height, const Inventory& inventory,
+     drawItem(loomSlotRect(layout, 0), banner);
+     drawItem(loomSlotRect(layout, 1), dye);
+     // each button: the pattern on the banner's colour, in the dye's colour
+-    const int cloth = loomIsBanner(banner) ? bannerColor(banner.type) : 0;
+-    const int paint = loomIsDye(dye) ? static_cast<int>(dyeColorOf(dye.craftItem)) : 15;
+-    for (int index = 0; index < BannerPatternCount; ++index) {
++    const int cloth = showPatterns ? bannerColor(banner.type) : 0;
++    const int paint = showPatterns ? static_cast<int>(dyeColorOf(dye.craftItem)) : 15;
++    for (int index = 0; showPatterns && index < BannerPatternCount; ++index) {
+         const Rect r = loomSlotRect(layout, 3 + index);
+         addBannerFlat(r.x + 3.0f * s, r.y + s, 8.0f * s, cloth, {{index, paint}}, 12.0f * s);
+     }
+@@ -4714,7 +4750,7 @@ void InventoryUI::drawLoom(int width, int height, const Inventory& inventory,
+                   inventory.slot(Inventory::MainSlotCount + static_cast<std::size_t>(column)));
+     drawCount(loomSlotRect(layout, 0), banner);
+     drawCount(loomSlotRect(layout, 1), dye);
+-    if (hoverTable >= 3) // name of the pattern under the cursor
++    if (showPatterns && hoverTable >= 3) // name of the pattern under the cursor
+         addText(layout.panel.x + 40.0f * s, layout.panel.y + 4.0f * s,
+                 BannerPatternNames[hoverTable - 3], s, ink, ink, ink, false);
+     drawVertices(width, height, uiAtlas);
+diff --git a/src/InventoryUI.hpp b/src/InventoryUI.hpp
+index 46dcbaa..f037f18 100644
+--- a/src/InventoryUI.hpp
++++ b/src/InventoryUI.hpp
+@@ -201,8 +201,9 @@ class InventoryUI {
+     GLuint anvilTextures[3]{}; // ANVIL: panel, error arrow, disabled name field
+     int anvilSizes[3][2]{};
+     bool anvilTried{false};
+-    GLuint loomTextures[4]{}; // LOOM: panel, button, selected button, hovered button
+-    int loomSizes[4][2]{};
++    // LOOM: panel, button, selected, hovered, scroller, empty banner / dye / pattern slot
++    GLuint loomTextures[8]{};
++    int loomSizes[8][2]{};
+     bool loomTried{false};
+     GLuint nautilusPanel{0};
+     bool nautilusPanelTried{false};
+diff --git a/src/LoomMenu.hpp b/src/LoomMenu.hpp
+index b426731..da96e68 100644
+--- a/src/LoomMenu.hpp
++++ b/src/LoomMenu.hpp
+@@ -21,7 +21,7 @@ inline bool loomIsDye(const ItemStack& stack) {
+ // Nothing is registered here: a design takes an ID only when the result is taken.
+ inline LoomOffer makeLoomOffer(const ItemStack& banner, const ItemStack& dye, int pattern) {
+     LoomOffer offer;
+-    if (!loomIsBanner(banner) || !loomIsDye(dye))
++    if (pattern < 0 || !loomIsBanner(banner) || !loomIsDye(dye))
+         return offer;
+     offer.color = bannerColor(banner.type);
+     offer.layers = bannerItemLayers(banner.type);
+diff --git a/src/main.cpp b/src/main.cpp
+index d6cc96e..e2dea78 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -241,7 +241,7 @@ bool brewingStandOpen = false;
+ bool stonecutterOpen = false;
+ bool anvilScreen = false; // ANVIL
+ bool loomScreen = false;  // LOOM
+-int loomPattern = 0;
++int loomPattern = -1; // none until one is clicked
+ bool cartographyScreen = false; // CARTOGRAPHY: the stonecutter screen slot is the table's
+ bool merchantOpen = false;   // VILLAGER_TRADES: the trading screen
+ villager_trades::TradeMenu tradeMenu;
+@@ -10616,9 +10616,12 @@ int main() {
+                                 carried = moving;
+                             }
+                         }
+-                    } else if (loomSlot >= 3) {
++                    } else if (loomSlot >= 3 && loomIsBanner(table.slots[0]) &&
++                               loomIsDye(table.slots[1])) {
+                         loomPattern = loomSlot - 3;
+                     }
++                    if (table.slots[0].empty() || table.slots[1].empty())
++                        loomPattern = -1;
+                 } else if (anvilScreen) { // ANVIL: slots 0 = item, 1 = sacrifice, 2 = result
+                     const int anvilSlot = inventoryUI.anvilSlotAt(
+                         framebufferWidth, framebufferHeight, cursorX, cursorY);
+@@ -12611,6 +12614,7 @@ int main() {
+                 enchantingScreen = false;
+                 anvilScreen = false;
+                 loomScreen = true;
++                loomPattern = -1;
+                 craftingOpen = true;
+                 craftingGridSize = 3;
+                 recipeBook.close();

@@ -61,10 +61,17 @@ inline void emitBannerModel(Block block, const Emit& emit,
         const float e = 0.0015f * static_cast<float>(i + 1);
         const AtlasUvRect dye = TextureAtlasLayout::blockTileUv(
             static_cast<int>(TextureTile::WhiteWoolTexture) + layers[i].color);
-        for (const BannerRect& r : bannerPatternRects(layers[i].pattern))
+        for (const BannerRect& r : bannerPatternRects(layers[i].pattern)) {
+            // the matching part of the wool tile, so the cloth grain stays the same size
+            AtlasUvRect part = dye;
+            part.u0 = dye.u0 + (dye.u1 - dye.u0) * r.x0;
+            part.u1 = dye.u0 + (dye.u1 - dye.u0) * r.x1;
+            part.vBottom = dye.vBottom + (dye.vTop - dye.vBottom) * r.y0;
+            part.vTop = dye.vBottom + (dye.vTop - dye.vBottom) * r.y1;
             box({c.minX + w * r.x0, c.minY + h * r.y0, c.minZ - e, c.minX + w * r.x1,
                  c.minY + h * r.y1, c.maxZ + e},
-                dye);
+                part);
+        }
     }
 }
 

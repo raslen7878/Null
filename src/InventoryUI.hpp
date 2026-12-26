@@ -1,5 +1,7 @@
 #pragma once
 
+#include "BannerPatterns.hpp" // LOOM
+
 #include "Chest.hpp"
 #include "Crafting.hpp"
 #include "EnchantBook.hpp" // ENCHANT_UI_V2
@@ -126,6 +128,11 @@ class InventoryUI {
                             int offerCount) const;
     int merchantScrollFromCursor(int width, int height, double cursorY, int offerCount) const;
     bool merchantPanelContains(int width, int height, double cursorX, double cursorY) const;
+    // LOOM: 0 = banner, 1 = dye, 2 = result, 3.. = pattern buttons, -1 = none.
+    int loomSlotAt(int width, int height, double cursorX, double cursorY) const;
+    void drawLoom(int width, int height, const Inventory& inventory, const ItemStack& carried,
+                  double cursorX, double cursorY, const ChestState& state, int pattern,
+                  int scrollRow, GLuint atlas, GLuint uiAtlas);
     // ANVIL: 0 = item, 1 = sacrifice / material, 2 = result, -1 = none.
     int anvilSlotAt(int width, int height, double cursorX, double cursorY) const;
     void drawAnvil(int width, int height, const Inventory& inventory, const ItemStack& carried,
@@ -194,6 +201,10 @@ class InventoryUI {
     GLuint anvilTextures[3]{}; // ANVIL: panel, error arrow, disabled name field
     int anvilSizes[3][2]{};
     bool anvilTried{false};
+    // LOOM: panel, button, selected, hovered, scroller, empty banner / dye / pattern slot
+    GLuint loomTextures[9]{}; // the last one is the moving scroller
+    int loomSizes[9][2]{};
+    bool loomTried{false};
     GLuint nautilusPanel{0};
     bool nautilusPanelTried{false};
     GLuint hopperPanel{0}; // HOPPER_POLISH: gui/hopper.png (loaded on first use)
@@ -219,6 +230,9 @@ class InventoryUI {
     void addArmorIcon(float x, float y, float size, ArmorType armor, int durability = 0,
                       bool enchanted = false);
     void addCraftItemIcon(float x, float y, float size, CraftItem item, int durability = 0);
+    // LOOM: a flat banner (cloth, pole, painted layers) in a square of the given size.
+    void addBannerFlat(float x, float y, float size, int color,
+                       const std::vector<BannerLayer>& layers, float clothHeight = 0.0f);
     void addBlockIcon(float x, float y, float size, Block block);
     void drawSurvivalHud(int width, int height, const SurvivalStats& survival, int armorPoints,
                          GLuint uiAtlas);

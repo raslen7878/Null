@@ -1,0 +1,85 @@
+diff --git a/src/InventorySave.cpp b/src/InventorySave.cpp
+index 367a651..2bedc2a 100644
+--- a/src/InventorySave.cpp
++++ b/src/InventorySave.cpp
+@@ -236,7 +236,10 @@ bool validItemStack(const ItemStack& item) {
+                     ? durableFlintAndSteel
+                     : (item.craftItem == CraftItem::FilledMap // MAPS
+                            ? item.durability > 0
+-                           : item.durability == 0)) &&
++                           : item.craftItem == CraftItem::Bow // BOW_SAVE: same rule as Inventory
++                                 ? item.durability == 0 || (item.count == 1 && item.durability > 0 &&
++                                                            item.durability <= 384)
++                                 : item.durability == 0)) &&
+                item.count > 0 && item.count <= craftItemStackLimit(item.craftItem) &&
+                isValidCraftItem(item.craftItem);
+     }
+diff --git a/src/InventoryUI.cpp b/src/InventoryUI.cpp
+index 80408d3..8d6aea0 100644
+--- a/src/InventoryUI.cpp
++++ b/src/InventoryUI.cpp
+@@ -4523,7 +4523,7 @@ static Rect loomSlotRect(const Layout& layout, int index) {
+ }
+ 
+ void InventoryUI::addBannerFlat(float x, float y, float size, int color,
+-                                const std::vector<BannerLayer>& layers) {
++                                const std::vector<BannerLayer>& layers, float clothHeight) {
+     const auto tile = [](int wool) {
+         return TextureAtlasLayout::blockTileUv(
+             static_cast<int>(TextureTile::WhiteWoolTexture) + wool);
+@@ -4534,13 +4534,20 @@ void InventoryUI::addBannerFlat(float x, float y, float size, int color,
+         appendQuad(blockVertices, x + size * px, y + size * py, size * pw, size * ph, 1.0f, 1.0f,
+                    1.0f, iconAlpha, true, uv.u0, uv.vTop, uv.u1, uv.vBottom);
+     };
+-    part(wood, 0.45f, 0.05f, 0.10f, 0.90f);
+-    part(tile(color), 0.22f, 0.10f, 0.56f, 0.70f);
+-    part(wood, 0.18f, 0.06f, 0.64f, 0.08f);
++    // with a cloth height: only the cloth, filling size x clothHeight (the loom screen)
++    const bool whole = clothHeight <= 0.0f;
++    const float left = whole ? 0.22f : 0.0f, top = whole ? 0.10f : 0.0f;
++    const float wide = whole ? 0.56f : 1.0f;
++    const float tall = whole ? 0.70f : clothHeight / size;
++    if (whole)
++        part(wood, 0.45f, 0.05f, 0.10f, 0.90f);
++    part(tile(color), left, top, wide, tall);
++    if (whole)
++        part(wood, 0.18f, 0.06f, 0.64f, 0.08f);
+     for (const BannerLayer& layer : layers)
+         for (const BannerRect& r : bannerPatternRects(layer.pattern)) // y is from the bottom
+-            part(tile(layer.color), 0.22f + 0.56f * r.x0, 0.10f + 0.70f * (1.0f - r.y1),
+-                 0.56f * (r.x1 - r.x0), 0.70f * (r.y1 - r.y0));
++            part(tile(layer.color), left + wide * r.x0, top + tall * (1.0f - r.y1),
++                 wide * (r.x1 - r.x0), tall * (r.y1 - r.y0));
+ }
+ 
+ int InventoryUI::loomSlotAt(int width, int height, double cursorX, double cursorY) const {
+@@ -4685,13 +4692,13 @@ void InventoryUI::drawLoom(int width, int height, const Inventory& inventory,
+     const int paint = loomIsDye(dye) ? static_cast<int>(dyeColorOf(dye.craftItem)) : 15;
+     for (int index = 0; index < BannerPatternCount; ++index) {
+         const Rect r = loomSlotRect(layout, 3 + index);
+-        addBannerFlat(r.x, r.y, 14.0f * s, cloth, {{index, paint}});
++        addBannerFlat(r.x + 3.0f * s, r.y + s, 8.0f * s, cloth, {{index, paint}}, 12.0f * s);
+     }
+     if (offer.valid) { // the result, and a large preview above it
+         const Rect r = loomSlotRect(layout, 2);
+         addBannerFlat(r.x + s, r.y + s, 16.0f * s, offer.color, offer.layers);
+-        addBannerFlat(layout.panel.x + 131.0f * s, layout.panel.y + 11.0f * s, 40.0f * s,
+-                      offer.color, offer.layers);
++        addBannerFlat(layout.panel.x + 141.0f * s, layout.panel.y + 7.0f * s, 20.0f * s,
++                      offer.color, offer.layers, 40.0f * s);
+     }
+     drawVertices(width, height, uiAtlas);
+ 
+diff --git a/src/InventoryUI.hpp b/src/InventoryUI.hpp
+index bb34a4e..46dcbaa 100644
+--- a/src/InventoryUI.hpp
++++ b/src/InventoryUI.hpp
+@@ -231,7 +231,7 @@ class InventoryUI {
+     void addCraftItemIcon(float x, float y, float size, CraftItem item, int durability = 0);
+     // LOOM: a flat banner (cloth, pole, painted layers) in a square of the given size.
+     void addBannerFlat(float x, float y, float size, int color,
+-                       const std::vector<BannerLayer>& layers);
++                       const std::vector<BannerLayer>& layers, float clothHeight = 0.0f);
+     void addBlockIcon(float x, float y, float size, Block block);
+     void drawSurvivalHud(int width, int height, const SurvivalStats& survival, int armorPoints,
+                          GLuint uiAtlas);

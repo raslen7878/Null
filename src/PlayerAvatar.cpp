@@ -86,6 +86,7 @@ void PlayerAvatar::clear() {
     eatBlend = 0.0f;
     drinkBlend = 0.0f;
     bowBlend = 0.0f;
+    blockBlend = 0.0f;
     deathTime = 0.0f;
 }
 
@@ -278,6 +279,19 @@ void PlayerAvatar::update(float deltaTime, float cameraYawDegrees, float cameraP
         yawAngles[3] += (-28.65f + headYaw - yawAngles[3]) * bowBlend;
         rollAngles[2] *= 1.0f - bowBlend;
         rollAngles[3] *= 1.0f - bowBlend;
+    }
+
+    // ---- SHIELD (HumanoidModel.poseBlockingArm, right arm) ----
+    // Minecraft: xRot = xRot * 0.5 - 54 degrees + clamp(head pitch, -80, 25),
+    // yRot = -30 degrees + clamp(head yaw, +-30). Engine yaw = -(Minecraft yRot).
+    blockBlend += ((blocking && !swimming ? 1.0f : 0.0f) - blockBlend) * std::min(1.0f, dt * 14.0f);
+    if (blockBlend > 0.001f) {
+        const float blockPitch = angles[2] * 0.5f - 54.0f + std::clamp(-pitch, -80.0f, 25.0f);
+        const float blockYaw = 30.0f + std::clamp(yawAngles[0], -30.0f, 30.0f);
+        angles[2] += (blockPitch - angles[2]) * blockBlend;
+        yawAngles[2] += (blockYaw - yawAngles[2]) * blockBlend;
+        rollAngles[2] *= 1.0f - blockBlend;
+        partOffsets[2] = partOffsets[2] * (1.0f - blockBlend);
     }
 
     // REDSTONE_TRIDENT_CHARGE: HumanoidModel THROW_TRIDENT, the right arm goes straight up (xRot = pitch / 2 - pi).

@@ -1,0 +1,152 @@
+diff --git a/src/InventoryUI.cpp b/src/InventoryUI.cpp
+index c5f39ef..80408d3 100644
+--- a/src/InventoryUI.cpp
++++ b/src/InventoryUI.cpp
+@@ -4510,15 +4510,16 @@ void InventoryUI::drawCartography(int width, int height, const Inventory& invent
+ 
+ // LOOM: a panel drawn here (no gui texture needed). Slots: banner, dye, result, patterns.
+ static Rect loomSlotRect(const Layout& layout, int index) {
++    // the places of gui/loom.png (a slot's rect starts one pixel before its item)
+     if (index == 0)
+-        return guiRect(layout, 13.0f, 26.0f, 18.0f, 18.0f);
++        return guiRect(layout, 12.0f, 25.0f, 18.0f, 18.0f);
+     if (index == 1)
+-        return guiRect(layout, 33.0f, 26.0f, 18.0f, 18.0f);
++        return guiRect(layout, 32.0f, 25.0f, 18.0f, 18.0f);
+     if (index == 2)
+-        return guiRect(layout, 143.0f, 57.0f, 18.0f, 18.0f);
++        return guiRect(layout, 142.0f, 56.0f, 18.0f, 18.0f);
+     const int button = index - 3;
+-    return guiRect(layout, 58.0f + 18.0f * static_cast<float>(button % 4),
+-                   18.0f + 18.0f * static_cast<float>(button / 4), 18.0f, 18.0f);
++    return guiRect(layout, 60.0f + 14.0f * static_cast<float>(button % 4),
++                   13.0f + 14.0f * static_cast<float>(button / 4), 14.0f, 14.0f);
+ }
+ 
+ void InventoryUI::addBannerFlat(float x, float y, float size, int color,
+@@ -4579,21 +4580,65 @@ void InventoryUI::drawLoom(int width, int height, const Inventory& inventory,
+ 
+     addQuad(0.0f, 0.0f, static_cast<float>(width), static_cast<float>(height), 0.06f, 0.06f, 0.06f,
+             0.72f, false);
+-    addPanel(layout.panel.x, layout.panel.y, layout.panel.width, layout.panel.height, s);
+-    for (int index = 0; index < static_cast<int>(Inventory::MainSlotCount); ++index) {
+-        const Rect r = mainSlotRect(layout, index);
+-        addInsetSlot(r.x, r.y, slotBox);
++    if (!loomTried) {
++        loomTried = true;
++        static const char* const names[4] = {"loom.png", "pattern.png", "pattern_selected.png",
++                                             "pattern_highlighted.png"};
++        for (int index = 0; index < 4; ++index) {
++            // the panel sits in gui/; the button sprites may be in either folder
++            for (const char* folder : {"assets/textures/gui/", "assets/textures/gui/loom/",
++                                       "assets/textures/gui/sprites/container/loom/"}) {
++                LoadedImage image;
++                if (!loadPngRgba(std::string(folder) + names[index], image))
++                    continue;
++                while (glGetError() != GL_NO_ERROR) {
++                }
++                loomTextures[index] = createTexture(image);
++                loomSizes[index][0] = image.width;
++                loomSizes[index][1] = image.height;
++                break;
++            }
++        }
+     }
+-    for (int column = 0; column < static_cast<int>(Inventory::HotbarSlotCount); ++column) {
+-        const Rect r = hotbarSlotRect(layout, column);
+-        addInsetSlot(r.x, r.y, slotBox);
++    if (loomTextures[0] != 0) {
++        drawVertices(width, height, uiAtlas);
++        vertices.clear();
++        addQuad(layout.panel.x, layout.panel.y, layout.panel.width, layout.panel.height, 1.0f, 1.0f,
++                1.0f, 1.0f, true, 0.0f, 0.0f,
++                176.0f / static_cast<float>(std::max(1, loomSizes[0][0])),
++                166.0f / static_cast<float>(std::max(1, loomSizes[0][1])));
++        drawVertices(width, height, loomTextures[0]);
++        vertices.clear();
++    } else {
++        addPanel(layout.panel.x, layout.panel.y, layout.panel.width, layout.panel.height, s);
++        for (int index = 0; index < static_cast<int>(Inventory::MainSlotCount); ++index) {
++            const Rect r = mainSlotRect(layout, index);
++            addInsetSlot(r.x, r.y, slotBox);
++        }
++        for (int column = 0; column < static_cast<int>(Inventory::HotbarSlotCount); ++column) {
++            const Rect r = hotbarSlotRect(layout, column);
++            addInsetSlot(r.x, r.y, slotBox);
++        }
++        for (int index = 0; index < 3; ++index) {
++            const Rect r = loomSlotRect(layout, index);
++            addInsetSlot(r.x, r.y, slotBox);
++        }
+     }
+-    for (int index = 0; index < 3 + BannerPatternCount; ++index) {
+-        const Rect r = loomSlotRect(layout, index);
+-        addInsetSlot(r.x, r.y, slotBox);
+-        if (index == 3 + pattern) // the chosen pattern
+-            addQuad(r.x + s, r.y + s, slotBox - 2.0f * s, slotBox - 2.0f * s, 0.25f, 0.45f, 0.95f,
+-                    1.0f, false);
++    for (int index = 0; index < BannerPatternCount; ++index) {
++        const Rect r = loomSlotRect(layout, 3 + index);
++        const int state = index == pattern ? 2 : hoverTable == 3 + index ? 3 : 1;
++        if (loomTextures[state] != 0) {
++            drawVertices(width, height, uiAtlas);
++            vertices.clear();
++            addQuad(r.x, r.y, r.width, r.height, 1.0f, 1.0f, 1.0f, 1.0f, true, 0.0f, 0.0f, 1.0f,
++                    1.0f);
++            drawVertices(width, height, loomTextures[state]);
++            vertices.clear();
++        } else { // no sprite: a plain button, blue when chosen
++            const float tone = state == 2 ? 0.35f : state == 3 ? 0.75f : 0.55f;
++            addQuad(r.x, r.y, r.width, r.height, tone, tone, state == 2 ? 0.95f : tone, 1.0f,
++                    false);
++        }
+     }
+     const float ink = 0.25f;
+     addText(layout.panel.x + 8.0f * s, layout.panel.y + 6.0f * s, "Loom", s, ink, ink, ink, false);
+@@ -4606,7 +4651,7 @@ void InventoryUI::drawLoom(int width, int height, const Inventory& inventory,
+                 : hotbarSlotRect(layout, hoverSlot - static_cast<int>(Inventory::MainSlotCount));
+         addSlotHover(r.x, r.y, slotBox);
+     }
+-    if (hoverTable >= 0) {
++    if (hoverTable >= 0 && hoverTable < 3) {
+         const Rect r = loomSlotRect(layout, hoverTable);
+         addSlotHover(r.x, r.y, slotBox);
+     }
+@@ -4640,12 +4685,12 @@ void InventoryUI::drawLoom(int width, int height, const Inventory& inventory,
+     const int paint = loomIsDye(dye) ? static_cast<int>(dyeColorOf(dye.craftItem)) : 15;
+     for (int index = 0; index < BannerPatternCount; ++index) {
+         const Rect r = loomSlotRect(layout, 3 + index);
+-        addBannerFlat(r.x + s, r.y + s, 16.0f * s, cloth, {{index, paint}});
++        addBannerFlat(r.x, r.y, 14.0f * s, cloth, {{index, paint}});
+     }
+     if (offer.valid) { // the result, and a large preview above it
+         const Rect r = loomSlotRect(layout, 2);
+         addBannerFlat(r.x + s, r.y + s, 16.0f * s, offer.color, offer.layers);
+-        addBannerFlat(layout.panel.x + 132.0f * s, layout.panel.y + 12.0f * s, 40.0f * s,
++        addBannerFlat(layout.panel.x + 131.0f * s, layout.panel.y + 11.0f * s, 40.0f * s,
+                       offer.color, offer.layers);
+     }
+     drawVertices(width, height, uiAtlas);
+@@ -4663,7 +4708,7 @@ void InventoryUI::drawLoom(int width, int height, const Inventory& inventory,
+     drawCount(loomSlotRect(layout, 0), banner);
+     drawCount(loomSlotRect(layout, 1), dye);
+     if (hoverTable >= 3) // name of the pattern under the cursor
+-        addText(layout.panel.x + 58.0f * s, layout.panel.y + 6.0f * s,
++        addText(layout.panel.x + 40.0f * s, layout.panel.y + 4.0f * s,
+                 BannerPatternNames[hoverTable - 3], s, ink, ink, ink, false);
+     drawVertices(width, height, uiAtlas);
+ 
+diff --git a/src/InventoryUI.hpp b/src/InventoryUI.hpp
+index 3ba426c..bb34a4e 100644
+--- a/src/InventoryUI.hpp
++++ b/src/InventoryUI.hpp
+@@ -201,6 +201,9 @@ class InventoryUI {
+     GLuint anvilTextures[3]{}; // ANVIL: panel, error arrow, disabled name field
+     int anvilSizes[3][2]{};
+     bool anvilTried{false};
++    GLuint loomTextures[4]{}; // LOOM: panel, button, selected button, hovered button
++    int loomSizes[4][2]{};
++    bool loomTried{false};
+     GLuint nautilusPanel{0};
+     bool nautilusPanelTried{false};
+     GLuint hopperPanel{0}; // HOPPER_POLISH: gui/hopper.png (loaded on first use)

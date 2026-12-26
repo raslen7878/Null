@@ -1,6 +1,8 @@
 #include "BannerShape.hpp" // BANNER
 #include "InventoryUI.hpp"
+#include <filesystem>
 #include "AnvilMenu.hpp"
+#include "LoomMenu.hpp" // LOOM
 #include "CompassIcon.hpp" // COMPASS
 
 #include "Cartography.hpp"  // CARTOGRAPHY
@@ -1062,24 +1064,7 @@ void InventoryUI::addBlockIcon(float x, float y, float size, Block block) {
         return;
     }
     if (isBannerBlock(block)) { // BANNER: a flat icon: cloth on a pole
-        const AtlasUvRect wood =
-            TextureAtlasLayout::blockTileUv(static_cast<int>(TextureTile::BirchPlanks));
-        const AtlasUvRect cloth =
-            TextureAtlasLayout::blockTileUv(static_cast<int>(Chunk::textureForBlock(block, 0)));
-        const auto part = [&](const AtlasUvRect& uv, float px, float py, float pw, float ph) {
-            appendQuad(blockVertices, x + size * px, y + size * py, size * pw, size * ph, 1.0f, 1.0f,
-                       1.0f, iconAlpha, true, uv.u0, uv.vTop, uv.u1, uv.vBottom);
-        };
-        part(wood, 0.45f, 0.05f, 0.10f, 0.90f);
-        part(cloth, 0.22f, 0.10f, 0.56f, 0.70f);
-        part(wood, 0.18f, 0.06f, 0.64f, 0.08f);
-        for (const BannerLayer& layer : bannerItemLayers(block)) {
-            const AtlasUvRect dye = TextureAtlasLayout::blockTileUv(
-                static_cast<int>(TextureTile::WhiteWoolTexture) + layer.color);
-            for (const BannerRect& r : bannerPatternRects(layer.pattern)) // y is from the bottom
-                part(dye, 0.22f + 0.56f * r.x0, 0.10f + 0.70f * (1.0f - r.y1),
-                     0.56f * (r.x1 - r.x0), 0.70f * (r.y1 - r.y0));
-        }
+        addBannerFlat(x, y, size, bannerColor(block), bannerItemLayers(block));
         return;
     }
     if (redstone::isRepeater(block) || redstone::isRedstoneTorch(block)) {
@@ -4512,6 +4497,277 @@ void InventoryUI::drawCartography(int width, int height, const Inventory& invent
     drawVertices(width, height, uiAtlas);
 
     // Carried stack follows the cursor.
+    if (!carried.empty()) {
+        const Rect hand{cursorPixelX - slotBox * 0.5f, cursorPixelY - slotBox * 0.5f, slotBox,
+                        slotBox};
+        vertices.clear();
+        drawItem(hand, carried);
+        drawVertices(width, height, uiAtlas);
+        vertices.clear();
+        drawCount(hand, carried);
+        drawVertices(width, height, uiAtlas);
+    }
+}
+
+// LOOM: a panel drawn here (no gui texture needed). Slots: banner, dye, result, patterns.
+static Rect loomSlotRect(const Layout& layout, int index) {
+    // the places of gui/loom.png (a slot's rect starts one pixel before its item)
+    if (index == 0)
+        return guiRect(layout, 12.0f, 25.0f, 18.0f, 18.0f);
+    if (index == 1)
+        return guiRect(layout, 32.0f, 25.0f, 18.0f, 18.0f);
+    if (index == 2)
+        return guiRect(layout, 142.0f, 56.0f, 18.0f, 18.0f);
+    const int button = index - 3; // a 4x4 window on the list of patterns
+    return guiRect(layout, 60.0f + 14.0f * static_cast<float>(button % 4),
+                   13.0f + 14.0f * static_cast<float>(button / 4), 14.0f, 14.0f);
+}
+
+void InventoryUI::addBannerFlat(float x, float y, float size, int color,
+                                const std::vector<BannerLayer>& layers, float clothHeight) {
+    const auto tile = [](int wool) {
+        return TextureAtlasLayout::blockTileUv(
+            static_cast<int>(TextureTile::WhiteWoolTexture) + wool);
+    };
+    const AtlasUvRect wood =
+        TextureAtlasLayout::blockTileUv(static_cast<int>(TextureTile::BirchPlanks));
+    const auto part = [&](const AtlasUvRect& uv, float px, float py, float pw, float ph) {
+        appendQuad(blockVertices, x + size * px, y + size * py, size * pw, size * ph, 1.0f, 1.0f,
+                   1.0f, iconAlpha, true, uv.u0, uv.vTop, uv.u1, uv.vBottom);
+    };
+    // with a cloth height: only the cloth, filling size x clothHeight (the loom screen)
+    const bool whole = clothHeight <= 0.0f;
+    const float left = whole ? 0.22f : 0.0f, top = whole ? 0.10f : 0.0f;
+    const float wide = whole ? 0.56f : 1.0f;
+    const float tall = whole ? 0.70f : clothHeight / size;
+    if (whole)
+        part(wood, 0.45f, 0.05f, 0.10f, 0.90f);
+    part(tile(color), left, top, wide, tall);
+    if (whole)
+        part(wood, 0.18f, 0.06f, 0.64f, 0.08f);
+    for (const BannerLayer& layer : layers)
+        for (const BannerRect& r : bannerPatternRects(layer.pattern)) // y is from the bottom
+            part(tile(layer.color), left + wide * r.x0, top + tall * (1.0f - r.y1),
+                 wide * (r.x1 - r.x0), tall * (r.y1 - r.y0));
+}
+
+int InventoryUI::loomSlotAt(int width, int height, double cursorX, double cursorY) const {
+    if (width <= 0 || height <= 0)
+        return -1;
+    const Layout layout = makeLayout(width, height, false);
+    for (int index = 0; index < 3 + 16; ++index) {
+        if (loomSlotRect(layout, index)
+                .contains(static_cast<float>(cursorX), static_cast<float>(cursorY)))
+            return index;
+    }
+    return -1;
+}
+
+void InventoryUI::drawLoom(int width, int height, const Inventory& inventory,
+                           const ItemStack& carried, double cursorX, double cursorY,
+                           const ChestState& state, int pattern, int scrollRow, GLuint atlas,
+                           GLuint uiAtlas) {
+    if (width <= 0 || height <= 0 || program == 0)
+        return;
+    blockAtlas = atlas;
+    uiTextureAtlas = uiAtlas;
+    iconAlpha = 1.0f;
+    vertices.clear();
+    blockVertices.clear();
+    stonecutterRecipeTotal = 0;
+
+    const Layout layout = makeLayout(width, height, false);
+    const float s = layout.s;
+    const float slotBox = 18.0f * s;
+    const float cursorPixelX = static_cast<float>(cursorX);
+    const float cursorPixelY = static_cast<float>(cursorY);
+    const int hoverSlot = slotAt(width, height, cursorX, cursorY, true, false);
+    const int hoverTable = loomSlotAt(width, height, cursorX, cursorY);
+    const ItemStack& banner = state.slots[0];
+    const ItemStack& dye = state.slots[1];
+    const LoomOffer offer = makeLoomOffer(banner, dye, pattern);
+
+    addQuad(0.0f, 0.0f, static_cast<float>(width), static_cast<float>(height), 0.06f, 0.06f, 0.06f,
+            0.72f, false);
+    if (!loomTried) {
+        loomTried = true;
+        // each sprite under its current name and its older one; missing ones are just skipped
+        static const char* const files[9][2] = {
+            {"loom.png", "loom.png"},
+            {"pattern.png", "pattern.png"},
+            {"pattern_selected.png", "pattern_selected.png"},
+            {"pattern_highlighted.png", "pattern_highlighted.png"},
+            {"scroller_disabled.png", "scroller_disabled.png"},
+            {"banner.png", "banner_slot.png"},
+            {"dye.png", "dye_slot.png"},
+            {"banner_pattern.png", "pattern_slot.png"},
+            {"scroller.png", "scroller.png"}};
+        static const char* const folders[5] = {
+            "assets/textures/gui/", "assets/textures/gui/loom/",
+            "assets/textures/gui/sprites/container/loom/",
+            "assets/textures/gui/sprites/container/slot/", "assets/textures/gui/slot/"};
+        for (int index = 0; index < 9; ++index) {
+            for (const char* name : files[index]) {
+                for (const char* folder : folders) {
+                    const std::string path = std::string(folder) + name;
+                    LoadedImage image;
+                    if (loomTextures[index] != 0 || !std::filesystem::exists(path) ||
+                        !loadPngRgba(path, image))
+                        continue;
+                    while (glGetError() != GL_NO_ERROR) {
+                    }
+                    loomTextures[index] = createTexture(image);
+                    loomSizes[index][0] = image.width;
+                    loomSizes[index][1] = image.height;
+                }
+            }
+        }
+    }
+    if (loomTextures[0] != 0) {
+        drawVertices(width, height, uiAtlas);
+        vertices.clear();
+        addQuad(layout.panel.x, layout.panel.y, layout.panel.width, layout.panel.height, 1.0f, 1.0f,
+                1.0f, 1.0f, true, 0.0f, 0.0f,
+                176.0f / static_cast<float>(std::max(1, loomSizes[0][0])),
+                166.0f / static_cast<float>(std::max(1, loomSizes[0][1])));
+        drawVertices(width, height, loomTextures[0]);
+        vertices.clear();
+    } else {
+        addPanel(layout.panel.x, layout.panel.y, layout.panel.width, layout.panel.height, s);
+        for (int index = 0; index < static_cast<int>(Inventory::MainSlotCount); ++index) {
+            const Rect r = mainSlotRect(layout, index);
+            addInsetSlot(r.x, r.y, slotBox);
+        }
+        for (int column = 0; column < static_cast<int>(Inventory::HotbarSlotCount); ++column) {
+            const Rect r = hotbarSlotRect(layout, column);
+            addInsetSlot(r.x, r.y, slotBox);
+        }
+        for (int index = 0; index < 3; ++index) {
+            const Rect r = loomSlotRect(layout, index);
+            addInsetSlot(r.x, r.y, slotBox);
+        }
+    }
+    // one sprite at its own size, at a place of the 176x166 panel
+    const auto loomSprite = [&](int index, float guiX, float guiY) {
+        if (loomTextures[index] == 0)
+            return;
+        drawVertices(width, height, uiAtlas);
+        vertices.clear();
+        addQuad(layout.panel.x + guiX * s, layout.panel.y + guiY * s,
+                static_cast<float>(loomSizes[index][0]) * s,
+                static_cast<float>(loomSizes[index][1]) * s, 1.0f, 1.0f, 1.0f, 1.0f, true, 0.0f,
+                0.0f, 1.0f, 1.0f);
+        drawVertices(width, height, loomTextures[index]);
+        vertices.clear();
+    };
+    if (banner.empty())
+        loomSprite(5, 13.0f, 26.0f);
+    if (dye.empty())
+        loomSprite(6, 33.0f, 26.0f);
+    loomSprite(7, 23.0f, 45.0f);
+    // as in Minecraft, the patterns appear once there is a banner and a dye
+    const bool showPatterns = loomIsBanner(banner) && loomIsDye(dye) &&
+                              bannerItemLayers(banner.type).size() < BannerMaxLayers;
+    const std::vector<int> available = bannerAvailablePatterns();
+    const int count = static_cast<int>(available.size());
+    const int lastRow = std::max(0, (count + 3) / 4 - 4);
+    const int first = 4 * std::clamp(scrollRow, 0, lastRow);
+    const int shown = showPatterns ? std::min(16, count - first) : 0;
+    if (showPatterns && lastRow > 0) // the scroll bar runs beside the grid
+        loomSprite(8, 119.0f,
+                   13.0f + 41.0f * static_cast<float>(first / 4) / static_cast<float>(lastRow));
+    else
+        loomSprite(4, 119.0f, 13.0f);
+    for (int index = 0; index < shown; ++index) {
+        const Rect r = loomSlotRect(layout, 3 + index);
+        const int state = available[static_cast<std::size_t>(first + index)] == pattern ? 2 : hoverTable == 3 + index ? 3 : 1;
+        if (loomTextures[state] != 0) {
+            drawVertices(width, height, uiAtlas);
+            vertices.clear();
+            addQuad(r.x, r.y, r.width, r.height, 1.0f, 1.0f, 1.0f, 1.0f, true, 0.0f, 0.0f, 1.0f,
+                    1.0f);
+            drawVertices(width, height, loomTextures[state]);
+            vertices.clear();
+        } else { // no sprite: a plain button, blue when chosen
+            const float tone = state == 2 ? 0.35f : state == 3 ? 0.75f : 0.55f;
+            addQuad(r.x, r.y, r.width, r.height, tone, tone, state == 2 ? 0.95f : tone, 1.0f,
+                    false);
+        }
+    }
+    const float ink = 0.25f;
+    addText(layout.panel.x + 8.0f * s, layout.panel.y + 6.0f * s, "Loom", s, ink, ink, ink, false);
+    addText(layout.panel.x + 8.0f * s, layout.panel.y + 73.0f * s, "Inventory", s, ink, ink, ink,
+            false);
+    if (hoverSlot >= 0) {
+        const Rect r =
+            hoverSlot < static_cast<int>(Inventory::MainSlotCount)
+                ? mainSlotRect(layout, hoverSlot)
+                : hotbarSlotRect(layout, hoverSlot - static_cast<int>(Inventory::MainSlotCount));
+        addSlotHover(r.x, r.y, slotBox);
+    }
+    if (hoverTable >= 0 && hoverTable < 3) {
+        const Rect r = loomSlotRect(layout, hoverTable);
+        addSlotHover(r.x, r.y, slotBox);
+    }
+    drawVertices(width, height, uiAtlas);
+
+    vertices.clear();
+    const auto drawItem = [&](const Rect& r, const ItemStack& stack) {
+        if (stack.empty())
+            return;
+        const float pad = 1.0f * s;
+        const float size = r.width - 2.0f * pad;
+        if (stack.isTool())
+            addToolIcon(r.x + pad, r.y + pad, size, stack);
+        else if (stack.isArmor())
+            addArmorIcon(r.x + pad, r.y + pad, size, stack.armor, stack.durability,
+                         stackHasEnchantments(stack));
+        else if (stack.isCraftItem())
+            addCraftItemIcon(r.x + pad, r.y + pad, size, stack.craftItem, stack.durability);
+        else
+            addBlockIcon(r.x + pad, r.y + pad, size, stack.type);
+    };
+    for (int index = 0; index < static_cast<int>(Inventory::MainSlotCount); ++index)
+        drawItem(mainSlotRect(layout, index), inventory.slot(static_cast<std::size_t>(index)));
+    for (int column = 0; column < static_cast<int>(Inventory::HotbarSlotCount); ++column)
+        drawItem(hotbarSlotRect(layout, column),
+                 inventory.slot(Inventory::MainSlotCount + static_cast<std::size_t>(column)));
+    drawItem(loomSlotRect(layout, 0), banner);
+    drawItem(loomSlotRect(layout, 1), dye);
+    // each button: the pattern on the banner's colour, in the dye's colour
+    const int cloth = showPatterns ? bannerColor(banner.type) : 0;
+    const int paint = showPatterns ? static_cast<int>(dyeColorOf(dye.craftItem)) : 15;
+    for (int index = 0; index < shown; ++index) {
+        const Rect r = loomSlotRect(layout, 3 + index);
+        addBannerFlat(r.x + 3.0f * s, r.y + s, 8.0f * s, cloth,
+                      {{available[static_cast<std::size_t>(first + index)], paint}}, 12.0f * s);
+    }
+    if (offer.valid) { // the result, and a large preview above it
+        const Rect r = loomSlotRect(layout, 2);
+        addBannerFlat(r.x + s, r.y + s, 16.0f * s, offer.color, offer.layers);
+        addBannerFlat(layout.panel.x + 141.0f * s, layout.panel.y + 7.0f * s, 20.0f * s,
+                      offer.color, offer.layers, 40.0f * s);
+    }
+    drawVertices(width, height, uiAtlas);
+
+    vertices.clear();
+    const auto drawCount = [&](const Rect& r, const ItemStack& stack) {
+        if (!stack.empty() && shouldDisplayStackCount(stack.count))
+            addStackCount(r.x, r.y, s, stack.count);
+    };
+    for (int index = 0; index < static_cast<int>(Inventory::MainSlotCount); ++index)
+        drawCount(mainSlotRect(layout, index), inventory.slot(static_cast<std::size_t>(index)));
+    for (int column = 0; column < static_cast<int>(Inventory::HotbarSlotCount); ++column)
+        drawCount(hotbarSlotRect(layout, column),
+                  inventory.slot(Inventory::MainSlotCount + static_cast<std::size_t>(column)));
+    drawCount(loomSlotRect(layout, 0), banner);
+    drawCount(loomSlotRect(layout, 1), dye);
+    if (hoverTable >= 3 && hoverTable - 3 < shown) // name of the pattern under the cursor
+        addText(layout.panel.x + 40.0f * s, layout.panel.y + 4.0f * s,
+                BannerPatternNames[available[static_cast<std::size_t>(first + hoverTable - 3)]],
+                s, ink, ink, ink, false);
+    drawVertices(width, height, uiAtlas);
+
     if (!carried.empty()) {
         const Rect hand{cursorPixelX - slotBox * 0.5f, cursorPixelY - slotBox * 0.5f, slotBox,
                         slotBox};

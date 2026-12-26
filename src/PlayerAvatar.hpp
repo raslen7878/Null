@@ -48,6 +48,14 @@ class PlayerAvatar {
     void setBowDrawn(bool value) {
         bowDrawn = value;
     }
+    // SHIELD: the shield is raised (call every frame).
+    void setBlocking(bool value) {
+        blocking = value;
+    }
+    // Degrees that keep the shield plate upright when the arm is raised (0 at rest).
+    float shieldTilt() const {
+        return -angles[2] * blockBlend;
+    }
     // REDSTONE_TRIDENT_CHARGE: right arm raised while a trident is charged (call every frame).
     void setTridentRaised(bool value) {
         tridentRaised = value;
@@ -89,6 +97,8 @@ class PlayerAvatar {
     float chewPhase{0.0f};
     bool bowDrawn{false}; // BOW
     float bowBlend{0.0f};
+    bool blocking{false}; // SHIELD
+    float blockBlend{0.0f};
     bool tridentRaised{false}; // REDSTONE_TRIDENT_CHARGE
     float tridentBlend{0.0f};
     bool dead{false}; // DEATH

@@ -74,6 +74,9 @@ class Entity {
 
     void startAsBaby(float growthSeconds = 300.0f, float initialScale = 0.5f);
     void advanceGrowth(float deltaTime);
+    float growthRemaining() const { // VILLAGER-SAVE
+        return growthDuration - growthElapsed;
+    }
     bool isBaby() const {
         return baby;
     }

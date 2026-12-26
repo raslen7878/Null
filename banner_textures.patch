@@ -1,0 +1,411 @@
+diff --git a/src/BannerPatterns.hpp b/src/BannerPatterns.hpp
+index e39304c..1a27432 100644
+--- a/src/BannerPatterns.hpp
++++ b/src/BannerPatterns.hpp
+@@ -15,18 +15,86 @@ struct BannerLayer {
+     int color; // same order as the wool blocks and the dyes
+ };
+ 
+-inline constexpr int BannerPatternCount = 11;
++// Saved banners store these numbers: add new patterns at the end only.
++inline constexpr int BannerPatternCount = 34;
+ inline constexpr std::size_t BannerMaxLayers = 6;
+ inline constexpr const char* BannerPatternNames[BannerPatternCount] = {
+-    "Top stripe", "Bottom stripe", "Left stripe",  "Right stripe",    "Vertical stripe",
+-    "Middle bar", "Cross",         "Border",       "Top half",        "Bottom half",
+-    "Top left square"};
++    "Top stripe",
++    "Bottom stripe",
++    "Left stripe",
++    "Right stripe",
++    "Vertical stripe",
++    "Middle bar",
++    "Cross",
++    "Border",
++    "Top half",
++    "Bottom half",
++    "Top left square",
++    "Top right square",
++    "Bottom left square",
++    "Bottom right square",
++    "Down right stripe",
++    "Down left stripe",
++    "Small stripes",
++    "Saltire",
++    "Left half",
++    "Right half",
++    "Left diagonal",
++    "Right diagonal",
++    "Upper left diagonal",
++    "Upper right diagonal",
++    "Bottom triangle",
++    "Top triangle",
++    "Bottom sawtooth",
++    "Top sawtooth",
++    "Circle",
++    "Rhombus",
++    "Curly border",
++    "Bricks",
++    "Gradient",
++    "Gradient up"};
++// textures/entity/banner/<name>.png
++inline constexpr const char* BannerPatternFiles[BannerPatternCount] = {
++    "stripe_top",
++    "stripe_bottom",
++    "stripe_left",
++    "stripe_right",
++    "stripe_center",
++    "stripe_middle",
++    "straight_cross",
++    "border",
++    "half_horizontal",
++    "half_horizontal_bottom",
++    "square_top_left",
++    "square_top_right",
++    "square_bottom_left",
++    "square_bottom_right",
++    "stripe_downright",
++    "stripe_downleft",
++    "small_stripes",
++    "cross",
++    "half_vertical",
++    "half_vertical_right",
++    "diagonal_left",
++    "diagonal_right",
++    "diagonal_up_left",
++    "diagonal_up_right",
++    "triangle_bottom",
++    "triangle_top",
++    "triangles_bottom",
++    "triangles_top",
++    "circle",
++    "rhombus",
++    "curly_border",
++    "bricks",
++    "gradient",
++    "gradient_up"};
+ 
+ struct BannerRect {
+     float x0, y0, x1, y1; // fractions of the cloth; y from the bottom
+ };
+ 
+-inline std::vector<BannerRect> bannerPatternRects(int pattern) {
++inline std::vector<BannerRect> bannerBuiltinRects(int pattern) {
+     switch (pattern) {
+     case 0: return {{0, 0.75f, 1, 1}};
+     case 1: return {{0, 0, 1, 0.25f}};
+@@ -39,10 +107,81 @@ inline std::vector<BannerRect> bannerPatternRects(int pattern) {
+                     {0.12f, 0.93f, 0.88f, 1}};
+     case 8: return {{0, 0.5f, 1, 1}};
+     case 9: return {{0, 0, 1, 0.5f}};
+-    default: return {{0, 0.67f, 0.5f, 1}};
++    case 10: return {{0, 0.67f, 0.5f, 1}};
++    default: return {}; // only known from its texture
+     }
+ }
+ 
++// The shapes in use. Filled with the simple ones; the game replaces them with the textures
++// at start-up, before any chunk is meshed.
++inline std::array<std::vector<BannerRect>, BannerPatternCount>& bannerShapes() {
++    static std::array<std::vector<BannerRect>, BannerPatternCount> shapes = [] {
++        std::array<std::vector<BannerRect>, BannerPatternCount> built;
++        for (int i = 0; i < BannerPatternCount; ++i)
++            built[static_cast<std::size_t>(i)] = bannerBuiltinRects(i);
++        return built;
++    }();
++    return shapes;
++}
++inline const std::vector<BannerRect>& bannerPatternRects(int pattern) {
++    return bannerShapes()[static_cast<std::size_t>(pattern)];
++}
++
++// The patterns that can be drawn (their texture was found, or they are simple ones).
++inline std::vector<int> bannerAvailablePatterns() {
++    std::vector<int> found;
++    for (int i = 0; i < BannerPatternCount; ++i)
++        if (!bannerPatternRects(i).empty())
++            found.push_back(i);
++    return found;
++}
++
++// Turns a 64x64 banner texture into rectangles. The front of the cloth is the 20x40 area at
++// (1, 1). Half transparent pixels (the gradients) become a dot pattern.
++inline void bannerSetShape(int pattern, const std::vector<unsigned char>& rgba, int width) {
++    static constexpr int bayer[4][4] = {
++        {0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
++    std::vector<BannerRect> rects;
++    std::vector<std::array<int, 4>> open; // x0, x1, first row, last row (excluded)
++    const auto close = [&](const std::array<int, 4>& r) {
++        rects.push_back({r[0] / 20.0f, 1.0f - r[3] / 40.0f, r[1] / 20.0f, 1.0f - r[2] / 40.0f});
++    };
++    for (int row = 0; row <= 40; ++row) {
++        std::vector<std::array<int, 4>> next;
++        for (int x = 0; row < 40 && x < 20;) {
++            const auto set = [&](int column) {
++                const std::size_t at =
++                    static_cast<std::size_t>(((row + 1) * width + column + 1) * 4 + 3);
++                return rgba[at] * 16 > bayer[row % 4][column % 4] * 255 + 127;
++            };
++            if (!set(x)) {
++                ++x;
++                continue;
++            }
++            int end = x + 1;
++            while (end < 20 && set(end))
++                ++end;
++            next.push_back({x, end, row, row + 1});
++            x = end;
++        }
++        // equal runs of following rows grow into one rectangle
++        for (const auto& above : open) {
++            bool grown = false;
++            for (auto& run : next) {
++                if (run[0] == above[0] && run[1] == above[1]) {
++                    run[2] = above[2];
++                    grown = true;
++                    break;
++                }
++            }
++            if (!grown)
++                close(above);
++        }
++        open = next;
++    }
++    bannerShapes()[static_cast<std::size_t>(pattern)] = rects;
++}
++
+ class BannerPatterns {
+   public:
+     static BannerPatterns& instance() {
+diff --git a/src/BannerShape.hpp b/src/BannerShape.hpp
+index 44f8907..467c0bd 100644
+--- a/src/BannerShape.hpp
++++ b/src/BannerShape.hpp
+@@ -61,10 +61,17 @@ inline void emitBannerModel(Block block, const Emit& emit,
+         const float e = 0.0015f * static_cast<float>(i + 1);
+         const AtlasUvRect dye = TextureAtlasLayout::blockTileUv(
+             static_cast<int>(TextureTile::WhiteWoolTexture) + layers[i].color);
+-        for (const BannerRect& r : bannerPatternRects(layers[i].pattern))
++        for (const BannerRect& r : bannerPatternRects(layers[i].pattern)) {
++            // the matching part of the wool tile, so the cloth grain stays the same size
++            AtlasUvRect part = dye;
++            part.u0 = dye.u0 + (dye.u1 - dye.u0) * r.x0;
++            part.u1 = dye.u0 + (dye.u1 - dye.u0) * r.x1;
++            part.vBottom = dye.vBottom + (dye.vTop - dye.vBottom) * r.y0;
++            part.vTop = dye.vBottom + (dye.vTop - dye.vBottom) * r.y1;
+             box({c.minX + w * r.x0, c.minY + h * r.y0, c.minZ - e, c.minX + w * r.x1,
+                  c.minY + h * r.y1, c.maxZ + e},
+-                dye);
++                part);
++        }
+     }
+ }
+ 
+diff --git a/src/InventoryUI.cpp b/src/InventoryUI.cpp
+index f319c58..9004fb5 100644
+--- a/src/InventoryUI.cpp
++++ b/src/InventoryUI.cpp
+@@ -4518,7 +4518,7 @@ static Rect loomSlotRect(const Layout& layout, int index) {
+         return guiRect(layout, 32.0f, 25.0f, 18.0f, 18.0f);
+     if (index == 2)
+         return guiRect(layout, 142.0f, 56.0f, 18.0f, 18.0f);
+-    const int button = index - 3;
++    const int button = index - 3; // a 4x4 window on the list of patterns
+     return guiRect(layout, 60.0f + 14.0f * static_cast<float>(button % 4),
+                    13.0f + 14.0f * static_cast<float>(button / 4), 14.0f, 14.0f);
+ }
+@@ -4555,7 +4555,7 @@ int InventoryUI::loomSlotAt(int width, int height, double cursorX, double cursor
+     if (width <= 0 || height <= 0)
+         return -1;
+     const Layout layout = makeLayout(width, height, false);
+-    for (int index = 0; index < 3 + BannerPatternCount; ++index) {
++    for (int index = 0; index < 3 + 16; ++index) {
+         if (loomSlotRect(layout, index)
+                 .contains(static_cast<float>(cursorX), static_cast<float>(cursorY)))
+             return index;
+@@ -4565,7 +4565,8 @@ int InventoryUI::loomSlotAt(int width, int height, double cursorX, double cursor
+ 
+ void InventoryUI::drawLoom(int width, int height, const Inventory& inventory,
+                            const ItemStack& carried, double cursorX, double cursorY,
+-                           const ChestState& state, int pattern, GLuint atlas, GLuint uiAtlas) {
++                           const ChestState& state, int pattern, int scrollRow, GLuint atlas,
++                           GLuint uiAtlas) {
+     if (width <= 0 || height <= 0 || program == 0)
+         return;
+     blockAtlas = atlas;
+@@ -4591,7 +4592,7 @@ void InventoryUI::drawLoom(int width, int height, const Inventory& inventory,
+     if (!loomTried) {
+         loomTried = true;
+         // each sprite under its current name and its older one; missing ones are just skipped
+-        static const char* const files[8][2] = {
++        static const char* const files[9][2] = {
+             {"loom.png", "loom.png"},
+             {"pattern.png", "pattern.png"},
+             {"pattern_selected.png", "pattern_selected.png"},
+@@ -4599,12 +4600,13 @@ void InventoryUI::drawLoom(int width, int height, const Inventory& inventory,
+             {"scroller_disabled.png", "scroller_disabled.png"},
+             {"banner.png", "banner_slot.png"},
+             {"dye.png", "dye_slot.png"},
+-            {"banner_pattern.png", "pattern_slot.png"}};
++            {"banner_pattern.png", "pattern_slot.png"},
++            {"scroller.png", "scroller.png"}};
+         static const char* const folders[5] = {
+             "assets/textures/gui/", "assets/textures/gui/loom/",
+             "assets/textures/gui/sprites/container/loom/",
+             "assets/textures/gui/sprites/container/slot/", "assets/textures/gui/slot/"};
+-        for (int index = 0; index < 8; ++index) {
++        for (int index = 0; index < 9; ++index) {
+             for (const char* name : files[index]) {
+                 for (const char* folder : folders) {
+                     const std::string path = std::string(folder) + name;
+@@ -4658,7 +4660,6 @@ void InventoryUI::drawLoom(int width, int height, const Inventory& inventory,
+         drawVertices(width, height, loomTextures[index]);
+         vertices.clear();
+     };
+-    loomSprite(4, 119.0f, 13.0f); // eleven patterns fit, so the scroller never moves
+     if (banner.empty())
+         loomSprite(5, 13.0f, 26.0f);
+     if (dye.empty())
+@@ -4667,9 +4668,19 @@ void InventoryUI::drawLoom(int width, int height, const Inventory& inventory,
+     // as in Minecraft, the patterns appear once there is a banner and a dye
+     const bool showPatterns = loomIsBanner(banner) && loomIsDye(dye) &&
+                               bannerItemLayers(banner.type).size() < BannerMaxLayers;
+-    for (int index = 0; showPatterns && index < BannerPatternCount; ++index) {
++    const std::vector<int> available = bannerAvailablePatterns();
++    const int count = static_cast<int>(available.size());
++    const int lastRow = std::max(0, (count + 3) / 4 - 4);
++    const int first = 4 * std::clamp(scrollRow, 0, lastRow);
++    const int shown = showPatterns ? std::min(16, count - first) : 0;
++    if (showPatterns && lastRow > 0) // the scroll bar runs beside the grid
++        loomSprite(8, 119.0f,
++                   13.0f + 41.0f * static_cast<float>(first / 4) / static_cast<float>(lastRow));
++    else
++        loomSprite(4, 119.0f, 13.0f);
++    for (int index = 0; index < shown; ++index) {
+         const Rect r = loomSlotRect(layout, 3 + index);
+-        const int state = index == pattern ? 2 : hoverTable == 3 + index ? 3 : 1;
++        const int state = available[static_cast<std::size_t>(first + index)] == pattern ? 2 : hoverTable == 3 + index ? 3 : 1;
+         if (loomTextures[state] != 0) {
+             drawVertices(width, height, uiAtlas);
+             vertices.clear();
+@@ -4726,9 +4737,10 @@ void InventoryUI::drawLoom(int width, int height, const Inventory& inventory,
+     // each button: the pattern on the banner's colour, in the dye's colour
+     const int cloth = showPatterns ? bannerColor(banner.type) : 0;
+     const int paint = showPatterns ? static_cast<int>(dyeColorOf(dye.craftItem)) : 15;
+-    for (int index = 0; showPatterns && index < BannerPatternCount; ++index) {
++    for (int index = 0; index < shown; ++index) {
+         const Rect r = loomSlotRect(layout, 3 + index);
+-        addBannerFlat(r.x + 3.0f * s, r.y + s, 8.0f * s, cloth, {{index, paint}}, 12.0f * s);
++        addBannerFlat(r.x + 3.0f * s, r.y + s, 8.0f * s, cloth,
++                      {{available[static_cast<std::size_t>(first + index)], paint}}, 12.0f * s);
+     }
+     if (offer.valid) { // the result, and a large preview above it
+         const Rect r = loomSlotRect(layout, 2);
+@@ -4750,9 +4762,10 @@ void InventoryUI::drawLoom(int width, int height, const Inventory& inventory,
+                   inventory.slot(Inventory::MainSlotCount + static_cast<std::size_t>(column)));
+     drawCount(loomSlotRect(layout, 0), banner);
+     drawCount(loomSlotRect(layout, 1), dye);
+-    if (showPatterns && hoverTable >= 3) // name of the pattern under the cursor
++    if (hoverTable >= 3 && hoverTable - 3 < shown) // name of the pattern under the cursor
+         addText(layout.panel.x + 40.0f * s, layout.panel.y + 4.0f * s,
+-                BannerPatternNames[hoverTable - 3], s, ink, ink, ink, false);
++                BannerPatternNames[available[static_cast<std::size_t>(first + hoverTable - 3)]],
++                s, ink, ink, ink, false);
+     drawVertices(width, height, uiAtlas);
+ 
+     if (!carried.empty()) {
+diff --git a/src/InventoryUI.hpp b/src/InventoryUI.hpp
+index f037f18..9c63b00 100644
+--- a/src/InventoryUI.hpp
++++ b/src/InventoryUI.hpp
+@@ -132,7 +132,7 @@ class InventoryUI {
+     int loomSlotAt(int width, int height, double cursorX, double cursorY) const;
+     void drawLoom(int width, int height, const Inventory& inventory, const ItemStack& carried,
+                   double cursorX, double cursorY, const ChestState& state, int pattern,
+-                  GLuint atlas, GLuint uiAtlas);
++                  int scrollRow, GLuint atlas, GLuint uiAtlas);
+     // ANVIL: 0 = item, 1 = sacrifice / material, 2 = result, -1 = none.
+     int anvilSlotAt(int width, int height, double cursorX, double cursorY) const;
+     void drawAnvil(int width, int height, const Inventory& inventory, const ItemStack& carried,
+@@ -202,8 +202,8 @@ class InventoryUI {
+     int anvilSizes[3][2]{};
+     bool anvilTried{false};
+     // LOOM: panel, button, selected, hovered, scroller, empty banner / dye / pattern slot
+-    GLuint loomTextures[8]{};
+-    int loomSizes[8][2]{};
++    GLuint loomTextures[9]{}; // the last one is the moving scroller
++    int loomSizes[9][2]{};
+     bool loomTried{false};
+     GLuint nautilusPanel{0};
+     bool nautilusPanelTried{false};
+diff --git a/src/main.cpp b/src/main.cpp
+index e2dea78..42302ad 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -242,6 +242,7 @@ bool stonecutterOpen = false;
+ bool anvilScreen = false; // ANVIL
+ bool loomScreen = false;  // LOOM
+ int loomPattern = -1; // none until one is clicked
++int loomScroll = 0;   // first row shown in the loom's pattern grid
+ bool cartographyScreen = false; // CARTOGRAPHY: the stonecutter screen slot is the table's
+ bool merchantOpen = false;   // VILLAGER_TRADES: the trading screen
+ villager_trades::TradeMenu tradeMenu;
+@@ -861,6 +862,14 @@ int main() {
+     };
+     MapSystem::initialize(worldDirectory); // MAPS
+     BannerPatterns::instance().load(worldDirectory); // BANNER_PATTERNS
++    for (int pattern = 0; pattern < BannerPatternCount; ++pattern) { // BANNER_TEXTURES
++        const std::string path = std::string("assets/textures/entity/banner/") +
++                                 BannerPatternFiles[pattern] + ".png";
++        LoadedImage image;
++        if (std::filesystem::exists(path) && loadPngRgba(path, image) && image.width == 64 &&
++            image.height == 64)
++            bannerSetShape(pattern, image.rgba, image.width);
++    }
+     world.onBlockChanged = [&waterFlow, &lavaFlow, &world, &armTnt](int x, int y, int z) {
+         waterFlow.notify(x, y, z);
+         lavaFlow.notify(x, y, z); // LAVA
+@@ -9909,7 +9918,13 @@ int main() {
+                 scrollCursorY *= static_cast<double>(scrollFramebufferHeight) / scrollWindowHeight;
+             }
+             if (stonecutterWheelRows != 0) {
+-                inventoryUI.scrollStonecutter(stonecutterWheelRows);
++                if (loomScreen) { // LOOM
++                    const int rows =
++                        (static_cast<int>(bannerAvailablePatterns().size()) + 3) / 4;
++                    loomScroll = std::clamp(loomScroll + stonecutterWheelRows, 0,
++                                            std::max(0, rows - 4));
++                } else
++                    inventoryUI.scrollStonecutter(stonecutterWheelRows);
+                 stonecutterWheelRows = 0;
+             }
+             if (leftClicked &&
+@@ -10618,7 +10633,10 @@ int main() {
+                         }
+                     } else if (loomSlot >= 3 && loomIsBanner(table.slots[0]) &&
+                                loomIsDye(table.slots[1])) {
+-                        loomPattern = loomSlot - 3;
++                        const std::vector<int> available = bannerAvailablePatterns();
++                        const int at = 4 * loomScroll + loomSlot - 3;
++                        if (at < static_cast<int>(available.size()))
++                            loomPattern = available[static_cast<std::size_t>(at)];
+                     }
+                     if (table.slots[0].empty() || table.slots[1].empty())
+                         loomPattern = -1;
+@@ -12615,6 +12633,7 @@ int main() {
+                 anvilScreen = false;
+                 loomScreen = true;
+                 loomPattern = -1;
++                loomScroll = 0;
+                 craftingOpen = true;
+                 craftingGridSize = 3;
+                 recipeBook.close();
+@@ -13884,7 +13903,7 @@ int main() {
+                 if (loomScreen) { // LOOM
+                     inventoryUI.drawLoom(width, height, inventory, carried, cursorX, cursorY,
+                                          station != nullptr ? *station : emptyStation,
+-                                         loomPattern, textureAtlas, uiAtlas);
++                                         loomPattern, loomScroll, textureAtlas, uiAtlas);
+                 } else if (anvilScreen) { // ANVIL
+                     inventoryUI.drawAnvil(width, height, inventory, carried, cursorX, cursorY,
+                                           station != nullptr ? *station : emptyStation,

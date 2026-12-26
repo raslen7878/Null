@@ -37,6 +37,7 @@ template <class Animal> bool animalIsBaby(const Animal&, long) {
 }
 #include "Cartography.hpp" // CARTOGRAPHY
 #include "AnvilMenu.hpp" // ANVIL
+#include "LoomMenu.hpp"  // LOOM
 #include "CompassIcon.hpp" // COMPASS
 #include "ExperienceSave.hpp"
 #include "Explosion.hpp"
@@ -150,6 +151,7 @@ template <class Animal> bool animalIsBaby(const Animal&, long) {
 #include "entities/mobs/passive/villager/Villager.hpp"
 #include "entities/mobs/passive/villager/VillagerTradeMenu.hpp"   // VILLAGER_TRADES
 #include "entities/mobs/passive/villager/VillagerModel.hpp"
+#include "entities/mobs/passive/villager/VillagerSave.hpp"   // VILLAGER-SAVE
 #include "entities/mobs/passive/wolf/Wolf.hpp"
 #include "entities/mobs/passive/wolf/WolfModel.hpp"
 #include "entities/vehicles/Minecart.hpp" // RAILS
@@ -239,6 +241,9 @@ SignEditState signEdit;
 bool brewingStandOpen = false;
 bool stonecutterOpen = false;
 bool anvilScreen = false; // ANVIL
+bool loomScreen = false;  // LOOM
+int loomPattern = -1; // none until one is clicked
+int loomScroll = 0;   // first row shown in the loom's pattern grid
 bool cartographyScreen = false; // CARTOGRAPHY: the stonecutter screen slot is the table's
 bool merchantOpen = false;   // VILLAGER_TRADES: the trading screen
 villager_trades::TradeMenu tradeMenu;
@@ -858,6 +863,14 @@ int main() {
     };
     MapSystem::initialize(worldDirectory); // MAPS
     BannerPatterns::instance().load(worldDirectory); // BANNER_PATTERNS
+    for (int pattern = 0; pattern < BannerPatternCount; ++pattern) { // BANNER_TEXTURES
+        const std::string path = std::string("assets/textures/entity/banner/") +
+                                 BannerPatternFiles[pattern] + ".png";
+        LoadedImage image;
+        if (std::filesystem::exists(path) && loadPngRgba(path, image) && image.width == 64 &&
+            image.height == 64)
+            bannerSetShape(pattern, image.rgba, image.width);
+    }
     world.onBlockChanged = [&waterFlow, &lavaFlow, &world, &armTnt](int x, int y, int z) {
         waterFlow.notify(x, y, z);
         lavaFlow.notify(x, y, z); // LAVA
@@ -2260,7 +2273,7 @@ int main() {
         if (!carried.empty() && !insertStack(inventory, carried) && dropStack(carried)) {
             carried = {};
         }
-        if ((enchantingScreen || anvilScreen) && stonecutterOpen) { // ENCHANT_CLOSE: the table gives its items back
+        if ((enchantingScreen || anvilScreen || loomScreen) && stonecutterOpen) { // ENCHANT_CLOSE: the table gives its items back
             ChestState& tableState = chests.open(stonecutterX, stonecutterY, stonecutterZ);
             for (std::size_t slot = 0; slot < 2; ++slot) {
                 ItemStack moving = tableState.slots[slot];
@@ -2336,6 +2349,7 @@ int main() {
         cartographyScreen = false; // CARTOGRAPHY
         enchantingScreen = false;  // ENCHANTING
         anvilScreen = false;       // ANVIL
+        loomScreen = false;        // LOOM
         recipeBook.close();
         craftingGridSize = 2;
         glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
@@ -2673,6 +2687,15 @@ int main() {
     double lastTime = glfwGetTime();
     DayNightCycle dayNight;
     bool netherPortalEntryBlocked = false;
+    VillagerStore villagerStore; // VILLAGER-SAVE
+    {
+        std::string villagerError;
+        if (!villagerStore.load(worldDirectory, villagerError)) {
+            std::cerr << "Could not load villagers: " << villagerError << '\n';
+        }
+    }
+    float villagerAutosaveSeconds = 0.0f;
+
     while (!glfwWindowShouldClose(window)) {
         const double now = glfwGetTime();
         const double redstoneDeltaTime = std::max(0.0, now - lastTime);
@@ -2847,6 +2870,7 @@ int main() {
             (void)inventory.add(CraftItem::Trident, 1); // REDSTONE_TRIDENT_KEY
             (void)inventory.selectHotbar(0);
             (void)inventory.add(Block::BellState0, 16); // BELL: to test it
+            (void)inventory.add(Block::Loom, 1);        // LOOM
             for (int color = 0; color < 16; ++color) // BANNER: to test them
                 (void)inventory.add(bannerBlock(color), 16);
             for (int color : {0, 4, 11, 14, 15}) // white, yellow, blue, red, black dye
@@ -4962,7 +4986,15 @@ int main() {
             creakingSpawner.update(world, entityManager, player.position(), dayNight.isNight(),
                                    deltaTime);
         }
+        villagerStore.spawnReady(world, entityManager); // VILLAGER-SAVE
         entityManager.update(world, player.position(), deltaTime);
+        if ((villagerAutosaveSeconds += deltaTime) >= 300.0f) {
+            villagerAutosaveSeconds = 0.0f;
+            std::string villagerError;
+            if (!villagerStore.save(worldDirectory, entityManager, villagerError)) {
+                std::cerr << "Could not save villagers: " << villagerError << '\n';
+            }
+        }
 
         { // REDSTONE_MOB_POTIONS: tick poison / slowness on mobs
             if (!g_mobPotion.empty()) {
@@ -9904,7 +9936,13 @@ int main() {
                 scrollCursorY *= static_cast<double>(scrollFramebufferHeight) / scrollWindowHeight;
             }
             if (stonecutterWheelRows != 0) {
-                inventoryUI.scrollStonecutter(stonecutterWheelRows);
+                if (loomScreen) { // LOOM
+                    const int rows =
+                        (static_cast<int>(bannerAvailablePatterns().size()) + 3) / 4;
+                    loomScroll = std::clamp(loomScroll + stonecutterWheelRows, 0,
+                                            std::max(0, rows - 4));
+                } else
+                    inventoryUI.scrollStonecutter(stonecutterWheelRows);
                 stonecutterWheelRows = 0;
             }
             if (leftClicked &&
@@ -10571,6 +10609,55 @@ int main() {
                             }
                         }
                     }
+                } else if (loomScreen) { // LOOM
+                    const int loomSlot = inventoryUI.loomSlotAt(
+                        framebufferWidth, framebufferHeight, cursorX, cursorY);
+                    stationSlot = loomSlot >= 0 ? 99 : -1;
+                    if (loomSlot == 0 || loomSlot == 1) {
+                        ItemStack& target = table.slots[loomSlot];
+                        const bool accepted =
+                            carried.empty() ||
+                            (loomSlot == 0 ? loomIsBanner(carried) : loomIsDye(carried));
+                        if (shiftDown && carried.empty()) {
+                            ItemStack moving = target;
+                            insertStack(inventory, moving);
+                            target = moving;
+                        } else if (accepted) {
+                            if (leftClicked)
+                                placeCarried(target, carried);
+                            else
+                                splitCarried(target, carried);
+                        }
+                    } else if (loomSlot == 2) {
+                        const LoomOffer offer =
+                            makeLoomOffer(table.slots[0], table.slots[1], loomPattern);
+                        const int design =
+                            offer.valid && carried.empty()
+                                ? BannerPatterns::instance().design(offer.color, offer.layers)
+                                : -1;
+                        if (design >= 0) {
+                            carried = {static_cast<Block>(
+                                           static_cast<int>(Block::BannerDesign0) + design),
+                                       1};
+                            if (--table.slots[0].count <= 0)
+                                table.slots[0] = {};
+                            if (--table.slots[1].count <= 0)
+                                table.slots[1] = {};
+                            if (shiftDown) {
+                                ItemStack moving = carried;
+                                insertStack(inventory, moving);
+                                carried = moving;
+                            }
+                        }
+                    } else if (loomSlot >= 3 && loomIsBanner(table.slots[0]) &&
+                               loomIsDye(table.slots[1])) {
+                        const std::vector<int> available = bannerAvailablePatterns();
+                        const int at = 4 * loomScroll + loomSlot - 3;
+                        if (at < static_cast<int>(available.size()))
+                            loomPattern = available[static_cast<std::size_t>(at)];
+                    }
+                    if (table.slots[0].empty() || table.slots[1].empty())
+                        loomPattern = -1;
                 } else if (anvilScreen) { // ANVIL: slots 0 = item, 1 = sacrifice, 2 = result
                     const int anvilSlot = inventoryUI.anvilSlotAt(
                         framebufferWidth, framebufferHeight, cursorX, cursorY);
@@ -10650,7 +10737,7 @@ int main() {
                         }
                     }
                 }
-                if (!enchantingScreen && !anvilScreen && stationSlot == 0) {
+                if (!enchantingScreen && !anvilScreen && !loomScreen && stationSlot == 0) {
                     if (shiftDown && carried.empty()) {
                         ItemStack moving = input;
                         insertStack(inventory, moving);
@@ -10710,7 +10797,7 @@ int main() {
                         const std::size_t index = static_cast<std::size_t>(slot);
                         const ItemStack stack = inventory.slot(index);
                         const bool shiftStoneIntoInput =
-                            !enchantingScreen && shiftDown && carried.empty() &&
+                            !enchantingScreen && !loomScreen && shiftDown && carried.empty() &&
                             stonecutterRecipeCount(stack.type) > 0 && !stack.isTool() &&
                             !stack.isArmor() && !stack.isCraftItem() &&
                             (input.empty() || input.type == stack.type);
@@ -10718,6 +10805,15 @@ int main() {
                         // enchanting table is open: lapis to the lapis slot, one enchantable item
                         // to the item slot.
                         bool shiftedIntoTable = false;
+                        if (loomScreen && shiftDown && carried.empty() &&
+                            (loomIsBanner(stack) || loomIsDye(stack))) { // LOOM
+                            ItemStack& tableSlot = table.slots[loomIsDye(stack) ? 1 : 0];
+                            if (tableSlot.empty()) {
+                                tableSlot = stack;
+                                inventory.setSlot(index, {});
+                                shiftedIntoTable = true;
+                            }
+                        }
                         if (enchantingScreen && shiftDown && carried.empty() && !stack.empty()) {
                             const bool isLapis =
                                 stack.isCraftItem() && stack.craftItem == CraftItem::LapisLazuli;
@@ -11345,7 +11441,8 @@ int main() {
                 const bool stonecutterTarget =
                     target.blockType == Block::Stonecutter ||
                     target.blockType == Block::CartographyTable // CARTOGRAPHY
-                    || isAnvilBlock(target.blockType);          // ANVIL
+                    || isAnvilBlock(target.blockType)           // ANVIL
+                    || target.blockType == Block::Loom;         // LOOM
                 if ((!furnaceTarget || furnaces.canRelease(target.block.x, target.block.y,
                                                            target.block.z, inventory)) &&
                     (target.blockType != Block::Chest ||
@@ -12419,26 +12516,6 @@ int main() {
                 // CANDLES: an empty hand toggles state; flint is handled by its item action below.
                 if (toggleInteractiveBlock(world, target))
                     soundManager.playGlobalSound(MobSound::FireIgnite, 0.55f);
-            } else if (isBannerBlock(target.blockType) &&
-                       (inventory.selectedStack().empty() ||
-                        (inventory.selectedStack().isCraftItem() &&
-                         isDyeItem(inventory.selectedStack().craftItem)))) { // BANNER_PATTERNS
-                // empty hand: choose the pattern; a dye: paint it on the banner
-                static int bannerPattern = 0;
-                const BlockPosition at = target.block;
-                if (inventory.selectedStack().empty()) {
-                    bannerPattern = (bannerPattern + 1) % BannerPatternCount;
-                    std::cout << "Banner pattern: " << BannerPatternNames[bannerPattern] << '\n';
-                } else if (BannerPatterns::instance().add(
-                               at.x, at.y, at.z,
-                               {bannerPattern, static_cast<int>(dyeColorOf(
-                                                   inventory.selectedStack().craftItem))})) {
-                    (void)inventory.remove(Inventory::MainSlotCount + inventory.selectedHotbar(),
-                                           1);
-                    // the same block twice: the chunk is meshed again with the new layer
-                    world.setTransientBlockAtWorld(at.x, at.y, at.z, Block::Air);
-                    world.setTransientBlockAtWorld(at.x, at.y, at.z, target.blockType);
-                }
             } else if (isBellBlock(target.blockType)) { // BELL
                 if (bellAnimation.ring(world, target.block.x, target.block.y, target.block.z))
                     soundManager.playBellRing();
@@ -12557,6 +12634,24 @@ int main() {
                 brewingStandZ = target.block.z;
                 chests.open(brewingStandX, brewingStandY, brewingStandZ);
                 brewingStandOpen = true;
+                craftingOpen = true;
+                craftingGridSize = 3;
+                recipeBook.close();
+                glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
+                firstMouse = true;
+            } else if (target.blockType == Block::Loom) { // LOOM
+                stonecutterX = target.block.x;
+                stonecutterY = target.block.y;
+                stonecutterZ = target.block.z;
+                chests.open(stonecutterX, stonecutterY, stonecutterZ);
+                selectedStonecutterRecipe = -1;
+                stonecutterOpen = true;
+                cartographyScreen = false;
+                enchantingScreen = false;
+                anvilScreen = false;
+                loomScreen = true;
+                loomPattern = -1;
+                loomScroll = 0;
                 craftingOpen = true;
                 craftingGridSize = 3;
                 recipeBook.close();
@@ -13569,6 +13664,7 @@ int main() {
                 playerAvatar.setBowDrawn(bowHandFrame != 0); // BOW
                 playerAvatar.setTridentRaised(g_tridentChargeSeconds > 0.12f); // REDSTONE_TRIDENT_CHARGE
                 playerAvatar.setDead(survival.health() <= 0.0f); // DEATH
+                playerAvatar.setBlocking(shieldReady); // SHIELD
                 playerAvatar.setSneaking(player.isSneaking()); // SNEAK
                 playerAvatar.update(deltaTime, camera.yaw, camera.pitch, avatarSpeed, avatarSwims,
                                     player.isSeated());
@@ -13581,6 +13677,12 @@ int main() {
                         droppedItems.drawHeld(program, projection, view, textureAtlas, uiAtlas,
                                               inventory.selectedStack(), handArmModel,
                                               (g_tridentChargeSeconds > 0.12f ? 9 : bowHandFrame)); // BOW_PULLING, REDSTONE_TRIDENT_CHARGE: 9 = trident raised
+                        const ItemStack& heldForShield = inventory.selectedStack();
+                        if (heldForShield.isCraftItem() &&
+                            heldForShield.craftItem == CraftItem::Shield) { // SHIELD_IN_HAND
+                            handRenderer.drawWorldShield(projection, view, handArmModel,
+                                                         playerAvatar.shieldTilt(), 0.9f);
+                        }
                     }
                 }
             }
@@ -13823,7 +13925,11 @@ int main() {
             } else if (stonecutterOpen) {
                 const ChestState* station = chests.find(stonecutterX, stonecutterY, stonecutterZ);
                 const ChestState emptyStation{};
-                if (anvilScreen) { // ANVIL
+                if (loomScreen) { // LOOM
+                    inventoryUI.drawLoom(width, height, inventory, carried, cursorX, cursorY,
+                                         station != nullptr ? *station : emptyStation,
+                                         loomPattern, loomScroll, textureAtlas, uiAtlas);
+                } else if (anvilScreen) { // ANVIL
                     inventoryUI.drawAnvil(width, height, inventory, carried, cursorX, cursorY,
                                           station != nullptr ? *station : emptyStation,
                                           survival.experienceLevel(), textureAtlas, uiAtlas);
@@ -14176,6 +14282,12 @@ int main() {
     }
     outline.clear();
     signRenderer.clear(); // WOOD_SIGN_TEXT
+    { // VILLAGER-SAVE
+        std::string villagerError;
+        if (!villagerStore.save(worldDirectory, entityManager, villagerError)) {
+            std::cerr << "Could not save villagers: " << villagerError << '\n';
+        }
+    }
     entityManager.clear();
     ZombieModel::shutdown();
     VillagerModel::shutdown();

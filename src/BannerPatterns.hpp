@@ -15,18 +15,86 @@ struct BannerLayer {
     int color; // same order as the wool blocks and the dyes
 };
 
-inline constexpr int BannerPatternCount = 11;
+// Saved banners store these numbers: add new patterns at the end only.
+inline constexpr int BannerPatternCount = 34;
 inline constexpr std::size_t BannerMaxLayers = 6;
 inline constexpr const char* BannerPatternNames[BannerPatternCount] = {
-    "Top stripe", "Bottom stripe", "Left stripe",  "Right stripe",    "Vertical stripe",
-    "Middle bar", "Cross",         "Border",       "Top half",        "Bottom half",
-    "Top left square"};
+    "Top stripe",
+    "Bottom stripe",
+    "Left stripe",
+    "Right stripe",
+    "Vertical stripe",
+    "Middle bar",
+    "Cross",
+    "Border",
+    "Top half",
+    "Bottom half",
+    "Top left square",
+    "Top right square",
+    "Bottom left square",
+    "Bottom right square",
+    "Down right stripe",
+    "Down left stripe",
+    "Small stripes",
+    "Saltire",
+    "Left half",
+    "Right half",
+    "Left diagonal",
+    "Right diagonal",
+    "Upper left diagonal",
+    "Upper right diagonal",
+    "Bottom triangle",
+    "Top triangle",
+    "Bottom sawtooth",
+    "Top sawtooth",
+    "Circle",
+    "Rhombus",
+    "Curly border",
+    "Bricks",
+    "Gradient",
+    "Gradient up"};
+// textures/entity/banner/<name>.png
+inline constexpr const char* BannerPatternFiles[BannerPatternCount] = {
+    "stripe_top",
+    "stripe_bottom",
+    "stripe_left",
+    "stripe_right",
+    "stripe_center",
+    "stripe_middle",
+    "straight_cross",
+    "border",
+    "half_horizontal",
+    "half_horizontal_bottom",
+    "square_top_left",
+    "square_top_right",
+    "square_bottom_left",
+    "square_bottom_right",
+    "stripe_downright",
+    "stripe_downleft",
+    "small_stripes",
+    "cross",
+    "half_vertical",
+    "half_vertical_right",
+    "diagonal_left",
+    "diagonal_right",
+    "diagonal_up_left",
+    "diagonal_up_right",
+    "triangle_bottom",
+    "triangle_top",
+    "triangles_bottom",
+    "triangles_top",
+    "circle",
+    "rhombus",
+    "curly_border",
+    "bricks",
+    "gradient",
+    "gradient_up"};
 
 struct BannerRect {
     float x0, y0, x1, y1; // fractions of the cloth; y from the bottom
 };
 
-inline std::vector<BannerRect> bannerPatternRects(int pattern) {
+inline std::vector<BannerRect> bannerBuiltinRects(int pattern) {
     switch (pattern) {
     case 0: return {{0, 0.75f, 1, 1}};
     case 1: return {{0, 0, 1, 0.25f}};
@@ -39,8 +107,79 @@ inline std::vector<BannerRect> bannerPatternRects(int pattern) {
                     {0.12f, 0.93f, 0.88f, 1}};
     case 8: return {{0, 0.5f, 1, 1}};
     case 9: return {{0, 0, 1, 0.5f}};
-    default: return {{0, 0.67f, 0.5f, 1}};
+    case 10: return {{0, 0.67f, 0.5f, 1}};
+    default: return {}; // only known from its texture
     }
+}
+
+// The shapes in use. Filled with the simple ones; the game replaces them with the textures
+// at start-up, before any chunk is meshed.
+inline std::array<std::vector<BannerRect>, BannerPatternCount>& bannerShapes() {
+    static std::array<std::vector<BannerRect>, BannerPatternCount> shapes = [] {
+        std::array<std::vector<BannerRect>, BannerPatternCount> built;
+        for (int i = 0; i < BannerPatternCount; ++i)
+            built[static_cast<std::size_t>(i)] = bannerBuiltinRects(i);
+        return built;
+    }();
+    return shapes;
+}
+inline const std::vector<BannerRect>& bannerPatternRects(int pattern) {
+    return bannerShapes()[static_cast<std::size_t>(pattern)];
+}
+
+// The patterns that can be drawn (their texture was found, or they are simple ones).
+inline std::vector<int> bannerAvailablePatterns() {
+    std::vector<int> found;
+    for (int i = 0; i < BannerPatternCount; ++i)
+        if (!bannerPatternRects(i).empty())
+            found.push_back(i);
+    return found;
+}
+
+// Turns a 64x64 banner texture into rectangles. The front of the cloth is the 20x40 area at
+// (1, 1). Half transparent pixels (the gradients) become a dot pattern.
+inline void bannerSetShape(int pattern, const std::vector<unsigned char>& rgba, int width) {
+    static constexpr int bayer[4][4] = {
+        {0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
+    std::vector<BannerRect> rects;
+    std::vector<std::array<int, 4>> open; // x0, x1, first row, last row (excluded)
+    const auto close = [&](const std::array<int, 4>& r) {
+        rects.push_back({r[0] / 20.0f, 1.0f - r[3] / 40.0f, r[1] / 20.0f, 1.0f - r[2] / 40.0f});
+    };
+    for (int row = 0; row <= 40; ++row) {
+        std::vector<std::array<int, 4>> next;
+        for (int x = 0; row < 40 && x < 20;) {
+            const auto set = [&](int column) {
+                const std::size_t at =
+                    static_cast<std::size_t>(((row + 1) * width + column + 1) * 4 + 3);
+                return rgba[at] * 16 > bayer[row % 4][column % 4] * 255 + 127;
+            };
+            if (!set(x)) {
+                ++x;
+                continue;
+            }
+            int end = x + 1;
+            while (end < 20 && set(end))
+                ++end;
+            next.push_back({x, end, row, row + 1});
+            x = end;
+        }
+        // equal runs of following rows grow into one rectangle
+        for (const auto& above : open) {
+            bool grown = false;
+            for (auto& run : next) {
+                if (run[0] == above[0] && run[1] == above[1]) {
+                    run[2] = above[2];
+                    grown = true;
+                    break;
+                }
+            }
+            if (!grown)
+                close(above);
+        }
+        open = next;
+    }
+    bannerShapes()[static_cast<std::size_t>(pattern)] = rects;
 }
 
 class BannerPatterns {

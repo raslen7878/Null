@@ -236,7 +236,10 @@ bool validItemStack(const ItemStack& item) {
                     ? durableFlintAndSteel
                     : (item.craftItem == CraftItem::FilledMap // MAPS
                            ? item.durability > 0
-                           : item.durability == 0)) &&
+                           : item.craftItem == CraftItem::Bow // BOW_SAVE: same rule as Inventory
+                                 ? item.durability == 0 || (item.count == 1 && item.durability > 0 &&
+                                                            item.durability <= 384)
+                                 : item.durability == 0)) &&
                item.count > 0 && item.count <= craftItemStackLimit(item.craftItem) &&
                isValidCraftItem(item.craftItem);
     }

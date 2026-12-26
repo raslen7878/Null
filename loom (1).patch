@@ -1,0 +1,492 @@
+diff --git a/src/InventoryUI.cpp b/src/InventoryUI.cpp
+index 44cd40c..c5f39ef 100644
+--- a/src/InventoryUI.cpp
++++ b/src/InventoryUI.cpp
+@@ -1,6 +1,7 @@
+ #include "BannerShape.hpp" // BANNER
+ #include "InventoryUI.hpp"
+ #include "AnvilMenu.hpp"
++#include "LoomMenu.hpp" // LOOM
+ #include "CompassIcon.hpp" // COMPASS
+ 
+ #include "Cartography.hpp"  // CARTOGRAPHY
+@@ -1062,24 +1063,7 @@ void InventoryUI::addBlockIcon(float x, float y, float size, Block block) {
+         return;
+     }
+     if (isBannerBlock(block)) { // BANNER: a flat icon: cloth on a pole
+-        const AtlasUvRect wood =
+-            TextureAtlasLayout::blockTileUv(static_cast<int>(TextureTile::BirchPlanks));
+-        const AtlasUvRect cloth =
+-            TextureAtlasLayout::blockTileUv(static_cast<int>(Chunk::textureForBlock(block, 0)));
+-        const auto part = [&](const AtlasUvRect& uv, float px, float py, float pw, float ph) {
+-            appendQuad(blockVertices, x + size * px, y + size * py, size * pw, size * ph, 1.0f, 1.0f,
+-                       1.0f, iconAlpha, true, uv.u0, uv.vTop, uv.u1, uv.vBottom);
+-        };
+-        part(wood, 0.45f, 0.05f, 0.10f, 0.90f);
+-        part(cloth, 0.22f, 0.10f, 0.56f, 0.70f);
+-        part(wood, 0.18f, 0.06f, 0.64f, 0.08f);
+-        for (const BannerLayer& layer : bannerItemLayers(block)) {
+-            const AtlasUvRect dye = TextureAtlasLayout::blockTileUv(
+-                static_cast<int>(TextureTile::WhiteWoolTexture) + layer.color);
+-            for (const BannerRect& r : bannerPatternRects(layer.pattern)) // y is from the bottom
+-                part(dye, 0.22f + 0.56f * r.x0, 0.10f + 0.70f * (1.0f - r.y1),
+-                     0.56f * (r.x1 - r.x0), 0.70f * (r.y1 - r.y0));
+-        }
++        addBannerFlat(x, y, size, bannerColor(block), bannerItemLayers(block));
+         return;
+     }
+     if (redstone::isRepeater(block) || redstone::isRedstoneTorch(block)) {
+@@ -4524,6 +4508,177 @@ void InventoryUI::drawCartography(int width, int height, const Inventory& invent
+     }
+ }
+ 
++// LOOM: a panel drawn here (no gui texture needed). Slots: banner, dye, result, patterns.
++static Rect loomSlotRect(const Layout& layout, int index) {
++    if (index == 0)
++        return guiRect(layout, 13.0f, 26.0f, 18.0f, 18.0f);
++    if (index == 1)
++        return guiRect(layout, 33.0f, 26.0f, 18.0f, 18.0f);
++    if (index == 2)
++        return guiRect(layout, 143.0f, 57.0f, 18.0f, 18.0f);
++    const int button = index - 3;
++    return guiRect(layout, 58.0f + 18.0f * static_cast<float>(button % 4),
++                   18.0f + 18.0f * static_cast<float>(button / 4), 18.0f, 18.0f);
++}
++
++void InventoryUI::addBannerFlat(float x, float y, float size, int color,
++                                const std::vector<BannerLayer>& layers) {
++    const auto tile = [](int wool) {
++        return TextureAtlasLayout::blockTileUv(
++            static_cast<int>(TextureTile::WhiteWoolTexture) + wool);
++    };
++    const AtlasUvRect wood =
++        TextureAtlasLayout::blockTileUv(static_cast<int>(TextureTile::BirchPlanks));
++    const auto part = [&](const AtlasUvRect& uv, float px, float py, float pw, float ph) {
++        appendQuad(blockVertices, x + size * px, y + size * py, size * pw, size * ph, 1.0f, 1.0f,
++                   1.0f, iconAlpha, true, uv.u0, uv.vTop, uv.u1, uv.vBottom);
++    };
++    part(wood, 0.45f, 0.05f, 0.10f, 0.90f);
++    part(tile(color), 0.22f, 0.10f, 0.56f, 0.70f);
++    part(wood, 0.18f, 0.06f, 0.64f, 0.08f);
++    for (const BannerLayer& layer : layers)
++        for (const BannerRect& r : bannerPatternRects(layer.pattern)) // y is from the bottom
++            part(tile(layer.color), 0.22f + 0.56f * r.x0, 0.10f + 0.70f * (1.0f - r.y1),
++                 0.56f * (r.x1 - r.x0), 0.70f * (r.y1 - r.y0));
++}
++
++int InventoryUI::loomSlotAt(int width, int height, double cursorX, double cursorY) const {
++    if (width <= 0 || height <= 0)
++        return -1;
++    const Layout layout = makeLayout(width, height, false);
++    for (int index = 0; index < 3 + BannerPatternCount; ++index) {
++        if (loomSlotRect(layout, index)
++                .contains(static_cast<float>(cursorX), static_cast<float>(cursorY)))
++            return index;
++    }
++    return -1;
++}
++
++void InventoryUI::drawLoom(int width, int height, const Inventory& inventory,
++                           const ItemStack& carried, double cursorX, double cursorY,
++                           const ChestState& state, int pattern, GLuint atlas, GLuint uiAtlas) {
++    if (width <= 0 || height <= 0 || program == 0)
++        return;
++    blockAtlas = atlas;
++    uiTextureAtlas = uiAtlas;
++    iconAlpha = 1.0f;
++    vertices.clear();
++    blockVertices.clear();
++    stonecutterRecipeTotal = 0;
++
++    const Layout layout = makeLayout(width, height, false);
++    const float s = layout.s;
++    const float slotBox = 18.0f * s;
++    const float cursorPixelX = static_cast<float>(cursorX);
++    const float cursorPixelY = static_cast<float>(cursorY);
++    const int hoverSlot = slotAt(width, height, cursorX, cursorY, true, false);
++    const int hoverTable = loomSlotAt(width, height, cursorX, cursorY);
++    const ItemStack& banner = state.slots[0];
++    const ItemStack& dye = state.slots[1];
++    const LoomOffer offer = makeLoomOffer(banner, dye, pattern);
++
++    addQuad(0.0f, 0.0f, static_cast<float>(width), static_cast<float>(height), 0.06f, 0.06f, 0.06f,
++            0.72f, false);
++    addPanel(layout.panel.x, layout.panel.y, layout.panel.width, layout.panel.height, s);
++    for (int index = 0; index < static_cast<int>(Inventory::MainSlotCount); ++index) {
++        const Rect r = mainSlotRect(layout, index);
++        addInsetSlot(r.x, r.y, slotBox);
++    }
++    for (int column = 0; column < static_cast<int>(Inventory::HotbarSlotCount); ++column) {
++        const Rect r = hotbarSlotRect(layout, column);
++        addInsetSlot(r.x, r.y, slotBox);
++    }
++    for (int index = 0; index < 3 + BannerPatternCount; ++index) {
++        const Rect r = loomSlotRect(layout, index);
++        addInsetSlot(r.x, r.y, slotBox);
++        if (index == 3 + pattern) // the chosen pattern
++            addQuad(r.x + s, r.y + s, slotBox - 2.0f * s, slotBox - 2.0f * s, 0.25f, 0.45f, 0.95f,
++                    1.0f, false);
++    }
++    const float ink = 0.25f;
++    addText(layout.panel.x + 8.0f * s, layout.panel.y + 6.0f * s, "Loom", s, ink, ink, ink, false);
++    addText(layout.panel.x + 8.0f * s, layout.panel.y + 73.0f * s, "Inventory", s, ink, ink, ink,
++            false);
++    if (hoverSlot >= 0) {
++        const Rect r =
++            hoverSlot < static_cast<int>(Inventory::MainSlotCount)
++                ? mainSlotRect(layout, hoverSlot)
++                : hotbarSlotRect(layout, hoverSlot - static_cast<int>(Inventory::MainSlotCount));
++        addSlotHover(r.x, r.y, slotBox);
++    }
++    if (hoverTable >= 0) {
++        const Rect r = loomSlotRect(layout, hoverTable);
++        addSlotHover(r.x, r.y, slotBox);
++    }
++    drawVertices(width, height, uiAtlas);
++
++    vertices.clear();
++    const auto drawItem = [&](const Rect& r, const ItemStack& stack) {
++        if (stack.empty())
++            return;
++        const float pad = 1.0f * s;
++        const float size = r.width - 2.0f * pad;
++        if (stack.isTool())
++            addToolIcon(r.x + pad, r.y + pad, size, stack);
++        else if (stack.isArmor())
++            addArmorIcon(r.x + pad, r.y + pad, size, stack.armor, stack.durability,
++                         stackHasEnchantments(stack));
++        else if (stack.isCraftItem())
++            addCraftItemIcon(r.x + pad, r.y + pad, size, stack.craftItem, stack.durability);
++        else
++            addBlockIcon(r.x + pad, r.y + pad, size, stack.type);
++    };
++    for (int index = 0; index < static_cast<int>(Inventory::MainSlotCount); ++index)
++        drawItem(mainSlotRect(layout, index), inventory.slot(static_cast<std::size_t>(index)));
++    for (int column = 0; column < static_cast<int>(Inventory::HotbarSlotCount); ++column)
++        drawItem(hotbarSlotRect(layout, column),
++                 inventory.slot(Inventory::MainSlotCount + static_cast<std::size_t>(column)));
++    drawItem(loomSlotRect(layout, 0), banner);
++    drawItem(loomSlotRect(layout, 1), dye);
++    // each button: the pattern on the banner's colour, in the dye's colour
++    const int cloth = loomIsBanner(banner) ? bannerColor(banner.type) : 0;
++    const int paint = loomIsDye(dye) ? static_cast<int>(dyeColorOf(dye.craftItem)) : 15;
++    for (int index = 0; index < BannerPatternCount; ++index) {
++        const Rect r = loomSlotRect(layout, 3 + index);
++        addBannerFlat(r.x + s, r.y + s, 16.0f * s, cloth, {{index, paint}});
++    }
++    if (offer.valid) { // the result, and a large preview above it
++        const Rect r = loomSlotRect(layout, 2);
++        addBannerFlat(r.x + s, r.y + s, 16.0f * s, offer.color, offer.layers);
++        addBannerFlat(layout.panel.x + 132.0f * s, layout.panel.y + 12.0f * s, 40.0f * s,
++                      offer.color, offer.layers);
++    }
++    drawVertices(width, height, uiAtlas);
++
++    vertices.clear();
++    const auto drawCount = [&](const Rect& r, const ItemStack& stack) {
++        if (!stack.empty() && shouldDisplayStackCount(stack.count))
++            addStackCount(r.x, r.y, s, stack.count);
++    };
++    for (int index = 0; index < static_cast<int>(Inventory::MainSlotCount); ++index)
++        drawCount(mainSlotRect(layout, index), inventory.slot(static_cast<std::size_t>(index)));
++    for (int column = 0; column < static_cast<int>(Inventory::HotbarSlotCount); ++column)
++        drawCount(hotbarSlotRect(layout, column),
++                  inventory.slot(Inventory::MainSlotCount + static_cast<std::size_t>(column)));
++    drawCount(loomSlotRect(layout, 0), banner);
++    drawCount(loomSlotRect(layout, 1), dye);
++    if (hoverTable >= 3) // name of the pattern under the cursor
++        addText(layout.panel.x + 58.0f * s, layout.panel.y + 6.0f * s,
++                BannerPatternNames[hoverTable - 3], s, ink, ink, ink, false);
++    drawVertices(width, height, uiAtlas);
++
++    if (!carried.empty()) {
++        const Rect hand{cursorPixelX - slotBox * 0.5f, cursorPixelY - slotBox * 0.5f, slotBox,
++                        slotBox};
++        vertices.clear();
++        drawItem(hand, carried);
++        drawVertices(width, height, uiAtlas);
++        vertices.clear();
++        drawCount(hand, carried);
++        drawVertices(width, height, uiAtlas);
++    }
++}
++
+ // ANVIL: gui/anvil.png. Slots: 0 = item, 1 = sacrifice / material, 2 = result.
+ static Rect anvilSlotRect(const Layout& layout, int index) {
+     static const float positions[3] = {26.0f, 75.0f, 133.0f};
+diff --git a/src/InventoryUI.hpp b/src/InventoryUI.hpp
+index 490f5f0..3ba426c 100644
+--- a/src/InventoryUI.hpp
++++ b/src/InventoryUI.hpp
+@@ -1,5 +1,7 @@
+ #pragma once
+ 
++#include "BannerPatterns.hpp" // LOOM
++
+ #include "Chest.hpp"
+ #include "Crafting.hpp"
+ #include "EnchantBook.hpp" // ENCHANT_UI_V2
+@@ -126,6 +128,11 @@ class InventoryUI {
+                             int offerCount) const;
+     int merchantScrollFromCursor(int width, int height, double cursorY, int offerCount) const;
+     bool merchantPanelContains(int width, int height, double cursorX, double cursorY) const;
++    // LOOM: 0 = banner, 1 = dye, 2 = result, 3.. = pattern buttons, -1 = none.
++    int loomSlotAt(int width, int height, double cursorX, double cursorY) const;
++    void drawLoom(int width, int height, const Inventory& inventory, const ItemStack& carried,
++                  double cursorX, double cursorY, const ChestState& state, int pattern,
++                  GLuint atlas, GLuint uiAtlas);
+     // ANVIL: 0 = item, 1 = sacrifice / material, 2 = result, -1 = none.
+     int anvilSlotAt(int width, int height, double cursorX, double cursorY) const;
+     void drawAnvil(int width, int height, const Inventory& inventory, const ItemStack& carried,
+@@ -219,6 +226,9 @@ class InventoryUI {
+     void addArmorIcon(float x, float y, float size, ArmorType armor, int durability = 0,
+                       bool enchanted = false);
+     void addCraftItemIcon(float x, float y, float size, CraftItem item, int durability = 0);
++    // LOOM: a flat banner (cloth, pole, painted layers) in a square of the given size.
++    void addBannerFlat(float x, float y, float size, int color,
++                       const std::vector<BannerLayer>& layers);
+     void addBlockIcon(float x, float y, float size, Block block);
+     void drawSurvivalHud(int width, int height, const SurvivalStats& survival, int armorPoints,
+                          GLuint uiAtlas);
+diff --git a/src/LoomMenu.hpp b/src/LoomMenu.hpp
+new file mode 100644
+index 0000000..b426731
+--- /dev/null
++++ b/src/LoomMenu.hpp
+@@ -0,0 +1,33 @@
++#pragma once
++// LOOM: banner + dye + chosen pattern -> a painted banner. Header only.
++#include "BannerShape.hpp"
++#include "Inventory.hpp"
++
++struct LoomOffer {
++    bool valid{false};
++    int color{0};                    // cloth colour of the banner
++    std::vector<BannerLayer> layers; // the layers of the result
++};
++
++inline bool loomIsBanner(const ItemStack& stack) {
++    return !stack.empty() && !stack.isCraftItem() && !stack.isTool() && !stack.isArmor() &&
++           isBannerBlock(stack.type);
++}
++
++inline bool loomIsDye(const ItemStack& stack) {
++    return !stack.empty() && stack.isCraftItem() && isDyeItem(stack.craftItem);
++}
++
++// Nothing is registered here: a design takes an ID only when the result is taken.
++inline LoomOffer makeLoomOffer(const ItemStack& banner, const ItemStack& dye, int pattern) {
++    LoomOffer offer;
++    if (!loomIsBanner(banner) || !loomIsDye(dye))
++        return offer;
++    offer.color = bannerColor(banner.type);
++    offer.layers = bannerItemLayers(banner.type);
++    if (offer.layers.size() >= BannerMaxLayers)
++        return offer;
++    offer.layers.push_back({pattern, static_cast<int>(dyeColorOf(dye.craftItem))});
++    offer.valid = true;
++    return offer;
++}
+diff --git a/src/main.cpp b/src/main.cpp
+index a9bc037..d6cc96e 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -37,6 +37,7 @@ template <class Animal> bool animalIsBaby(const Animal&, long) {
+ }
+ #include "Cartography.hpp" // CARTOGRAPHY
+ #include "AnvilMenu.hpp" // ANVIL
++#include "LoomMenu.hpp"  // LOOM
+ #include "CompassIcon.hpp" // COMPASS
+ #include "ExperienceSave.hpp"
+ #include "Explosion.hpp"
+@@ -239,6 +240,8 @@ SignEditState signEdit;
+ bool brewingStandOpen = false;
+ bool stonecutterOpen = false;
+ bool anvilScreen = false; // ANVIL
++bool loomScreen = false;  // LOOM
++int loomPattern = 0;
+ bool cartographyScreen = false; // CARTOGRAPHY: the stonecutter screen slot is the table's
+ bool merchantOpen = false;   // VILLAGER_TRADES: the trading screen
+ villager_trades::TradeMenu tradeMenu;
+@@ -2260,7 +2263,7 @@ int main() {
+         if (!carried.empty() && !insertStack(inventory, carried) && dropStack(carried)) {
+             carried = {};
+         }
+-        if ((enchantingScreen || anvilScreen) && stonecutterOpen) { // ENCHANT_CLOSE: the table gives its items back
++        if ((enchantingScreen || anvilScreen || loomScreen) && stonecutterOpen) { // ENCHANT_CLOSE: the table gives its items back
+             ChestState& tableState = chests.open(stonecutterX, stonecutterY, stonecutterZ);
+             for (std::size_t slot = 0; slot < 2; ++slot) {
+                 ItemStack moving = tableState.slots[slot];
+@@ -2336,6 +2339,7 @@ int main() {
+         cartographyScreen = false; // CARTOGRAPHY
+         enchantingScreen = false;  // ENCHANTING
+         anvilScreen = false;       // ANVIL
++        loomScreen = false;        // LOOM
+         recipeBook.close();
+         craftingGridSize = 2;
+         glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
+@@ -2847,6 +2851,7 @@ int main() {
+             (void)inventory.add(CraftItem::Trident, 1); // REDSTONE_TRIDENT_KEY
+             (void)inventory.selectHotbar(0);
+             (void)inventory.add(Block::BellState0, 16); // BELL: to test it
++            (void)inventory.add(Block::Loom, 1);        // LOOM
+             for (int color = 0; color < 16; ++color) // BANNER: to test them
+                 (void)inventory.add(bannerBlock(color), 16);
+             for (int color : {0, 4, 11, 14, 15}) // white, yellow, blue, red, black dye
+@@ -10571,6 +10576,49 @@ int main() {
+                             }
+                         }
+                     }
++                } else if (loomScreen) { // LOOM
++                    const int loomSlot = inventoryUI.loomSlotAt(
++                        framebufferWidth, framebufferHeight, cursorX, cursorY);
++                    stationSlot = loomSlot >= 0 ? 99 : -1;
++                    if (loomSlot == 0 || loomSlot == 1) {
++                        ItemStack& target = table.slots[loomSlot];
++                        const bool accepted =
++                            carried.empty() ||
++                            (loomSlot == 0 ? loomIsBanner(carried) : loomIsDye(carried));
++                        if (shiftDown && carried.empty()) {
++                            ItemStack moving = target;
++                            insertStack(inventory, moving);
++                            target = moving;
++                        } else if (accepted) {
++                            if (leftClicked)
++                                placeCarried(target, carried);
++                            else
++                                splitCarried(target, carried);
++                        }
++                    } else if (loomSlot == 2) {
++                        const LoomOffer offer =
++                            makeLoomOffer(table.slots[0], table.slots[1], loomPattern);
++                        const int design =
++                            offer.valid && carried.empty()
++                                ? BannerPatterns::instance().design(offer.color, offer.layers)
++                                : -1;
++                        if (design >= 0) {
++                            carried = {static_cast<Block>(
++                                           static_cast<int>(Block::BannerDesign0) + design),
++                                       1};
++                            if (--table.slots[0].count <= 0)
++                                table.slots[0] = {};
++                            if (--table.slots[1].count <= 0)
++                                table.slots[1] = {};
++                            if (shiftDown) {
++                                ItemStack moving = carried;
++                                insertStack(inventory, moving);
++                                carried = moving;
++                            }
++                        }
++                    } else if (loomSlot >= 3) {
++                        loomPattern = loomSlot - 3;
++                    }
+                 } else if (anvilScreen) { // ANVIL: slots 0 = item, 1 = sacrifice, 2 = result
+                     const int anvilSlot = inventoryUI.anvilSlotAt(
+                         framebufferWidth, framebufferHeight, cursorX, cursorY);
+@@ -10650,7 +10698,7 @@ int main() {
+                         }
+                     }
+                 }
+-                if (!enchantingScreen && !anvilScreen && stationSlot == 0) {
++                if (!enchantingScreen && !anvilScreen && !loomScreen && stationSlot == 0) {
+                     if (shiftDown && carried.empty()) {
+                         ItemStack moving = input;
+                         insertStack(inventory, moving);
+@@ -10710,7 +10758,7 @@ int main() {
+                         const std::size_t index = static_cast<std::size_t>(slot);
+                         const ItemStack stack = inventory.slot(index);
+                         const bool shiftStoneIntoInput =
+-                            !enchantingScreen && shiftDown && carried.empty() &&
++                            !enchantingScreen && !loomScreen && shiftDown && carried.empty() &&
+                             stonecutterRecipeCount(stack.type) > 0 && !stack.isTool() &&
+                             !stack.isArmor() && !stack.isCraftItem() &&
+                             (input.empty() || input.type == stack.type);
+@@ -10718,6 +10766,15 @@ int main() {
+                         // enchanting table is open: lapis to the lapis slot, one enchantable item
+                         // to the item slot.
+                         bool shiftedIntoTable = false;
++                        if (loomScreen && shiftDown && carried.empty() &&
++                            (loomIsBanner(stack) || loomIsDye(stack))) { // LOOM
++                            ItemStack& tableSlot = table.slots[loomIsDye(stack) ? 1 : 0];
++                            if (tableSlot.empty()) {
++                                tableSlot = stack;
++                                inventory.setSlot(index, {});
++                                shiftedIntoTable = true;
++                            }
++                        }
+                         if (enchantingScreen && shiftDown && carried.empty() && !stack.empty()) {
+                             const bool isLapis =
+                                 stack.isCraftItem() && stack.craftItem == CraftItem::LapisLazuli;
+@@ -11345,7 +11402,8 @@ int main() {
+                 const bool stonecutterTarget =
+                     target.blockType == Block::Stonecutter ||
+                     target.blockType == Block::CartographyTable // CARTOGRAPHY
+-                    || isAnvilBlock(target.blockType);          // ANVIL
++                    || isAnvilBlock(target.blockType)           // ANVIL
++                    || target.blockType == Block::Loom;         // LOOM
+                 if ((!furnaceTarget || furnaces.canRelease(target.block.x, target.block.y,
+                                                            target.block.z, inventory)) &&
+                     (target.blockType != Block::Chest ||
+@@ -12419,26 +12477,6 @@ int main() {
+                 // CANDLES: an empty hand toggles state; flint is handled by its item action below.
+                 if (toggleInteractiveBlock(world, target))
+                     soundManager.playGlobalSound(MobSound::FireIgnite, 0.55f);
+-            } else if (isBannerBlock(target.blockType) &&
+-                       (inventory.selectedStack().empty() ||
+-                        (inventory.selectedStack().isCraftItem() &&
+-                         isDyeItem(inventory.selectedStack().craftItem)))) { // BANNER_PATTERNS
+-                // empty hand: choose the pattern; a dye: paint it on the banner
+-                static int bannerPattern = 0;
+-                const BlockPosition at = target.block;
+-                if (inventory.selectedStack().empty()) {
+-                    bannerPattern = (bannerPattern + 1) % BannerPatternCount;
+-                    std::cout << "Banner pattern: " << BannerPatternNames[bannerPattern] << '\n';
+-                } else if (BannerPatterns::instance().add(
+-                               at.x, at.y, at.z,
+-                               {bannerPattern, static_cast<int>(dyeColorOf(
+-                                                   inventory.selectedStack().craftItem))})) {
+-                    (void)inventory.remove(Inventory::MainSlotCount + inventory.selectedHotbar(),
+-                                           1);
+-                    // the same block twice: the chunk is meshed again with the new layer
+-                    world.setTransientBlockAtWorld(at.x, at.y, at.z, Block::Air);
+-                    world.setTransientBlockAtWorld(at.x, at.y, at.z, target.blockType);
+-                }
+             } else if (isBellBlock(target.blockType)) { // BELL
+                 if (bellAnimation.ring(world, target.block.x, target.block.y, target.block.z))
+                     soundManager.playBellRing();
+@@ -12562,6 +12600,22 @@ int main() {
+                 recipeBook.close();
+                 glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
+                 firstMouse = true;
++            } else if (target.blockType == Block::Loom) { // LOOM
++                stonecutterX = target.block.x;
++                stonecutterY = target.block.y;
++                stonecutterZ = target.block.z;
++                chests.open(stonecutterX, stonecutterY, stonecutterZ);
++                selectedStonecutterRecipe = -1;
++                stonecutterOpen = true;
++                cartographyScreen = false;
++                enchantingScreen = false;
++                anvilScreen = false;
++                loomScreen = true;
++                craftingOpen = true;
++                craftingGridSize = 3;
++                recipeBook.close();
++                glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
++                firstMouse = true;
+             } else if (isAnvilBlock(target.blockType)) { // ANVIL
+                 stonecutterX = target.block.x;
+                 stonecutterY = target.block.y;
+@@ -13823,7 +13877,11 @@ int main() {
+             } else if (stonecutterOpen) {
+                 const ChestState* station = chests.find(stonecutterX, stonecutterY, stonecutterZ);
+                 const ChestState emptyStation{};
+-                if (anvilScreen) { // ANVIL
++                if (loomScreen) { // LOOM
++                    inventoryUI.drawLoom(width, height, inventory, carried, cursorX, cursorY,
++                                         station != nullptr ? *station : emptyStation,
++                                         loomPattern, textureAtlas, uiAtlas);
++                } else if (anvilScreen) { // ANVIL
+                     inventoryUI.drawAnvil(width, height, inventory, carried, cursorX, cursorY,
+                                           station != nullptr ? *station : emptyStation,
+                                           survival.experienceLevel(), textureAtlas, uiAtlas);
