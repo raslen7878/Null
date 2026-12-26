@@ -111,6 +111,49 @@ int floorDivide(int value, int divisor) {
     return value % divisor < 0 ? quotient - 1 : quotient;
 }
 
+// REDSTONE_NETHER_LINK2: the portals of the Nether. (x, y, z) is the lowest interior block; the frame lies in
+// the plane z = const, interior x..x+1, y..y+2. (ox, oy, oz) is the overworld portal it leads to.
+struct PortalSite {
+    int x, y, z;
+    float ox, oy, oz;
+    bool built;
+};
+std::vector<PortalSite>& portalSites() {
+    static std::vector<PortalSite> sites;
+    return sites;
+}
+int findPortalSite(int x, int z, int radius) {
+    int best = -1;
+    int bestDistance = radius + 1;
+    const auto& sites = portalSites();
+    for (std::size_t i = 0; i < sites.size(); ++i) {
+        const int distance = std::max(std::abs(sites[i].x - x), std::abs(sites[i].z - z));
+        if (distance < bestDistance) {
+            best = static_cast<int>(i);
+            bestDistance = distance;
+        }
+    }
+    return best;
+}
+// A column near (tx, tz) with a floor above the lava sea; the platform is built around it.
+bool pickPortalStand(std::uint64_t seed, int tx, int tz, int& outX, int& outY, int& outZ) {
+    for (int ring = 0; ring <= 48; ++ring) {
+        for (int dz = -ring; dz <= ring; ++dz) {
+            for (int dx = -ring; dx <= ring; ++dx) {
+                if (std::max(std::abs(dx), std::abs(dz)) != ring) continue;
+                const int floor = nether::World::floorHeightAt(tx + dx, tz + dz, seed);
+                if (floor > nether::World::LavaSeaLevel && floor < nether::Chunk::Height - 14) {
+                    outX = tx + dx;
+                    outY = floor + 1;
+                    outZ = tz + dz;
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
+}
+
 nether::Block blockAt(
     const std::unordered_map<ChunkPosition, RenderChunk, ChunkPositionHash>& chunks,
     int worldX, int y, int worldZ) {
@@ -558,7 +601,8 @@ int nether::runGame(GLFWwindow* window,
                     const std::function<void(double, double, int, ::Vec3, ::Vec3)>& dropSharedStack,
                     const std::function<int(bool)>& sharedPlaceBlock,
                     const std::function<void(bool, float,
-                const std::function<bool(float, float, float)>&)>& sharedLavaTick) {   // NETHER_HAND
+                const std::function<bool(float, float, float)>&)>& sharedLavaTick,
+                    NetherLink* link) {   // NETHER_HAND, REDSTONE_NETHER_LINK2
     if (window == nullptr) return 1;
     glfwMakeContextCurrent(window);
     while (glGetError() != GL_NO_ERROR) {}
@@ -643,7 +687,29 @@ void main() {
 
     Application application;
     constexpr std::uint64_t Seed = 937;
-    const nether::SpawnPoint spawn = nether::World::findSpawnPoint(Seed);
+    int linkedSite = -1;   // REDSTONE_NETHER_LINK2: index in portalSites() when we came through a portal
+    const nether::SpawnPoint spawn = [&]() -> nether::SpawnPoint {
+        if (link != nullptr && link->hasEntry) {
+            link->exitedByPortal = false;
+            const int targetX = static_cast<int>(std::floor(link->entryX / 8.0f));
+            const int targetZ = static_cast<int>(std::floor(link->entryZ / 8.0f));
+            linkedSite = findPortalSite(targetX, targetZ, 16);
+            if (linkedSite < 0) {
+                int sx = 0, sy = 0, sz = 0;
+                if (!pickPortalStand(Seed, targetX, targetZ, sx, sy, sz)) {
+                    const nether::SpawnPoint fallback = nether::World::findSpawnPoint(Seed);
+                    sx = fallback.x;
+                    sy = fallback.y;
+                    sz = fallback.z;
+                }
+                portalSites().push_back({sx, sy, sz, link->entryX, link->entryY, link->entryZ, false});
+                linkedSite = static_cast<int>(portalSites().size()) - 1;
+            }
+            const PortalSite& site = portalSites()[static_cast<std::size_t>(linkedSite)];
+            return {site.x, site.y, site.z + 2};
+        }
+        return nether::World::findSpawnPoint(Seed);
+    }();
     {
         const nether::SpawnPoint fortress = nether::World::fortressStandPoint(Seed);
         std::cout << "[Nether] a Nether Fortress stands at " << fortress.x << ", "
@@ -671,8 +737,10 @@ void main() {
     // Chunk streaming state.
     constexpr int ChunksPerFrame = 2;
     constexpr int MeshesPerFrame = 4;
-    std::unordered_map<ChunkPosition, std::unique_ptr<nether::Chunk>, ChunkPositionHash>
-        editedChunks;
+    // REDSTONE_NETHER_LINK2: kept between visits, so the Nether is no longer rebuilt every time you enter it.
+    static std::unordered_map<ChunkPosition, std::unique_ptr<nether::Chunk>, ChunkPositionHash>
+        persistentEditedChunks;
+    auto& editedChunks = persistentEditedChunks;
     std::vector<ChunkPosition> pendingChunks;
     std::deque<ChunkPosition> meshQueue;
     std::unordered_set<ChunkPosition, ChunkPositionHash> meshQueued;
@@ -744,6 +812,46 @@ void main() {
     bool escapeKeyWasDown = false;
     bool previousInventoryLeft = false;
     bool previousInventoryRight = false;
+    if (link != nullptr && linkedSite >= 0)
+        application.yaw = -90.0f; // face the portal (it lies towards -z)
+    // REDSTONE_NETHER_LINK2: builds the portal platform once the chunks around it exist.
+    const auto buildPortal = [&](PortalSite& site) {
+        const auto put = [&](int x, int y, int z, nether::Block block) {
+            if (y < 0 || y >= nether::Chunk::Height) return;
+            const int cx = floorDivide(x, nether::Chunk::Size);
+            const int cz = floorDivide(z, nether::Chunk::Size);
+            const auto it = chunks.find({cx, cz});
+            if (it == chunks.end()) return;
+            const int lx = x - cx * nether::Chunk::Size;
+            const int lz = z - cz * nether::Chunk::Size;
+            if (!it->second.data->set(lx, y, lz, block)) return;
+            it->second.edited = true;
+            queueMesh({cx, cz});
+            if (lx == 0) queueMesh({cx - 1, cz});
+            if (lx == nether::Chunk::Size - 1) queueMesh({cx + 1, cz});
+            if (lz == 0) queueMesh({cx, cz - 1});
+            if (lz == nether::Chunk::Size - 1) queueMesh({cx, cz + 1});
+        };
+        for (int z = site.z - 1; z <= site.z + 3; ++z) {
+            for (int x = site.x - 2; x <= site.x + 3; ++x) {
+                for (int y = site.y; y <= site.y + 4; ++y) put(x, y, z, nether::Block::Air);
+                if (!nether::isSolidBlock(blockAt(chunks, x, site.y - 1, z)))
+                    put(x, site.y - 1, z, nether::Block::Blackstone);
+            }
+        }
+        for (int x = site.x - 1; x <= site.x + 2; ++x) {
+            for (int y = site.y - 1; y <= site.y + 3; ++y) {
+                const bool edge = x == site.x - 1 || x == site.x + 2 || y == site.y - 1 || y == site.y + 3;
+                if (!edge) continue;
+                const bool lamp = y == site.y + 3 && (x == site.x || x == site.x + 1);
+                put(x, y, site.z, lamp ? nether::Block::Glowstone : nether::Block::Blackstone);
+            }
+        }
+        site.built = true;
+        std::cout << "[Nether] return portal built at " << site.x << ", " << site.y << ", "
+                  << site.z << "\n";
+    };
+    float portalGrace = 1.5f;
     while (!leaveDimension && glfwWindowShouldClose(window) == GLFW_FALSE) {
         glfwPollEvents();
         const bool escapeDown = glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS;
@@ -921,6 +1029,9 @@ void main() {
                 }
             }
             initialLoad = false;
+            if (link != nullptr && linkedSite >= 0 &&
+                !portalSites()[static_cast<std::size_t>(linkedSite)].built)
+                buildPortal(portalSites()[static_cast<std::size_t>(linkedSite)]);   // REDSTONE_NETHER_LINK2
         }
         if (failed) break;
 
@@ -1009,6 +1120,23 @@ void main() {
             static_cast<int>(std::floor(bodyPosition.y + 0.6f)),
             static_cast<int>(std::floor(bodyPosition.z))));
         player.update(input, deltaTime, application.yaw, solidAt, inLiquid);
+        if (link != nullptr && !initialLoad) {   // REDSTONE_NETHER_LINK2: walking into a portal frame
+            portalGrace = std::max(0.0f, portalGrace - deltaTime);
+            const nether::Vec3 feet = player.position();
+            for (const PortalSite& site : portalSites()) {
+                if (!site.built || portalGrace > 0.0f) continue;
+                if (feet.x >= static_cast<float>(site.x) && feet.x < static_cast<float>(site.x + 2) &&
+                    feet.z >= static_cast<float>(site.z) && feet.z < static_cast<float>(site.z + 1) &&
+                    feet.y >= static_cast<float>(site.y) - 0.3f && feet.y < static_cast<float>(site.y + 3)) {
+                    link->exitedByPortal = true;
+                    link->exitX = site.ox;
+                    link->exitY = site.oy;
+                    link->exitZ = site.oz;
+                    leaveDimension = true;
+                    break;
+                }
+            }
+        }
         {   // NETHER_LAVA_FLOW: lava flows, changed chunks are re-meshed
             lavaFlow.update(
                 deltaTime,
@@ -2153,6 +2281,9 @@ void main() {
         glfwSwapBuffers(window);
     }
 
+    for (auto& entry : chunks) {   // REDSTONE_NETHER_LINK2: keep the player's changes for the next visit
+        if (entry.second.edited && entry.second.data) editedChunks[entry.first] = std::move(entry.second.data);
+    }
     for (auto& entry : chunks) {
         if (entry.second.vbo != 0) glDeleteBuffers(1, &entry.second.vbo);
         if (entry.second.vao != 0) glDeleteVertexArrays(1, &entry.second.vao);

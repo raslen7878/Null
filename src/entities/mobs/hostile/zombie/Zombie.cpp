@@ -134,7 +134,7 @@ void Zombie::throwTridentAt(Vec3 targetFeet) {
                          randomRange(-spread, spread),
                      dz / flightTime + randomRange(-spread, spread)};
     throwPending = true;
-    pendingSounds.push_back(MobSound::BowShoot);
+    pendingSounds.push_back(MobSound::TridentThrow); /* REDSTONE_TRIDENT_SOUNDS */
 }
 
 bool Zombie::takeThrow(Vec3& origin, Vec3& velocityOut) {

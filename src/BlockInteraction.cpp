@@ -2,6 +2,7 @@
 #include "BannerPatterns.hpp"
 #include "BlockInteraction.hpp"
 #include <cstdlib>
+#include <iostream> // REDSTONE_PORTAL_CORNERS
 #include <vector>
 
 #include "SignShape.hpp" // WOOD_SIGNS
@@ -1085,8 +1086,10 @@ bool toggleInteractiveBlock(World& world, const BlockRayHit& hit) {
 bool igniteNetherPortal(World& world, const BlockRayHit& hit) {
     Block clicked = Block::Air;
     if (!world.tryGetBlockAtWorld(hit.block.x, hit.block.y, hit.block.z, clicked) ||
-        clicked != Block::Obsidian)
+        clicked != Block::Obsidian) {
+        std::cerr << "[PORTAL] the clicked block is not obsidian\n"; // REDSTONE_PORTAL_CORNERS
         return false;
+    }
 
     // Find a 4x5 perimeter with a 2x3 opening that contains the clicked frame block.
     for (int axis = 0; axis < 2; ++axis) {
@@ -1100,6 +1103,8 @@ bool igniteNetherPortal(World& world, const BlockRayHit& hit) {
                 for (int w = 0; w < 4 && valid; ++w) {
                     for (int h = 0; h < 5; ++h) {
                         const bool frame = w == 0 || w == 3 || h == 0 || h == 4;
+                        if ((w == 0 || w == 3) && (h == 0 || h == 4))
+                            continue; // REDSTONE_PORTAL_CORNERS: corners are optional
                         const int x = startX + (axis == 0 ? w : 0);
                         const int z = startZ + (axis == 1 ? w : 0);
                         Block found = Block::Air;
@@ -1129,6 +1134,8 @@ bool igniteNetherPortal(World& world, const BlockRayHit& hit) {
             }
         }
     }
+    std::cerr << "[PORTAL] no valid frame: needs obsidian 4 wide x 5 tall (corners optional), "
+                 "an empty 2x3 inside, click an obsidian frame block\n"; // REDSTONE_PORTAL_CORNERS
     return false;
 }
 

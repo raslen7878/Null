@@ -299,5 +299,13 @@ enum class MobSound : std::uint16_t {
     SnowmanHurt,
     SnowmanDeath,
     SnowmanThrow,
+    // REDSTONE_TRIDENT_SOUNDS
+    TridentThrow,
+    TridentHit,
+    TridentHitGround,
+    TridentReturn,
+    TridentRiptide1,
+    TridentRiptide2,
+    TridentRiptide3,
     Count
 };

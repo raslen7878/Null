@@ -52,6 +52,7 @@ template <class Animal> bool animalIsBaby(const Animal&, long) {
 #include "Math.hpp"
 #include "NetherChunk.hpp"
 #include "NetherGame.hpp"
+#include "NetherDrops.hpp" // REDSTONE_NETHER_DROPS_TABLE
 #include "NoteBlockSound.hpp" // REDSTONE_NOTE_DAYLIGHT
 #include "Player.hpp"
 #include "PlayerAvatar.hpp" // THIRD_PERSON
@@ -243,6 +244,7 @@ SignEditState signEdit;
 bool brewingStandOpen = false;
 bool stonecutterOpen = false;
 bool anvilScreen = false; // ANVIL
+bool grindstoneScreen = false; // REDSTONE_GRINDSTONE
 bool loomScreen = false;  // LOOM
 int loomPattern = -1; // none until one is clicked
 int loomScroll = 0;   // first row shown in the loom's pattern grid
@@ -620,6 +622,16 @@ static bool returnTridentToPlayer(Inventory& inventory, int loyalty, int impalin
         stack.extraEnchantments[enchantmentIndex(EnchantmentId::Impaling)] = static_cast<std::uint8_t>(impaling);
         return inventory.setSlot(slotIndex, stack);
     }
+    return false;
+}
+
+// REDSTONE_TEST_KIT2
+static bool stackHasEnchantmentsForKit(const ItemStack& s) {
+    if (s.unbreakingLevel != 0 || s.efficiencyLevel != 0 || s.mending)
+        return true;
+    for (std::uint8_t level : s.extraEnchantments)
+        if (level != 0)
+            return true;
     return false;
 }
 
@@ -2275,7 +2287,7 @@ int main() {
         if (!carried.empty() && !insertStack(inventory, carried) && dropStack(carried)) {
             carried = {};
         }
-        if ((enchantingScreen || anvilScreen || loomScreen) && stonecutterOpen) { // ENCHANT_CLOSE: the table gives its items back
+        if ((enchantingScreen || anvilScreen || loomScreen || grindstoneScreen) && stonecutterOpen) { // ENCHANT_CLOSE: the table gives its items back
             ChestState& tableState = chests.open(stonecutterX, stonecutterY, stonecutterZ);
             for (std::size_t slot = 0; slot < (loomScreen ? 3u : 2u); ++slot) {
                 ItemStack moving = tableState.slots[slot];
@@ -2351,6 +2363,7 @@ int main() {
         cartographyScreen = false; // CARTOGRAPHY
         enchantingScreen = false;  // ENCHANTING
         anvilScreen = false;       // ANVIL
+        grindstoneScreen = false; // REDSTONE_GRINDSTONE
         loomScreen = false;        // LOOM
         recipeBook.close();
         craftingGridSize = 2;
@@ -2879,6 +2892,21 @@ int main() {
                 (void)inventory.setSlot(slot, ItemStack{});
             }
             carried = {};
+            { // REDSTONE_TEST_KIT2: portal + grindstone test items (first, so the kit never pushes them out)
+                (void)inventory.add(Block::Obsidian, 20);
+                (void)inventory.addFlintAndSteel();
+                (void)inventory.add(Block::Grindstone, 2);
+                if (inventory.addTool(ToolType::DiamondPickaxe)) {
+                    for (std::size_t slot = Inventory::SlotCount; slot-- > 0;) {
+                        const ItemStack& s = inventory.slot(slot);
+                        if (s.tool == ToolType::DiamondPickaxe && !stackHasEnchantmentsForKit(s)) {
+                            (void)inventory.setEnchantments(slot, 3, true);
+                            (void)inventory.setEfficiencyLevel(slot, 4);
+                            break;
+                        }
+                    }
+                }
+            }
             (void)inventory.add(CraftItem::Bow, 1);
             (void)inventory.add(CraftItem::Arrow, 64);
             (void)inventory.add(CraftItem::Trident, 1); // REDSTONE_TRIDENT_KEY
@@ -3393,6 +3421,8 @@ int main() {
                     inventory.selectHotbar(slot);
                 };
                 const auto spawnSharedDrop = [&](int netherBlock, Vec3 position) {
+                    if (netherdrops::handles(netherBlock)) // REDSTONE_NETHER_DROPS_TABLE
+                        return netherdrops::spawnDrop(droppedItems, netherBlock, position);
                     switch (static_cast<nether::Block>(netherBlock)) {
                     case nether::Block::Netherrack:
                         return droppedItems.spawnNether(Block::Netherrack, position);
@@ -3423,6 +3453,33 @@ int main() {
                     droppedItems.update(inventory, position, delta, collides, true);
                 };
                 const auto drawSharedDrops = [&](const Mat4& projection, const Mat4& view) {
+                    // REDSTONE_NETHER_DROP_STATE: the Nether renderer ran its own shader and GL state; reset the
+                    // overworld item shader completely so the drops are drawn like in the overworld.
+                    {
+                        glUseProgram(program);
+                        glBindVertexArray(0);
+                        glActiveTexture(GL_TEXTURE0);
+                        glEnable(GL_DEPTH_TEST);
+                        glDepthFunc(GL_LESS);
+                        glDepthMask(GL_TRUE);
+                        glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+                        glDisable(GL_SCISSOR_TEST);
+                        glDisable(GL_BLEND);
+                        glDisable(GL_CULL_FACE);
+                        const Mat4 identityModel = Mat4::identity();
+                        glUniformMatrix4fv(glGetUniformLocation(program, "model"), 1, GL_FALSE,
+                                           identityModel.value.data());
+                        glUniformMatrix4fv(glGetUniformLocation(program, "lightSpaceMatrix"), 1,
+                                           GL_FALSE, identityModel.value.data());
+                        glUniform1f(glGetUniformLocation(program, "terrainPass"), 0.0f);
+                        glUniform1f(glGetUniformLocation(program, "emissive"), 0.0f);
+                        glUniform1f(glGetUniformLocation(program, "windTime"), 0.0f);
+                        glUniform1i(glGetUniformLocation(program, "glintPass"), 0);
+                        glUniform4f(glGetUniformLocation(program, "hurtTint"), 0.0f, 0.0f, 0.0f,
+                                    0.0f);
+                        glUniform3f(glGetUniformLocation(program, "fogColor"), 0.0f, 0.0f, 0.0f);
+                        glUniform3f(glGetUniformLocation(program, "foliageTint"), 1.0f, 1.0f, 1.0f);
+                    }
                     droppedItems.draw(program, projection, view, textureAtlas, uiAtlas, true,
                                       uiAssets.enchantedGlintItem); // ENCHANT_ITEM_GLINT
                     // NETHER_DROP_DEBUG
@@ -3564,7 +3621,7 @@ int main() {
                     const ItemStack& held = inventory.selectedStack();
                     if (held.empty() || held.isCraftItem() || held.isTool() || held.isArmor())
                         return -1;
-                    int result = -1;
+                    int result = netherdrops::placedBlock(held); // REDSTONE_NETHER_DROPS_TABLE
                     if (held.type == Block::Netherrack)
                         result = static_cast<int>(nether::Block::Netherrack);
                     else if (held.type == Block::Gravel)
@@ -3612,16 +3669,23 @@ int main() {
                         droppedItems.burnInLavaNether(
                             [&](Vec3 p) { return lavaAt(p.x, p.y, p.z); });
                     };
+                nether::NetherLink netherLink; // REDSTONE_NETHER_LINK2
+                netherLink.hasEntry = true;
+                netherLink.entryX = player.position().x;
+                netherLink.entryY = player.position().y;
+                netherLink.entryZ = player.position().z;
                 const int netherResult = nether::runGame(
                     window, selectSharedHotbar, drawSharedInventoryHud, clickSharedInventory,
                     setSharedInventoryOpen, spawnSharedDrop, updateSharedDrops, drawSharedDrops,
                     getSharedWeaponStats, damageSharedWeapon, sharedPlayerWearsGold,
                     damageSharedPlayer, drawSharedHand, dropSharedStack, sharedPlaceBlock,
-                    sharedLavaTick);
+                    sharedLavaTick, &netherLink);
                 if (netherResult != 0) {
                     std::cerr << "Could not enter the Nether dimension (error " << netherResult
                               << ")\n";
                 }
+                if (netherLink.exitedByPortal) // REDSTONE_NETHER_LINK2: back at the overworld portal it belongs to
+                    player.teleport({netherLink.exitX, netherLink.exitY, netherLink.exitZ});
                 player.syncCamera(camera);
                 firstMouse = true;
                 lastTime = glfwGetTime();
@@ -6351,9 +6415,12 @@ int main() {
                 const float adz = stuckArrow->position.z - camera.position.z;
                 const float ady = stuckArrow->position.y - (camera.position.y - 0.8f);
                 bool loyaltyRecall = false; // REDSTONE_TRIDENT_ENCHANTS: a Loyalty trident flies back by itself
-                if (stuckArrow->isTrident() && stuckArrow->loyaltyLevel() > 0) {
+                if (stuckArrow->isTrident()) { // REDSTONE_TRIDENT_SOUNDS
+                    if (stuckArrow->stuckSeconds == 0.0f)
+                        soundManager.playGlobalSound(MobSound::TridentHitGround);
                     stuckArrow->stuckSeconds += deltaTime;
-                    loyaltyRecall = stuckArrow->stuckSeconds >= 2.2f - 0.5f * static_cast<float>(stuckArrow->loyaltyLevel());
+                    if (stuckArrow->loyaltyLevel() > 0)
+                        loyaltyRecall = stuckArrow->stuckSeconds >= 2.2f - 0.5f * static_cast<float>(stuckArrow->loyaltyLevel());
                 }
                 if (!loyaltyRecall && adx * adx + adz * adz + ady * ady > 2.0f * 2.0f)
                     continue;
@@ -6361,7 +6428,7 @@ int main() {
                          ? returnTridentToPlayer(inventory, stuckArrow->loyaltyLevel(), stuckArrow->impalingLevel())
                          : inventory.add(CraftItem::Arrow, 1) == 0)) { /* REDSTONE_TRIDENT_ENCHANTS */ // REDSTONE_TRIDENT_ITEM
                     stuckArrow->collect();
-                    soundManager.playGlobalSound(MobSound::ItemPickup);
+                    soundManager.playGlobalSound(loyaltyRecall ? MobSound::TridentReturn : MobSound::ItemPickup); /* REDSTONE_TRIDENT_SOUNDS */
                 }
             }
         }
@@ -6429,7 +6496,10 @@ int main() {
                 struck->hurt(arrowDamage, {pushX * 3.0f, 2.0f, pushZ * 3.0f}, shot->isPlayerShot());
             }
             if (shot->isTrident() && shot->isPlayerShot()) // REDSTONE_TRIDENT_ITEM: it comes back to the thrower
+            {
+                soundManager.playGlobalSound(MobSound::TridentHit); /* REDSTONE_TRIDENT_SOUNDS */
                 (void)returnTridentToPlayer(inventory, shot->loyaltyLevel(), shot->impalingLevel()); /* REDSTONE_TRIDENT_ENCHANTS */
+            }
             shot->impact();
             if (shot->isPlayerShot()) { // PROJECTILE_RULES: only the player's shots give experience
             lastHitMob = struck; // kill experience, like a melee hit
@@ -10697,6 +10767,32 @@ int main() {
                     }
                     if (table.slots[0].empty() || table.slots[1].empty())
                         loomPattern = -1;
+                } else if (grindstoneScreen) { // REDSTONE_GRINDSTONE: slots 0 / 1 = item, 2 = result
+                    const int gSlot = inventoryUI.grindstoneSlotAt(
+                        framebufferWidth, framebufferHeight, cursorX, cursorY);
+                    stationSlot = gSlot >= 0 ? 99 : -1;
+                    if (gSlot == 0 || gSlot == 1) {
+                        ItemStack& target = table.slots[gSlot];
+                        if (shiftDown && carried.empty()) {
+                            ItemStack moving = target;
+                            insertStack(inventory, moving);
+                            target = moving;
+                        } else if (leftClicked) {
+                            placeCarried(target, carried);
+                        } else {
+                            splitCarried(target, carried);
+                        }
+                    } else if (gSlot == 2 && carried.empty()) {
+                        const GrindstoneOffer offer =
+                            makeGrindstoneOffer(table.slots[0], table.slots[1]);
+                        if (offer.valid) {
+                            carried = offer.result;
+                            table.slots[0] = {};
+                            table.slots[1] = {};
+                            survival.addExperience(offer.experience);
+                            soundManager.playGrindstoneUse();
+                        }
+                    }
                 } else if (anvilScreen) { // ANVIL: slots 0 = item, 1 = sacrifice, 2 = result
                     const int anvilSlot = inventoryUI.anvilSlotAt(
                         framebufferWidth, framebufferHeight, cursorX, cursorY);
@@ -10776,7 +10872,7 @@ int main() {
                         }
                     }
                 }
-                if (!enchantingScreen && !anvilScreen && !loomScreen && stationSlot == 0) {
+                if (!enchantingScreen && !anvilScreen && !loomScreen && !grindstoneScreen && stationSlot == 0) {
                     if (shiftDown && carried.empty()) {
                         ItemStack moving = input;
                         insertStack(inventory, moving);
@@ -11485,6 +11581,7 @@ int main() {
                     target.blockType == Block::Stonecutter ||
                     target.blockType == Block::CartographyTable // CARTOGRAPHY
                     || isAnvilBlock(target.blockType)           // ANVIL
+                    || target.blockType == Block::Grindstone // REDSTONE_GRINDSTONE
                     || target.blockType == Block::Loom;         // LOOM
                 if ((!furnaceTarget || furnaces.canRelease(target.block.x, target.block.y,
                                                            target.block.z, inventory)) &&
@@ -12153,7 +12250,9 @@ int main() {
                                            look.z * launch});
                         g_riptideSpinSeconds = 0.9f;
                         g_riptideHit.clear();
-                        soundManager.playGlobalSound(MobSound::BowShoot);
+                        soundManager.playGlobalSound(riptideLevel >= 3   ? MobSound::TridentRiptide3
+                                                  : riptideLevel == 2 ? MobSound::TridentRiptide2
+                                                                      : MobSound::TridentRiptide1); /* REDSTONE_TRIDENT_SOUNDS */
                     }
                 }
                 const int thrownLoyalty = tridentHeld.extraEnchantments[enchantmentIndex(EnchantmentId::Loyalty)]; // REDSTONE_TRIDENT_ENCHANTS
@@ -12167,7 +12266,7 @@ int main() {
                     thrownTrident->setTrident(true);
                     thrownTrident->setTridentEnchants(thrownLoyalty, thrownImpaling); // REDSTONE_TRIDENT_ENCHANTS
                     entityManager.spawn(std::move(thrownTrident));
-                    soundManager.playGlobalSound(MobSound::BowShoot);
+                    soundManager.playGlobalSound(MobSound::TridentThrow); /* REDSTONE_TRIDENT_SOUNDS */
                 }
                 tridentChargeSeconds = 0.0f;
             }
@@ -12691,9 +12790,27 @@ int main() {
                 cartographyScreen = false;
                 enchantingScreen = false;
                 anvilScreen = false;
+                grindstoneScreen = false; // REDSTONE_GRINDSTONE
                 loomScreen = true;
                 loomPattern = -1;
                 loomScroll = 0;
+                craftingOpen = true;
+                craftingGridSize = 3;
+                recipeBook.close();
+                glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
+                firstMouse = true;
+            } else if (target.blockType == Block::Grindstone) { // REDSTONE_GRINDSTONE
+                stonecutterX = target.block.x;
+                stonecutterY = target.block.y;
+                stonecutterZ = target.block.z;
+                chests.open(stonecutterX, stonecutterY, stonecutterZ);
+                selectedStonecutterRecipe = -1;
+                stonecutterOpen = true;
+                cartographyScreen = false;
+                enchantingScreen = false;
+                anvilScreen = false;
+                loomScreen = false;
+                grindstoneScreen = true;
                 craftingOpen = true;
                 craftingGridSize = 3;
                 recipeBook.close();
@@ -12707,6 +12824,7 @@ int main() {
                 selectedStonecutterRecipe = -1;
                 stonecutterOpen = true;
                 anvilScreen = true;
+                grindstoneScreen = false; // REDSTONE_GRINDSTONE
                 cartographyScreen = false;
                 enchantingScreen = false;
                 craftingOpen = true;
@@ -12723,6 +12841,7 @@ int main() {
                 stonecutterOpen = true;
                 cartographyScreen = true;
                 anvilScreen = false; // ANVIL
+                grindstoneScreen = false; // REDSTONE_GRINDSTONE
                 enchantingScreen = false;
                 craftingOpen = true;
                 craftingGridSize = 3;
@@ -12738,6 +12857,7 @@ int main() {
                 stonecutterOpen = true;
                 cartographyScreen = false;
                 anvilScreen = false; // ANVIL
+                grindstoneScreen = false; // REDSTONE_GRINDSTONE
                 enchantingScreen = true;
                 craftingOpen = true;
                 craftingGridSize = 3;
@@ -12749,6 +12869,7 @@ int main() {
                 cartographyScreen = false; // CARTOGRAPHY
                 enchantingScreen = false;  // ENCHANTING
                 anvilScreen = false;       // ANVIL
+                grindstoneScreen = false; // REDSTONE_GRINDSTONE
                 stonecutterY = target.block.y;
                 stonecutterZ = target.block.z;
                 const ChestState& station = chests.open(stonecutterX, stonecutterY, stonecutterZ);
@@ -13971,6 +14092,10 @@ int main() {
                     inventoryUI.drawLoom(width, height, inventory, carried, cursorX, cursorY,
                                          station != nullptr ? *station : emptyStation,
                                          loomPattern, loomScroll, textureAtlas, uiAtlas);
+                } else if (grindstoneScreen) { // REDSTONE_GRINDSTONE
+                    inventoryUI.drawGrindstone(width, height, inventory, carried, cursorX, cursorY,
+                                               station != nullptr ? *station : emptyStation,
+                                               textureAtlas, uiAtlas);
                 } else if (anvilScreen) { // ANVIL
                     inventoryUI.drawAnvil(width, height, inventory, carried, cursorX, cursorY,
                                           station != nullptr ? *station : emptyStation,

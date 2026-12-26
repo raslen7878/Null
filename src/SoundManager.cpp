@@ -1965,6 +1965,13 @@ float mobBaseGain(MobSound sound) {
     case MobSound::SnowmanHurt: return 1.0f;
     case MobSound::SnowmanDeath: return 1.0f;
     case MobSound::SnowmanThrow: return 0.7f;
+    case MobSound::TridentThrow: return 0.9f; // REDSTONE_TRIDENT_SOUNDS
+    case MobSound::TridentHit: return 1.0f; // REDSTONE_TRIDENT_SOUNDS
+    case MobSound::TridentHitGround: return 0.9f; // REDSTONE_TRIDENT_SOUNDS
+    case MobSound::TridentReturn: return 0.8f; // REDSTONE_TRIDENT_SOUNDS
+    case MobSound::TridentRiptide1: return 1.0f; // REDSTONE_TRIDENT_SOUNDS
+    case MobSound::TridentRiptide2: return 1.0f; // REDSTONE_TRIDENT_SOUNDS
+    case MobSound::TridentRiptide3: return 1.0f; // REDSTONE_TRIDENT_SOUNDS
     case MobSound::Count:
         break;
     }
@@ -2306,6 +2313,13 @@ void SoundManager::loadMobSounds(const std::filesystem::path& audioDirectory) {
         {MobSound::SnowmanHurt, "entities/snowman", numberedNames("hurt", 4)},
         {MobSound::SnowmanDeath, "entities/snowman", numberedNames("death", 3)},
         {MobSound::SnowmanThrow, "entities/snowman", numberedNames("throw", 4)},
+        {MobSound::TridentThrow, "item/trident", numberedNames("throw", 2)}, // REDSTONE_TRIDENT_SOUNDS
+        {MobSound::TridentHit, "item/trident", numberedNames("pierce", 3)}, // REDSTONE_TRIDENT_SOUNDS
+        {MobSound::TridentHitGround, "item/trident", numberedNames("ground_impact", 4)}, // REDSTONE_TRIDENT_SOUNDS
+        {MobSound::TridentReturn, "item/trident", numberedNames("return", 3)}, // REDSTONE_TRIDENT_SOUNDS
+        {MobSound::TridentRiptide1, "item/trident", {"riptide1.ogg"}}, // REDSTONE_TRIDENT_SOUNDS
+        {MobSound::TridentRiptide2, "item/trident", {"riptide2.ogg"}}, // REDSTONE_TRIDENT_SOUNDS
+        {MobSound::TridentRiptide3, "item/trident", {"riptide3.ogg"}}, // REDSTONE_TRIDENT_SOUNDS
     };
     for (const Source& source : sources) {
         SampleSet& sampleSet = mobSamples[static_cast<std::size_t>(source.id)];

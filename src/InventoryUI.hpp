@@ -138,6 +138,11 @@ class InventoryUI {
     void drawAnvil(int width, int height, const Inventory& inventory, const ItemStack& carried,
                    double cursorX, double cursorY, const ChestState& state, int experienceLevel,
                    GLuint atlas, GLuint uiAtlas);
+    // REDSTONE_GRINDSTONE: 0 / 1 = inputs, 2 = result, -1 = none.
+    int grindstoneSlotAt(int width, int height, double cursorX, double cursorY) const;
+    void drawGrindstone(int width, int height, const Inventory& inventory, const ItemStack& carried,
+                        double cursorX, double cursorY, const ChestState& state, GLuint atlas,
+                        GLuint uiAtlas);
     // CARTOGRAPHY: 0 = map, 1 = paper / empty map / glass, 2 = result, -1 = none.
     int cartographySlotAt(int width, int height, double cursorX, double cursorY) const;
     void drawCartography(int width, int height, const Inventory& inventory,
@@ -201,6 +206,9 @@ class InventoryUI {
     GLuint anvilTextures[3]{}; // ANVIL: panel, error arrow, disabled name field
     int anvilSizes[3][2]{};
     bool anvilTried{false};
+    GLuint grindstoneTexture{0}; // REDSTONE_GRINDSTONE
+    int grindstoneSize[2]{0, 0};
+    bool grindstoneTried{false};
     // LOOM: panel, button, selected, hovered, scroller, empty banner / dye / pattern slot
     GLuint loomTextures[9]{}; // the last one is the moving scroller
     int loomSizes[9][2]{};

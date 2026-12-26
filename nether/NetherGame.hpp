@@ -15,6 +15,16 @@ struct SharedWeaponStats {
     bool sword{false};
 };
 
+// REDSTONE_NETHER_LINK2: how the overworld and the Nether talk to each other.
+struct NetherLink {
+    // in: where the player stood in the overworld when entering
+    bool hasEntry{false};
+    float entryX{0.0f}, entryY{0.0f}, entryZ{0.0f};
+    // out: the player left through a portal -> overworld position of the portal it belongs to
+    bool exitedByPortal{false};
+    float exitX{0.0f}, exitY{0.0f}, exitZ{0.0f};
+};
+
 // Runs the Nether dimension in an already-created OpenGL window/context.
 // Returns when the player leaves the dimension (Escape in standalone mode).
 int runGame(GLFWwindow* window,
@@ -35,6 +45,7 @@ int runGame(GLFWwindow* window,
             const std::function<int(bool)>& sharedPlaceBlock = {},
             // NETHER_LAVA
             const std::function<void(bool, float,
-                const std::function<bool(float, float, float)>&)>& sharedLavaTick = {});   // NETHER_HAND
+                const std::function<bool(float, float, float)>&)>& sharedLavaTick = {},   // NETHER_HAND
+            NetherLink* link = nullptr);   // REDSTONE_NETHER_LINK2
 
 }

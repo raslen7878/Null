@@ -116,6 +116,7 @@ add_executable(mini_nether
     entity/environment/flame/NetherFlameModel.cpp
     NetherGame.cpp
     "${CMAKE_CURRENT_SOURCE_DIR}/../src/TextureAtlas.cpp"
+    MapSystemStub.cpp # REDSTONE_NETHER_LINK
 )
 target_include_directories(mini_nether PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}"
