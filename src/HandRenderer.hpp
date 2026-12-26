@@ -6,6 +6,7 @@
 //
 // Header only. All the tunable numbers are in HandRenderer::Pose below.
 
+#include "BoatTypes.hpp"
 #include "BannerShape.hpp" // BANNER
 #include "BlockIconMap.hpp" // BELL
 #include "Chunk.hpp"
@@ -919,10 +920,46 @@ class HandRenderer {
                 return static_cast<int>(UiTextureTile::FilledMap); // MAPS
             case CraftItem::ChestMinecart:                         // CHEST_MINECART
                 return 320;
-            case CraftItem::OakChestBoat:
-            return static_cast<int>(UiTextureTile::ChestBoat);
-        case CraftItem::OakBoat: // BOAT
-            return static_cast<int>(UiTextureTile::Boat);
+            case CraftItem::OakBoat:
+            return boatUiTile(CraftItem::OakBoat);
+        case CraftItem::OakChestBoat:
+            return boatUiTile(CraftItem::OakChestBoat);
+        case CraftItem::SpruceBoat:
+            return boatUiTile(CraftItem::SpruceBoat);
+        case CraftItem::SpruceChestBoat:
+            return boatUiTile(CraftItem::SpruceChestBoat);
+        case CraftItem::BirchBoat:
+            return boatUiTile(CraftItem::BirchBoat);
+        case CraftItem::BirchChestBoat:
+            return boatUiTile(CraftItem::BirchChestBoat);
+        case CraftItem::JungleBoat:
+            return boatUiTile(CraftItem::JungleBoat);
+        case CraftItem::JungleChestBoat:
+            return boatUiTile(CraftItem::JungleChestBoat);
+        case CraftItem::AcaciaBoat:
+            return boatUiTile(CraftItem::AcaciaBoat);
+        case CraftItem::AcaciaChestBoat:
+            return boatUiTile(CraftItem::AcaciaChestBoat);
+        case CraftItem::DarkOakBoat:
+            return boatUiTile(CraftItem::DarkOakBoat);
+        case CraftItem::DarkOakChestBoat:
+            return boatUiTile(CraftItem::DarkOakChestBoat);
+        case CraftItem::MangroveBoat:
+            return boatUiTile(CraftItem::MangroveBoat);
+        case CraftItem::MangroveChestBoat:
+            return boatUiTile(CraftItem::MangroveChestBoat);
+        case CraftItem::CherryBoat:
+            return boatUiTile(CraftItem::CherryBoat);
+        case CraftItem::CherryChestBoat:
+            return boatUiTile(CraftItem::CherryChestBoat);
+        case CraftItem::PaleOakBoat:
+            return boatUiTile(CraftItem::PaleOakBoat);
+        case CraftItem::PaleOakChestBoat:
+            return boatUiTile(CraftItem::PaleOakChestBoat);
+        case CraftItem::PoplarBoat:
+            return boatUiTile(CraftItem::PoplarBoat);
+        case CraftItem::PoplarChestBoat:
+            return boatUiTile(CraftItem::PoplarChestBoat);
         case CraftItem::Minecart:
                 return static_cast<int>(UiTextureTile::MinecartIcon); // RAILS
             case CraftItem::TurtleScute:

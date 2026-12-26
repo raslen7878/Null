@@ -16,11 +16,14 @@ namespace {
 
 constexpr std::array<unsigned char, 8> Magic{{'M', 'V', 'F', 'U', 'R', 'N', '0', '1'}};
 constexpr std::uint32_t LegacyFileVersion = 1;
-constexpr std::uint32_t FileVersion = 2;
+constexpr std::uint32_t ByteItemFileVersion = 2; // CraftItem saved in one byte
+constexpr std::uint32_t FileVersion = 3;
 constexpr std::size_t HeaderSize = 8 + 4 + 4;
 constexpr std::size_t LegacyItemBytes = 12;
-constexpr std::size_t ItemBytes = 13;
+constexpr std::size_t ByteItemBytes = 13;
+constexpr std::size_t ItemBytes = 14;
 constexpr std::size_t LegacyEntryBytes = 12 + 3 * LegacyItemBytes + 3 * 4;
+constexpr std::size_t ByteEntryBytes = 12 + 3 * ByteItemBytes + 3 * 4;
 constexpr std::size_t EntryBytes = 12 + 3 * ItemBytes + 3 * 4;
 constexpr std::uint32_t MaximumFurnaces = 100000;
 constexpr float MaximumSeconds = 1.0e6f;
@@ -74,14 +77,14 @@ void appendItem(std::vector<unsigned char>& data, const ItemStack& item) {
     append32(data, static_cast<std::uint32_t>(item.count));
     data.push_back(static_cast<unsigned char>(item.tool));
     append32(data, static_cast<std::uint32_t>(item.durability));
-    data.push_back(static_cast<unsigned char>(item.craftItem));
+    append16(data, static_cast<std::uint16_t>(item.craftItem));
     data.push_back(static_cast<unsigned char>(item.armor));
 }
 
 bool readItem(const std::vector<unsigned char>& data, std::size_t& offset, std::uint32_t version,
               ItemStack& item) {
     item = {};
-    if (version >= FileVersion) {
+    if (version >= ByteItemFileVersion) {
         std::uint16_t block = 0;
         if (!read16(data, offset, block))
             return false;
@@ -101,7 +104,16 @@ bool readItem(const std::vector<unsigned char>& data, std::size_t& offset, std::
         return false;
     }
     item.durability = 0;
-    item.craftItem = static_cast<CraftItem>(data[offset++]);
+    if (version >= FileVersion) {
+        std::uint16_t id = 0;
+        if (!read16(data, offset, id))
+            return false;
+        item.craftItem = static_cast<CraftItem>(id);
+    } else {
+        if (offset >= data.size())
+            return false;
+        item.craftItem = static_cast<CraftItem>(data[offset++]);
+    }
     item.armor = static_cast<ArmorType>(data[offset++]);
     return true;
 }
@@ -573,10 +585,13 @@ bool loadFurnaces(const std::filesystem::path& worldDirectory, FurnaceManager& f
     std::uint32_t version = 0;
     std::uint32_t count = 0;
     if (!read32(bytes, offset, version) || !read32(bytes, offset, count) ||
-        (version != LegacyFileVersion && version != FileVersion) || count > MaximumFurnaces ||
+        (version != LegacyFileVersion && version != ByteItemFileVersion &&
+         version != FileVersion) || count > MaximumFurnaces ||
         bytes.size() !=
             HeaderSize + static_cast<std::size_t>(count) *
-                             (version == LegacyFileVersion ? LegacyEntryBytes : EntryBytes)) {
+                             (version == LegacyFileVersion     ? LegacyEntryBytes
+                              : version == ByteItemFileVersion ? ByteEntryBytes
+                                                               : EntryBytes)) {
         error = "Unsupported or damaged furnace file";
         return false;
     }

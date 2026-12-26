@@ -156,6 +156,7 @@ template <class Animal> bool animalIsBaby(const Animal&, long) {
 #include "entities/mobs/passive/wolf/WolfModel.hpp"
 #include "entities/vehicles/Minecart.hpp" // RAILS
 #include "entities/vehicles/Boat.hpp" // BOAT
+#include "BoatTypes.hpp"
 #include <unordered_map>                  // MOB_POOF
 #include <unordered_set>                  // SPIDER_LOOT
 
@@ -2881,6 +2882,8 @@ int main() {
                 (void)inventory.add(Block::AnvilState0, 4);
                 (void)inventory.add(CraftItem::OakBoat, 1); // BOAT
                 (void)inventory.add(CraftItem::OakChestBoat, 1);
+                (void)inventory.add(CraftItem::SpruceBoat, 1);
+                (void)inventory.add(CraftItem::CherryChestBoat, 1);
                 (void)inventory.add(CraftItem::IronIngot, 64);
                 (void)inventory.addTool(ToolType::IronPickaxe, 20); // damaged: repair / merge
                 (void)inventory.addTool(ToolType::IronPickaxe, 60);
@@ -11593,8 +11596,7 @@ int main() {
         else if (rightClicked && !inventoryOpen && !craftingOpen && !signEditorOpen &&
                  !worldMouseBlockedUntilRelease && !mobInFront &&
                  inventory.selectedStack().isCraftItem() &&
-                 (inventory.selectedStack().craftItem == CraftItem::OakBoat ||
-                  inventory.selectedStack().craftItem == CraftItem::OakChestBoat)) {
+                 isBoatItem(inventory.selectedStack().craftItem)) {
             const Vec3 look = camera.forward();
             for (float distance = 0.5f; distance <= 5.0f; distance += 0.1f) {
                 const int bx = static_cast<int>(std::floor(camera.position.x + look.x * distance));
@@ -11612,8 +11614,8 @@ int main() {
                              static_cast<float>(by) + (water ? 0.7f : 1.0f),
                              static_cast<float>(bz) + 0.5f},
                         std::atan2(look.x, look.z) * 57.2957795f);
-                    boat->hasChest =
-                        inventory.selectedStack().craftItem == CraftItem::OakChestBoat;
+                    boat->hasChest = isChestBoatItem(inventory.selectedStack().craftItem);
+                    boat->wood = boatTypeOf(inventory.selectedStack().craftItem);
                     entityManager.spawn(std::move(boat));
                     inventory.remove(Inventory::MainSlotCount + inventory.selectedHotbar(), 1);
                     shearedSheep = true;

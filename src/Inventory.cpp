@@ -2464,10 +2464,46 @@ const char* craftItemDisplayName(CraftItem item) {
         return "Minecart with Chest";
     case CraftItem::Minecart:
         return "Minecart"; // RAILS
+    case CraftItem::OakBoat:
+        return "Oak Boat";
     case CraftItem::OakChestBoat:
         return "Oak Boat with Chest";
-    case CraftItem::OakBoat:
-        return "Oak Boat"; // BOAT
+    case CraftItem::SpruceBoat:
+        return "Spruce Boat";
+    case CraftItem::SpruceChestBoat:
+        return "Spruce Boat with Chest";
+    case CraftItem::BirchBoat:
+        return "Birch Boat";
+    case CraftItem::BirchChestBoat:
+        return "Birch Boat with Chest";
+    case CraftItem::JungleBoat:
+        return "Jungle Boat";
+    case CraftItem::JungleChestBoat:
+        return "Jungle Boat with Chest";
+    case CraftItem::AcaciaBoat:
+        return "Acacia Boat";
+    case CraftItem::AcaciaChestBoat:
+        return "Acacia Boat with Chest";
+    case CraftItem::DarkOakBoat:
+        return "Dark Oak Boat";
+    case CraftItem::DarkOakChestBoat:
+        return "Dark Oak Boat with Chest";
+    case CraftItem::MangroveBoat:
+        return "Mangrove Boat";
+    case CraftItem::MangroveChestBoat:
+        return "Mangrove Boat with Chest";
+    case CraftItem::CherryBoat:
+        return "Cherry Boat";
+    case CraftItem::CherryChestBoat:
+        return "Cherry Boat with Chest";
+    case CraftItem::PaleOakBoat:
+        return "Pale Oak Boat";
+    case CraftItem::PaleOakChestBoat:
+        return "Pale Oak Boat with Chest";
+    case CraftItem::PoplarBoat:
+        return "Poplar Boat";
+    case CraftItem::PoplarChestBoat:
+        return "Poplar Boat with Chest";
     case CraftItem::Beetroot:
         return "Beetroot"; // VILLAGER_TRADES
     case CraftItem::DriedKelp:

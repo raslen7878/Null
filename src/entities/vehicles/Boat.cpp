@@ -1,5 +1,6 @@
 #include "entities/vehicles/Boat.hpp"
 
+#include "BoatTypes.hpp"
 #include "World.hpp"
 #include "entities/render/SkinModel.hpp"
 
@@ -8,12 +9,13 @@
 #include <cmath>
 #include <iostream>
 #include <memory>
+#include <string>
 #include <vector>
 
 namespace BoatModel {
 namespace {
-std::unique_ptr<SkinModel> model;
-std::unique_ptr<SkinModel> chestModel; // boat + chest, one 128x128 skin
+std::array<std::unique_ptr<SkinModel>, BoatTypes.size()> models;
+std::array<std::unique_ptr<SkinModel>, BoatTypes.size()> chestModels; // 128x128 skins
 } // namespace
 bool initialize() {
     // Vanilla boat boxes; +Z is the driving direction. Order: floor, front, back, right, left.
@@ -26,23 +28,29 @@ bool initialize() {
     std::vector<ModelPart> chestParts = parts;
     chestParts.push_back(ModelPart{{0, 7, -7}, {-6, -4, -6}, {6, 4, 6}, 0, 76}); // chest
     chestParts.push_back(ModelPart{{0, 13, -7}, {-6, -2, -6}, {6, 2, 6}, 0, 59}); // lid
-    chestModel = std::make_unique<SkinModel>("assets/textures/entity/chest_boat/oak.png",
-                                             std::move(chestParts), 1.0f / 16.0f);
-    if (!chestModel->isValid()) {
-        std::cerr << "Could not load chest boat entity texture\n";
-        chestModel.reset();
+    bool complete = true;
+    const auto load = [&](const std::string& path, const std::vector<ModelPart>& boxes) {
+        auto skin = std::make_unique<SkinModel>(path, boxes, 1.0f / 16.0f);
+        if (!skin->isValid()) {
+            std::cerr << "Could not load boat entity texture '" << path << "'\n";
+            skin.reset();
+            complete = false;
+        }
+        return skin;
+    };
+    for (std::size_t i = 0; i < BoatTypes.size(); ++i) {
+        const std::string file = std::string(BoatTypes[i].file) + ".png";
+        models[i] = load("assets/textures/entity/boat/" + file, parts);
+        if (BoatTypes[i].chestBoat != CraftItem::None)
+            chestModels[i] = load("assets/textures/entity/chest_boat/" + file, chestParts);
     }
-    model = std::make_unique<SkinModel>("assets/textures/entity/boat/oak.png", std::move(parts),
-                                        1.0f / 16.0f);
-    if (!model->isValid()) {
-        std::cerr << "Could not load boat entity texture\n";
-        model.reset();
-    }
-    return model != nullptr;
+    return complete;
 }
 void shutdown() {
-    model.reset();
-    chestModel.reset();
+    for (auto& skin : models)
+        skin.reset();
+    for (auto& skin : chestModels)
+        skin.reset();
 }
 } // namespace BoatModel
 
@@ -55,7 +63,8 @@ void Boat::onHurt(bool died) {
     if (died) {
         pendingDrops.push_back(
             ItemStack{Block::Air, 1, ToolType::None, 0,
-                      hasChest ? CraftItem::OakChestBoat : CraftItem::OakBoat});
+                      hasChest ? BoatTypes[static_cast<std::size_t>(wood)].chestBoat
+                               : BoatTypes[static_cast<std::size_t>(wood)].boat});
         for (const ItemStack& stack : cargo.slots)
             if (!stack.empty())
                 pendingDrops.push_back(stack);
@@ -122,7 +131,8 @@ void Boat::update(World& world, Vec3, float deltaTime) {
 }
 
 void Boat::draw(GLuint shaderProgram) const {
-    const SkinModel* skin = hasChest ? BoatModel::chestModel.get() : BoatModel::model.get();
+    const auto& skins = hasChest ? BoatModel::chestModels : BoatModel::models;
+    const SkinModel* skin = skins[static_cast<std::size_t>(wood)].get();
     if (!skin)
         return;
     constexpr std::array<float, 7> angles{90.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f};

@@ -19,13 +19,14 @@ constexpr std::uint32_t PreviousFileVersion = 3;
 constexpr std::uint32_t BlockIdFileVersion = 4;
 constexpr std::uint32_t ItemFileVersion = 5;
 constexpr std::uint32_t PreviousEnchantFileVersion = 6;   // REDSTONE_TRIDENT_RIPTIDE
-constexpr std::uint32_t FileVersion = 7;
+constexpr std::uint32_t ByteItemFileVersion = 7; // CraftItem saved in one byte
+constexpr std::uint32_t FileVersion = 8;
 constexpr std::size_t HeaderSize = 8 + 4 + 4;
 constexpr std::size_t LegacyItemBytes = 12;
 constexpr std::size_t EnchantItemBytes = 14;
 constexpr std::size_t PreviousItemBytes = 15;
 constexpr std::size_t BlockIdItemBytes = 16;
-constexpr std::size_t ItemBytes = BlockIdItemBytes + SavedEnchantmentSlots; /* REDSTONE_TRIDENT_RIPTIDE */
+constexpr std::size_t ItemBytes = BlockIdItemBytes + SavedEnchantmentSlots + 1; // two-byte CraftItem
 constexpr std::size_t EntryPrefixBytes = 12;
 constexpr std::size_t LegacyEntryBytes = EntryPrefixBytes + ChestSlotCount * LegacyItemBytes;
 constexpr std::size_t EntryBytes = EntryPrefixBytes + ChestSlotCount * ItemBytes;
@@ -90,7 +91,7 @@ void appendItem(std::vector<unsigned char>& data, const ItemStack& item) {
     append32(data, static_cast<std::uint32_t>(item.count));
     data.push_back(static_cast<unsigned char>(item.tool));
     append32(data, static_cast<std::uint32_t>(item.durability));
-    data.push_back(static_cast<unsigned char>(item.craftItem));
+    append16(data, static_cast<std::uint16_t>(item.craftItem));
     data.push_back(static_cast<unsigned char>(item.armor));
     data.push_back(item.unbreakingLevel);
     data.push_back(item.mending ? 1U : 0U);
@@ -122,7 +123,16 @@ bool readItem(const std::vector<unsigned char>& data, std::size_t& offset, std::
         return false;
     }
     item.durability = static_cast<int>(durability);
-    item.craftItem = static_cast<CraftItem>(data[offset++]);
+    if (version >= FileVersion) {
+        std::uint16_t id = 0;
+        if (!read16(data, offset, id))
+            return false;
+        item.craftItem = static_cast<CraftItem>(id);
+    } else {
+        if (offset >= data.size())
+            return false;
+        item.craftItem = static_cast<CraftItem>(data[offset++]);
+    }
     item.armor = static_cast<ArmorType>(data[offset++]);
     if (version >= EnchantFileVersion) {
         if (offset + 2 > data.size() || data[offset + 1] > 1U)
@@ -497,7 +507,7 @@ bool loadChests(const std::filesystem::path& worldDirectory, ChestManager& chest
         (version != LegacyFileVersion && version != EnchantFileVersion &&
          version != PreviousFileVersion && version != BlockIdFileVersion &&
          version != ItemFileVersion && version != PreviousEnchantFileVersion &&
-         version != FileVersion) || /* REDSTONE_TRIDENT_RIPTIDE */
+         version != ByteItemFileVersion && version != FileVersion) ||
         count > MaximumChests ||
         (version == ItemFileVersion || version == PreviousEnchantFileVersion
              ? legacyEnchantBytes(version, bytes.size(), count) == NoEnchantBytes
@@ -506,7 +516,8 @@ bool loadChests(const std::filesystem::path& worldDirectory, ChestManager& chest
                                     : version == EnchantFileVersion  ? EnchantEntryBytes
                                     : version == PreviousFileVersion ? PreviousEntryBytes
                                     : version == BlockIdFileVersion  ? BlockIdEntryBytes
-                                                                     : CrafterEntryBytes))) { /* REDSTONE_TRIDENT_RIPTIDE */
+                                                                     : version == ByteItemFileVersion ? CrafterEntryBytes - ChestSlotCount
+                                                                     : CrafterEntryBytes))) {
         error = "Unsupported or damaged chest file";
         return false;
     }

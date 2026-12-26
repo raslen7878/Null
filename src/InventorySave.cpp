@@ -23,7 +23,8 @@ constexpr std::uint32_t EnchantVersion = 6;
 constexpr std::uint32_t PreviousCurrentVersion = 7;
 constexpr std::uint32_t BlockIdVersion = 8;
 constexpr std::uint32_t PreviousEnchantVersion = 9;   // REDSTONE_TRIDENT_RIPTIDE: 7 / 11 / 13 enchantment bytes per item
-constexpr std::uint32_t CurrentVersion = 10;   // REDSTONE_TRIDENT_RIPTIDE: SavedEnchantmentSlots bytes
+constexpr std::uint32_t ByteItemVersion = 10; // CraftItem saved in one byte
+constexpr std::uint32_t CurrentVersion = 11;    // CraftItem saved in two bytes   // REDSTONE_TRIDENT_RIPTIDE: SavedEnchantmentSlots bytes
 
 constexpr std::size_t HeaderSize = 8 + 4 + 4;
 constexpr std::size_t LegacyItemSize = 5;
@@ -33,7 +34,7 @@ constexpr std::size_t LegacyCurrentItemSize = 12;
 constexpr std::size_t EnchantItemSize = 14;
 constexpr std::size_t PreviousCurrentItemSize = 15;
 constexpr std::size_t BlockIdItemSize = 16;
-constexpr std::size_t CurrentItemSize = BlockIdItemSize + SavedEnchantmentSlots; /* REDSTONE_TRIDENT_RIPTIDE */
+constexpr std::size_t CurrentItemSize = BlockIdItemSize + SavedEnchantmentSlots + 1; // two-byte CraftItem
 
 constexpr std::size_t LegacySize =
     HeaderSize + Inventory::SlotCount * LegacyItemSize + LegacyItemSize;
@@ -107,7 +108,7 @@ void appendItem(std::vector<unsigned char>& data, const ItemStack& item) {
     append32(data, static_cast<std::uint32_t>(item.count));
     data.push_back(static_cast<unsigned char>(item.tool));
     append32(data, static_cast<std::uint32_t>(item.durability));
-    data.push_back(static_cast<unsigned char>(item.craftItem));
+    append16(data, static_cast<std::uint16_t>(item.craftItem));
     data.push_back(static_cast<unsigned char>(item.armor));
     data.push_back(item.unbreakingLevel);
     data.push_back(item.mending ? 1U : 0U);
@@ -165,7 +166,16 @@ bool readItem(const std::vector<unsigned char>& data, std::size_t& offset, std::
             return false;
         }
 
-        item.craftItem = static_cast<CraftItem>(data[offset++]);
+        if (version >= CurrentVersion) {
+            std::uint16_t id = 0;
+            if (!read16(data, offset, id))
+                return false;
+            item.craftItem = static_cast<CraftItem>(id);
+        } else {
+            if (offset >= data.size())
+                return false;
+            item.craftItem = static_cast<CraftItem>(data[offset++]);
+        }
     }
 
     if (version >= ArmorVersion) {
@@ -293,6 +303,8 @@ bool validFileSizeForVersion(std::uint32_t version, std::size_t size) {
         return size == BlockIdSize;
     case PreviousEnchantVersion:   // REDSTONE_TRIDENT_RIPTIDE
         return previousEnchantBytes(size) != NoEnchantBytes;
+    case ByteItemVersion: // one byte less in each of the slots, the cursor and the armour
+        return size == CurrentSize - (Inventory::SlotCount + 1 + ArmorSlotCount);
     case CurrentVersion:
         return size == CurrentSize;
     default:
@@ -423,8 +435,8 @@ bool loadInventory(const std::filesystem::path& worldDirectory, Inventory& inven
 
     const auto size = static_cast<std::size_t>(fileSize);
 
-    if (size != LegacySize && size != ToolSize && size != V3Size && size != LegacyCurrentSize &&
-        size != EnchantSize && size != CurrentSize) {
+    // Coarse bound only: validFileSizeForVersion checks the exact size after reading the version.
+    if (size < LegacySize || size > CurrentSize) {
         error = "Invalid inventory file size";
         return false;
     }

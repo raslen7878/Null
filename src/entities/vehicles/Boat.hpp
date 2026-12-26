@@ -21,6 +21,7 @@ class Boat final : public Entity {
     }
     void onHurt(bool died) override;
     bool hasChest{false};
+    int wood{0}; // index into BoatTypes
     ChestState cargo{};
     // throttle: +1 forward, -1 backward. turn: +1 right, -1 left.
     void setRiderInput(float throttleInput, float turnInput) {

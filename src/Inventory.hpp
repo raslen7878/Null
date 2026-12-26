@@ -102,7 +102,7 @@ inline ArmorSlot armorSlotFor(ArmorType type) {
         return ArmorSlot::Leggings;
     return ArmorSlot::Boots;
 }
-enum class CraftItem : unsigned char {
+enum class CraftItem : std::uint16_t {
     None = 0,
     WoodenPlanks = 1,
     Stick = 2,
@@ -355,7 +355,25 @@ enum class CraftItem : unsigned char {
     // BANNER_PATTERN_ITEMS: ten items, the order of BannerPatternItemFiles
     BannerPatternFirst = 239,
     BannerPatternLast = 248,
-    Count = 249
+    SpruceBoat = 249,
+    BirchBoat = 250,
+    JungleBoat = 251,
+    AcaciaBoat = 252,
+    DarkOakBoat = 253,
+    MangroveBoat = 254,
+    CherryBoat = 255,
+    PaleOakBoat = 256,
+    PoplarBoat = 257,
+    SpruceChestBoat = 258,
+    BirchChestBoat = 259,
+    JungleChestBoat = 260,
+    AcaciaChestBoat = 261,
+    DarkOakChestBoat = 262,
+    MangroveChestBoat = 263,
+    CherryChestBoat = 264,
+    PaleOakChestBoat = 265,
+    PoplarChestBoat = 266,
+    Count = 267
 };
 
 inline bool isValidCraftItem(CraftItem item) {

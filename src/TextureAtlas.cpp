@@ -1,5 +1,6 @@
 #include "Inventory.hpp" // BANNER_PATTERN_ITEMS
 #include "TextureAtlas.hpp"
+#include "BoatTypes.hpp"
 #include "Chunk.hpp"
 #include "CompassIcon.hpp" // COMPASS
 #include "FenceIcons.hpp"  // WOOD_FENCE_ITEMS
@@ -1822,23 +1823,19 @@ bool patchUiAtlas(LoadedImage& atlas, const std::filesystem::path& directory) {
                            TextureAtlasLayout::UiColumns))
             std::cerr << "Could not add item texture '" << torchPath << "'\n";
     }
-    { // BOAT
-        LoadedImage boatIcon;
-        const auto boatPath = directory / "items" / "oak_boat.png";
-        if (!loadPngRgba(boatPath.string(), boatIcon) ||
-            !copyAtlasTile(atlas, boatIcon, static_cast<int>(UiTextureTile::Boat),
-                           TextureAtlasLayout::UiTileSize, TextureAtlasLayout::UiPadding,
-                           TextureAtlasLayout::UiColumns))
-            std::cerr << "Could not add boat item texture '" << boatPath << "'\n";
-    }
-    { // BOAT: with chest
-        LoadedImage icon;
-        const auto path = directory / "items" / "oak_chest_boat.png";
-        if (!loadPngRgba(path.string(), icon) ||
-            !copyAtlasTile(atlas, icon, static_cast<int>(UiTextureTile::ChestBoat),
-                           TextureAtlasLayout::UiTileSize, TextureAtlasLayout::UiPadding,
-                           TextureAtlasLayout::UiColumns))
-            std::cerr << "Could not add chest boat item texture '" << path << "'\n";
+    for (const BoatType& type : BoatTypes) { // BOAT
+        for (const CraftItem item : {type.boat, type.chestBoat}) {
+            if (item == CraftItem::None)
+                continue;
+            LoadedImage icon;
+            const auto path = directory / "items" /
+                              (std::string(type.file) +
+                               (item == type.boat ? "_boat.png" : "_chest_boat.png"));
+            if (!loadPngRgba(path.string(), icon) ||
+                !copyAtlasTile(atlas, icon, boatUiTile(item), TextureAtlasLayout::UiTileSize,
+                               TextureAtlasLayout::UiPadding, TextureAtlasLayout::UiColumns))
+                std::cerr << "Could not add boat item texture '" << path << "'\n";
+        }
     }
     {
         LoadedImage minecartIcon;

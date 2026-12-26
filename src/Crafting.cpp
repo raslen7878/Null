@@ -1,4 +1,5 @@
 #include "Crafting.hpp"
+#include "BoatTypes.hpp"
 
 #include <algorithm>
 #include <array>
@@ -4711,12 +4712,17 @@ const ShapedRecipeTable& shapedRecipeTable() {
         addExtraItem("Minecart with Chest", // CHEST_MINECART
                      {itemIngredient(CraftItem::Minecart), itemIngredient(CraftItem::Chest)}, 2, 1,
                      {{1, 2, 0, 0, 0, 0, 0, 0, 0}}, CraftItem::ChestMinecart, 1, true);
-        addExtraItem("Oak Boat", // BOAT: any planks
-                     {itemIngredient(CraftItem::WoodenPlanks)}, 3, 2,
-                     {{1, 0, 1, 1, 1, 1, 0, 0, 0}}, CraftItem::OakBoat, 1);
-        addExtraItem("Oak Boat with Chest",
-                     {itemIngredient(CraftItem::Chest), itemIngredient(CraftItem::OakBoat)}, 1, 2,
-                     {{1, 2, 0, 0, 0, 0, 0, 0, 0}}, CraftItem::OakChestBoat, 1, true);
+        for (const BoatType& type : BoatTypes) { // BOAT: five planks of one wood
+            RecipeIngredient planks = itemIngredient(type.planks);
+            planks.exact = true; // oak must not accept every kind of planks
+            addExtraItem(type.boatName, {planks}, 3, 2, {{1, 0, 1, 1, 1, 1, 0, 0, 0}}, type.boat,
+                         1, false);
+            if (type.chestBoat == CraftItem::None)
+                continue;
+            addExtraItem(type.chestBoatName,
+                         {itemIngredient(CraftItem::Chest), itemIngredient(type.boat)}, 1, 2,
+                         {{1, 2, 0, 0, 0, 0, 0, 0, 0}}, type.chestBoat, 1, true);
+        }
         addExtraItem("Sugar from Honey", {itemIngredient(CraftItem::HoneyBottle)}, 1, 1,
                      {{1, 0, 0, 0, 0, 0, 0, 0, 0}}, CraftItem::Sugar, 3, true);
         addExtraItem("Melon Seeds", {itemIngredient(CraftItem::MelonSlice)}, 1, 1, // MELON_STEMS

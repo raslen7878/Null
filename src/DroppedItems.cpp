@@ -1,3 +1,4 @@
+#include "BoatTypes.hpp"
 #include "BellShape.hpp"
 #include "BannerShape.hpp"
 #include "DroppedItems.hpp"
@@ -28,7 +29,8 @@ constexpr std::uint32_t PreviousVersion = 4;
 constexpr std::uint32_t DimensionVersion = 5;
 constexpr std::uint32_t LegacyEnchantVersion = 6;   // REDSTONE_TRIDENT_ENCHANTS: 7 (or 11) enchantment bytes
 constexpr std::uint32_t PreviousEnchantVersion = 7;   // REDSTONE_TRIDENT_RIPTIDE: 13 enchantment bytes
-constexpr std::uint32_t Version = 8;   // REDSTONE_TRIDENT_RIPTIDE: SavedEnchantmentSlots bytes
+constexpr std::uint32_t ByteItemVersion = 8; // CraftItem saved in one byte
+constexpr std::uint32_t Version = 9;   // REDSTONE_TRIDENT_RIPTIDE: SavedEnchantmentSlots bytes
 constexpr std::uint32_t MaximumSavedItems = 100000;
 constexpr float ItemHalfSize = 0.16f;
 constexpr float ItemHalfHeight = 0.16f;
@@ -178,10 +180,46 @@ int craftItemTile(CraftItem item) {
         return static_cast<int>(UiTextureTile::EnderPearl); // REDSTONE_ENDER_PEARL
     case CraftItem::ChestMinecart:                          // CHEST_MINECART
         return 320;
-    case CraftItem::OakChestBoat:
-            return static_cast<int>(UiTextureTile::ChestBoat);
-        case CraftItem::OakBoat: // BOAT
-            return static_cast<int>(UiTextureTile::Boat);
+    case CraftItem::OakBoat:
+            return boatUiTile(CraftItem::OakBoat);
+        case CraftItem::OakChestBoat:
+            return boatUiTile(CraftItem::OakChestBoat);
+        case CraftItem::SpruceBoat:
+            return boatUiTile(CraftItem::SpruceBoat);
+        case CraftItem::SpruceChestBoat:
+            return boatUiTile(CraftItem::SpruceChestBoat);
+        case CraftItem::BirchBoat:
+            return boatUiTile(CraftItem::BirchBoat);
+        case CraftItem::BirchChestBoat:
+            return boatUiTile(CraftItem::BirchChestBoat);
+        case CraftItem::JungleBoat:
+            return boatUiTile(CraftItem::JungleBoat);
+        case CraftItem::JungleChestBoat:
+            return boatUiTile(CraftItem::JungleChestBoat);
+        case CraftItem::AcaciaBoat:
+            return boatUiTile(CraftItem::AcaciaBoat);
+        case CraftItem::AcaciaChestBoat:
+            return boatUiTile(CraftItem::AcaciaChestBoat);
+        case CraftItem::DarkOakBoat:
+            return boatUiTile(CraftItem::DarkOakBoat);
+        case CraftItem::DarkOakChestBoat:
+            return boatUiTile(CraftItem::DarkOakChestBoat);
+        case CraftItem::MangroveBoat:
+            return boatUiTile(CraftItem::MangroveBoat);
+        case CraftItem::MangroveChestBoat:
+            return boatUiTile(CraftItem::MangroveChestBoat);
+        case CraftItem::CherryBoat:
+            return boatUiTile(CraftItem::CherryBoat);
+        case CraftItem::CherryChestBoat:
+            return boatUiTile(CraftItem::CherryChestBoat);
+        case CraftItem::PaleOakBoat:
+            return boatUiTile(CraftItem::PaleOakBoat);
+        case CraftItem::PaleOakChestBoat:
+            return boatUiTile(CraftItem::PaleOakChestBoat);
+        case CraftItem::PoplarBoat:
+            return boatUiTile(CraftItem::PoplarBoat);
+        case CraftItem::PoplarChestBoat:
+            return boatUiTile(CraftItem::PoplarChestBoat);
         case CraftItem::Minecart:
         return static_cast<int>(UiTextureTile::MinecartIcon); // RAILS
     case CraftItem::DriedKelp:
@@ -2907,7 +2945,7 @@ bool saveDroppedItems(const std::filesystem::path& worldDirectory,
             return false;
         }
         append16(bytes, static_cast<std::uint16_t>(item.type));
-        bytes.push_back(static_cast<std::uint8_t>(item.craftItem));
+        append16(bytes, static_cast<std::uint16_t>(item.craftItem));
         bytes.push_back(static_cast<std::uint8_t>(item.tool));
         bytes.push_back(static_cast<std::uint8_t>(item.armor));
         append32(bytes, static_cast<std::uint32_t>(item.count));
@@ -2995,7 +3033,7 @@ bool loadDroppedItems(const std::filesystem::path& worldDirectory, std::vector<D
     std::uint32_t count = 0;
     if (!read32(bytes, offset, version) || !read32(bytes, offset, count) ||
         (version != 1U && version != 2U && version != 3U && version != PreviousVersion &&
-         version != DimensionVersion && version != LegacyEnchantVersion && version != PreviousEnchantVersion && version != Version) /* REDSTONE_TRIDENT_ENCHANTS */ ||
+         version != DimensionVersion && version != LegacyEnchantVersion && version != PreviousEnchantVersion && version != ByteItemVersion && version != Version) /* REDSTONE_TRIDENT_ENCHANTS */ ||
         count > MaximumSavedItems ||
         bytes.size() != 16U + static_cast<std::size_t>(count) * (version == 1U                ? 34U
                                                                  : version == 2U              ? 35U
@@ -3006,7 +3044,8 @@ bool loadDroppedItems(const std::filesystem::path& worldDirectory, std::vector<D
                                                                      : version == LegacyEnchantVersion
                                                                            ? (bytes.size() == 16U + static_cast<std::size_t>(count) * 57U ? 57U : 53U)
                                                                            : version == PreviousEnchantVersion ? 46U + 13U
-                                                                           : 46U + static_cast<unsigned>(SavedEnchantmentSlots))) /* REDSTONE_TRIDENT_RIPTIDE */ { /* REDSTONE_TRIDENT_ENCHANTS */
+                                                                           : version == ByteItemVersion ? 46U + static_cast<unsigned>(SavedEnchantmentSlots)
+                                                                           : 47U + static_cast<unsigned>(SavedEnchantmentSlots))) /* REDSTONE_TRIDENT_RIPTIDE */ { /* REDSTONE_TRIDENT_ENCHANTS */
         error = "Unsupported dropped-item save version or count";
         return false;
     }
@@ -3031,7 +3070,16 @@ bool loadDroppedItems(const std::filesystem::path& worldDirectory, std::vector<D
                 error = "Truncated dropped-item craft type";
                 return false;
             }
-            item.craftItem = static_cast<CraftItem>(bytes[offset++]);
+            if (version >= Version) {
+                std::uint16_t id = 0;
+                if (!read16(bytes, offset, id)) {
+                    error = "Truncated dropped-item craft type";
+                    return false;
+                }
+                item.craftItem = static_cast<CraftItem>(id);
+            } else {
+                item.craftItem = static_cast<CraftItem>(bytes[offset++]);
+            }
         }
         std::uint32_t itemCount = 0;
         if (version >= 3U) {
@@ -3086,7 +3134,7 @@ bool loadDroppedItems(const std::filesystem::path& worldDirectory, std::vector<D
         }
         if (version >= LegacyEnchantVersion) { // REDSTONE_TRIDENT_ENCHANTS
             const std::size_t savedEnchantments =
-                version == Version ? SavedEnchantmentSlots
+                version >= ByteItemVersion ? SavedEnchantmentSlots
                                    : version == PreviousEnchantVersion ? 13U
                                    : (bytes.size() == 16U + static_cast<std::size_t>(count) * 57U ? 11U : 7U);
             if (offset + savedEnchantments > bytes.size()) {

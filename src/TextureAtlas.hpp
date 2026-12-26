@@ -352,8 +352,8 @@ enum class UiTextureTile : int {
     Clock,
     BannerPatternItem, // BANNER_PATTERN_ITEMS: ten tiles, 346..355
     BannerPatternItemLast = BannerPatternItem + 9,
-    ChestBoat = 1360,
-    Boat = 1361, // BOAT: the last UI slot
+    FirstBoat = 1342, // BOAT: tiles 1342..1361, see BoatTypes.hpp
+    Boat = 1361,
 };
 
 // BOW_ANIM: which picture the bow in the hand shows: 0 = at rest, 1..3 = being drawn.

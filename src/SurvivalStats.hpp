@@ -1,8 +1,10 @@
 #pragma once
 
+#include <cstdint>
+
 #include "Inventory.hpp"
 
-enum class CraftItem : unsigned char;
+enum class CraftItem : std::uint16_t;
 
 struct SurvivalTickResult {
     bool healed{false};
