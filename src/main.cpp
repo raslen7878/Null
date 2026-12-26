@@ -156,6 +156,7 @@ template <class Animal> bool animalIsBaby(const Animal&, long) {
 #include "entities/mobs/passive/wolf/WolfModel.hpp"
 #include "entities/vehicles/Minecart.hpp" // RAILS
 #include "entities/vehicles/Boat.hpp" // BOAT
+#include "entities/vehicles/VehicleSave.hpp"
 #include "BoatTypes.hpp"
 #include <unordered_map>                  // MOB_POOF
 #include <unordered_set>                  // SPIDER_LOOT
@@ -2696,6 +2697,18 @@ int main() {
         }
     }
     float villagerAutosaveSeconds = 0.0f;
+    bool vehiclesLoaded = false; // a damaged file is kept, never overwritten
+    {
+        std::string vehicleError;
+        vehiclesLoaded = loadVehicles(worldDirectory, entityManager, vehicleError);
+        if (!vehiclesLoaded)
+            std::cerr << "Could not load vehicles: " << vehicleError << '\n';
+    }
+    const auto storeVehicles = [&]() {
+        std::string vehicleError;
+        if (vehiclesLoaded && !saveVehicles(worldDirectory, entityManager, vehicleError))
+            std::cerr << "Could not save vehicles: " << vehicleError << '\n';
+    };
 
     while (!glfwWindowShouldClose(window)) {
         const double now = glfwGetTime();
@@ -4996,6 +5009,7 @@ int main() {
         if ((villagerAutosaveSeconds += deltaTime) >= 300.0f) {
             villagerAutosaveSeconds = 0.0f;
             std::string villagerError;
+            storeVehicles();
             if (!villagerStore.save(worldDirectory, entityManager, villagerError)) {
                 std::cerr << "Could not save villagers: " << villagerError << '\n';
             }
@@ -14310,6 +14324,7 @@ int main() {
     }
     outline.clear();
     signRenderer.clear(); // WOOD_SIGN_TEXT
+    storeVehicles();
     { // VILLAGER-SAVE
         std::string villagerError;
         if (!villagerStore.save(worldDirectory, entityManager, villagerError)) {
