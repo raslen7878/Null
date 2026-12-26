@@ -1627,7 +1627,7 @@ void InventoryUI::addCraftItemIcon(float x, float y, float size, CraftItem item,
                || item == CraftItem::PufferfishBucket                           // FISH_BUCKET
                || item == CraftItem::TropicalFishBucket                         // FISH_BUCKET
                || item == CraftItem::AxolotlBucket                              // AXOLOTL_BUCKET
-               || item == CraftItem::ArmadilloScute || item == CraftItem::Paper || item == CraftItem::RabbitHide || item == CraftItem::PumpkinPie || item == CraftItem::RabbitStew || item == CraftItem::Clock // CARTOGRAPHY_TABLE
+               || item == CraftItem::ArmadilloScute || item == CraftItem::Paper || item == CraftItem::RabbitHide || item == CraftItem::PumpkinPie || item == CraftItem::RabbitStew || item == CraftItem::Clock || isBannerPatternItem(item) // CARTOGRAPHY_TABLE
                || item == CraftItem::Compass                                    // MAPS
                || item == CraftItem::EmptyMap                                   // MAPS
                || item == CraftItem::FilledMap                                  // MAPS
@@ -1710,6 +1710,9 @@ void InventoryUI::addCraftItemIcon(float x, float y, float size, CraftItem item,
             : item == CraftItem::PumpkinPie ? UiTextureTile::PumpkinPie
             : item == CraftItem::RabbitStew ? UiTextureTile::RabbitStew
             : item == CraftItem::Clock ? UiTextureTile::Clock
+            : isBannerPatternItem(item) // BANNER_PATTERN_ITEMS
+                ? static_cast<UiTextureTile>(static_cast<int>(UiTextureTile::BannerPatternItem) +
+                                             bannerPatternItemIndex(item))
             : item == CraftItem::Paper          ? UiTextureTile::Paper // CARTOGRAPHY_TABLE
             : item == CraftItem::Compass      ? static_cast<UiTextureTile>(compassUiTile()) // MAPS
             : item == CraftItem::EmptyMap     ? UiTextureTile::EmptyMap                     // MAPS
@@ -4518,6 +4521,8 @@ static Rect loomSlotRect(const Layout& layout, int index) {
         return guiRect(layout, 32.0f, 25.0f, 18.0f, 18.0f);
     if (index == 2)
         return guiRect(layout, 142.0f, 56.0f, 18.0f, 18.0f);
+    if (index == 19) // the pattern item
+        return guiRect(layout, 22.0f, 44.0f, 18.0f, 18.0f);
     const int button = index - 3; // a 4x4 window on the list of patterns
     return guiRect(layout, 60.0f + 14.0f * static_cast<float>(button % 4),
                    13.0f + 14.0f * static_cast<float>(button / 4), 14.0f, 14.0f);
@@ -4555,7 +4560,7 @@ int InventoryUI::loomSlotAt(int width, int height, double cursorX, double cursor
     if (width <= 0 || height <= 0)
         return -1;
     const Layout layout = makeLayout(width, height, false);
-    for (int index = 0; index < 3 + 16; ++index) {
+    for (int index = 0; index < 3 + 17; ++index) {
         if (loomSlotRect(layout, index)
                 .contains(static_cast<float>(cursorX), static_cast<float>(cursorY)))
             return index;
@@ -4585,7 +4590,7 @@ void InventoryUI::drawLoom(int width, int height, const Inventory& inventory,
     const int hoverTable = loomSlotAt(width, height, cursorX, cursorY);
     const ItemStack& banner = state.slots[0];
     const ItemStack& dye = state.slots[1];
-    const LoomOffer offer = makeLoomOffer(banner, dye, pattern);
+    const LoomOffer offer = makeLoomOffer(banner, dye, pattern, state.slots[2]);
 
     addQuad(0.0f, 0.0f, static_cast<float>(width), static_cast<float>(height), 0.06f, 0.06f, 0.06f,
             0.72f, false);
@@ -4642,7 +4647,7 @@ void InventoryUI::drawLoom(int width, int height, const Inventory& inventory,
             const Rect r = hotbarSlotRect(layout, column);
             addInsetSlot(r.x, r.y, slotBox);
         }
-        for (int index = 0; index < 3; ++index) {
+        for (int index : {0, 1, 2, 19}) {
             const Rect r = loomSlotRect(layout, index);
             addInsetSlot(r.x, r.y, slotBox);
         }
@@ -4664,11 +4669,13 @@ void InventoryUI::drawLoom(int width, int height, const Inventory& inventory,
         loomSprite(5, 13.0f, 26.0f);
     if (dye.empty())
         loomSprite(6, 33.0f, 26.0f);
-    loomSprite(7, 23.0f, 45.0f);
+    const ItemStack& patternItem = state.slots[2];
+    if (patternItem.empty())
+        loomSprite(7, 23.0f, 45.0f);
     // as in Minecraft, the patterns appear once there is a banner and a dye
     const bool showPatterns = loomIsBanner(banner) && loomIsDye(dye) &&
                               bannerItemLayers(banner.type).size() < BannerMaxLayers;
-    const std::vector<int> available = bannerAvailablePatterns();
+    const std::vector<int> available = loomPatterns(patternItem);
     const int count = static_cast<int>(available.size());
     const int lastRow = std::max(0, (count + 3) / 4 - 4);
     const int first = 4 * std::clamp(scrollRow, 0, lastRow);
@@ -4680,7 +4687,8 @@ void InventoryUI::drawLoom(int width, int height, const Inventory& inventory,
         loomSprite(4, 119.0f, 13.0f);
     for (int index = 0; index < shown; ++index) {
         const Rect r = loomSlotRect(layout, 3 + index);
-        const int state = available[static_cast<std::size_t>(first + index)] == pattern ? 2 : hoverTable == 3 + index ? 3 : 1;
+        const int state = available[static_cast<std::size_t>(first + index)] == pattern ||
+                                  loomIsPatternItem(patternItem) ? 2 : hoverTable == 3 + index ? 3 : 1;
         if (loomTextures[state] != 0) {
             drawVertices(width, height, uiAtlas);
             vertices.clear();
@@ -4705,7 +4713,7 @@ void InventoryUI::drawLoom(int width, int height, const Inventory& inventory,
                 : hotbarSlotRect(layout, hoverSlot - static_cast<int>(Inventory::MainSlotCount));
         addSlotHover(r.x, r.y, slotBox);
     }
-    if (hoverTable >= 0 && hoverTable < 3) {
+    if ((hoverTable >= 0 && hoverTable < 3) || hoverTable == 19) {
         const Rect r = loomSlotRect(layout, hoverTable);
         addSlotHover(r.x, r.y, slotBox);
     }
@@ -4734,6 +4742,7 @@ void InventoryUI::drawLoom(int width, int height, const Inventory& inventory,
                  inventory.slot(Inventory::MainSlotCount + static_cast<std::size_t>(column)));
     drawItem(loomSlotRect(layout, 0), banner);
     drawItem(loomSlotRect(layout, 1), dye);
+    drawItem(loomSlotRect(layout, 19), patternItem);
     // each button: the pattern on the banner's colour, in the dye's colour
     const int cloth = showPatterns ? bannerColor(banner.type) : 0;
     const int paint = showPatterns ? static_cast<int>(dyeColorOf(dye.craftItem)) : 15;

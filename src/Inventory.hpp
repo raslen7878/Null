@@ -352,14 +352,35 @@ enum class CraftItem : unsigned char {
     Clock = 236,
     OakBoat = 237, // BOAT
     OakChestBoat = 238,
-    Count = 239
+    // BANNER_PATTERN_ITEMS: ten items, the order of BannerPatternItemFiles
+    BannerPatternFirst = 239,
+    BannerPatternLast = 248,
+    Count = 249
 };
 
 inline bool isValidCraftItem(CraftItem item) {
     return item >= CraftItem::WoodenPlanks && item < CraftItem::Count;
 }
 
+// BANNER_PATTERN_ITEMS
+inline constexpr int BannerPatternItemCount = 10;
+inline bool isBannerPatternItem(CraftItem item) {
+    return item >= CraftItem::BannerPatternFirst && item <= CraftItem::BannerPatternLast;
+}
+inline int bannerPatternItemIndex(CraftItem item) {
+    return static_cast<int>(item) - static_cast<int>(CraftItem::BannerPatternFirst);
+}
+inline CraftItem bannerPatternItem(int index) {
+    return static_cast<CraftItem>(static_cast<int>(CraftItem::BannerPatternFirst) + index);
+}
+// textures/items/<name>_banner_pattern.png
+inline constexpr const char* BannerPatternItemFiles[BannerPatternItemCount] = {
+    "creeper", "skull", "flower",        "mojang",           "globe",
+    "piglin",  "flow",  "guster",        "field_masoned",    "bordure_indented"};
+
 inline int craftItemStackLimit(CraftItem item) {
+    if (isBannerPatternItem(item))
+        return 1;
     if (item == CraftItem::EnderPearl)
         return 16; // REDSTONE_ENDER_PEARL
     if (item == CraftItem::HoneyBottle)

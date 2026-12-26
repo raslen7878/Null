@@ -11,7 +11,7 @@ import check_block_icons as block_icons  # noqa: E402
 
 ICON_DIR = ROOT / "assets" / "textures" / "block_icons"
 OUTPUT = ROOT / "src" / "BlockIconMap.hpp"
-FIRST_ICON_TILE = 346  # four villager items use tiles 342..345.
+FIRST_ICON_TILE = 356  # villager and banner pattern items use 342..355.
 SHAPED_HEADER = ROOT / "src" / "ShapedBlocks.hpp"
 
 

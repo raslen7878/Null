@@ -34,6 +34,8 @@ constexpr float ItemHalfSize = 0.16f;
 constexpr float ItemHalfHeight = 0.16f;
 
 int craftItemTile(CraftItem item) {
+    if (isBannerPatternItem(item)) // BANNER_PATTERN_ITEMS
+        return static_cast<int>(UiTextureTile::BannerPatternItem) + bannerPatternItemIndex(item);
     switch (item) {
     case CraftItem::WoodenPlanks:
         return static_cast<int>(UiTextureTile::WoodenPlanks);

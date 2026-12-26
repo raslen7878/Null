@@ -2606,6 +2606,16 @@ const char* craftItemDisplayName(CraftItem item) {
         return "Rabbit Stew";
     case CraftItem::Clock:
         return "Clock";
+    case static_cast<CraftItem>(239): return "Creeper Banner Pattern"; // BANNER_PATTERN_ITEMS
+    case static_cast<CraftItem>(240): return "Skull Banner Pattern";
+    case static_cast<CraftItem>(241): return "Flower Banner Pattern";
+    case static_cast<CraftItem>(242): return "Thing Banner Pattern";
+    case static_cast<CraftItem>(243): return "Globe Banner Pattern";
+    case static_cast<CraftItem>(244): return "Snout Banner Pattern";
+    case static_cast<CraftItem>(245): return "Flow Banner Pattern";
+    case static_cast<CraftItem>(246): return "Guster Banner Pattern";
+    case static_cast<CraftItem>(247): return "Field Masoned Banner Pattern";
+    case static_cast<CraftItem>(248): return "Bordure Indented Banner Pattern";
     case CraftItem::Paper:
         return "Paper"; // CARTOGRAPHY_TABLE
     case CraftItem::Compass:

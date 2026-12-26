@@ -1,0 +1,446 @@
+diff --git a/assets/textures/generate_atlas.py b/assets/textures/generate_atlas.py
+index 2d4cb30..11286d1 100644
+--- a/assets/textures/generate_atlas.py
++++ b/assets/textures/generate_atlas.py
+@@ -16,7 +16,7 @@ BLOCK_COLUMNS = 6
+ BLOCK_ROWS = 136   # NETHER_WART: tiles through 752
+ UI_COLUMNS = 6
+ UI_ROWS = 227  # 342 built-in tiles plus up to 1020 block_icons tiles
+-BLOCK_ICON_FIRST_UI_TILE = 346
++BLOCK_ICON_FIRST_UI_TILE = 356
+ PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+ 
+ BLOCK_TILES = (
+diff --git a/assets/textures/generate_block_icon_map b/assets/textures/generate_block_icon_map
+index cb871fa..ba60d1f 100755
+--- a/assets/textures/generate_block_icon_map
++++ b/assets/textures/generate_block_icon_map
+@@ -11,7 +11,7 @@ import check_block_icons as block_icons  # noqa: E402
+ 
+ ICON_DIR = ROOT / "assets" / "textures" / "block_icons"
+ OUTPUT = ROOT / "src" / "BlockIconMap.hpp"
+-FIRST_ICON_TILE = 346  # four villager items use tiles 342..345.
++FIRST_ICON_TILE = 356  # villager and banner pattern items use 342..355.
+ SHAPED_HEADER = ROOT / "src" / "ShapedBlocks.hpp"
+ 
+ 
+diff --git a/src/BannerPatterns.hpp b/src/BannerPatterns.hpp
+index 1a27432..4808829 100644
+--- a/src/BannerPatterns.hpp
++++ b/src/BannerPatterns.hpp
+@@ -16,7 +16,7 @@ struct BannerLayer {
+ };
+ 
+ // Saved banners store these numbers: add new patterns at the end only.
+-inline constexpr int BannerPatternCount = 34;
++inline constexpr int BannerPatternCount = 42;
+ inline constexpr std::size_t BannerMaxLayers = 6;
+ inline constexpr const char* BannerPatternNames[BannerPatternCount] = {
+     "Top stripe",
+@@ -52,7 +52,8 @@ inline constexpr const char* BannerPatternNames[BannerPatternCount] = {
+     "Curly border",
+     "Bricks",
+     "Gradient",
+-    "Gradient up"};
++    "Gradient up",
++    "Creeper", "Skull", "Flower", "Thing", "Globe", "Snout", "Flow", "Guster"};
+ // textures/entity/banner/<name>.png
+ inline constexpr const char* BannerPatternFiles[BannerPatternCount] = {
+     "stripe_top",
+@@ -88,7 +89,8 @@ inline constexpr const char* BannerPatternFiles[BannerPatternCount] = {
+     "curly_border",
+     "bricks",
+     "gradient",
+-    "gradient_up"};
++    "gradient_up",
++    "creeper", "skull", "flower", "mojang", "globe", "piglin", "flow", "guster"};
+ 
+ struct BannerRect {
+     float x0, y0, x1, y1; // fractions of the cloth; y from the bottom
+diff --git a/src/DroppedItems.cpp b/src/DroppedItems.cpp
+index 3a5c8a7..f951e8e 100644
+--- a/src/DroppedItems.cpp
++++ b/src/DroppedItems.cpp
+@@ -34,6 +34,8 @@ constexpr float ItemHalfSize = 0.16f;
+ constexpr float ItemHalfHeight = 0.16f;
+ 
+ int craftItemTile(CraftItem item) {
++    if (isBannerPatternItem(item)) // BANNER_PATTERN_ITEMS
++        return static_cast<int>(UiTextureTile::BannerPatternItem) + bannerPatternItemIndex(item);
+     switch (item) {
+     case CraftItem::WoodenPlanks:
+         return static_cast<int>(UiTextureTile::WoodenPlanks);
+diff --git a/src/HandRenderer.hpp b/src/HandRenderer.hpp
+index 1030802..dfa5aaf 100644
+--- a/src/HandRenderer.hpp
++++ b/src/HandRenderer.hpp
+@@ -534,6 +534,9 @@ class HandRenderer {
+             return -1;
+         }
+         if (stack.isCraftItem()) {
++            if (isBannerPatternItem(stack.craftItem)) // BANNER_PATTERN_ITEMS
++                return static_cast<int>(UiTextureTile::BannerPatternItem) +
++                       bannerPatternItemIndex(stack.craftItem);
+             switch (stack.craftItem) {
+             case CraftItem::WoodenPlanks:
+                 return static_cast<int>(UiTextureTile::WoodenPlanks);
+diff --git a/src/Inventory.cpp b/src/Inventory.cpp
+index 3a92cad..3df7bf9 100644
+--- a/src/Inventory.cpp
++++ b/src/Inventory.cpp
+@@ -2606,6 +2606,16 @@ const char* craftItemDisplayName(CraftItem item) {
+         return "Rabbit Stew";
+     case CraftItem::Clock:
+         return "Clock";
++    case static_cast<CraftItem>(239): return "Creeper Banner Pattern"; // BANNER_PATTERN_ITEMS
++    case static_cast<CraftItem>(240): return "Skull Banner Pattern";
++    case static_cast<CraftItem>(241): return "Flower Banner Pattern";
++    case static_cast<CraftItem>(242): return "Thing Banner Pattern";
++    case static_cast<CraftItem>(243): return "Globe Banner Pattern";
++    case static_cast<CraftItem>(244): return "Snout Banner Pattern";
++    case static_cast<CraftItem>(245): return "Flow Banner Pattern";
++    case static_cast<CraftItem>(246): return "Guster Banner Pattern";
++    case static_cast<CraftItem>(247): return "Field Masoned Banner Pattern";
++    case static_cast<CraftItem>(248): return "Bordure Indented Banner Pattern";
+     case CraftItem::Paper:
+         return "Paper"; // CARTOGRAPHY_TABLE
+     case CraftItem::Compass:
+diff --git a/src/Inventory.hpp b/src/Inventory.hpp
+index 5ad12d8..355eb8a 100644
+--- a/src/Inventory.hpp
++++ b/src/Inventory.hpp
+@@ -352,14 +352,35 @@ enum class CraftItem : unsigned char {
+     Clock = 236,
+     OakBoat = 237, // BOAT
+     OakChestBoat = 238,
+-    Count = 239
++    // BANNER_PATTERN_ITEMS: ten items, the order of BannerPatternItemFiles
++    BannerPatternFirst = 239,
++    BannerPatternLast = 248,
++    Count = 249
+ };
+ 
+ inline bool isValidCraftItem(CraftItem item) {
+     return item >= CraftItem::WoodenPlanks && item < CraftItem::Count;
+ }
+ 
++// BANNER_PATTERN_ITEMS
++inline constexpr int BannerPatternItemCount = 10;
++inline bool isBannerPatternItem(CraftItem item) {
++    return item >= CraftItem::BannerPatternFirst && item <= CraftItem::BannerPatternLast;
++}
++inline int bannerPatternItemIndex(CraftItem item) {
++    return static_cast<int>(item) - static_cast<int>(CraftItem::BannerPatternFirst);
++}
++inline CraftItem bannerPatternItem(int index) {
++    return static_cast<CraftItem>(static_cast<int>(CraftItem::BannerPatternFirst) + index);
++}
++// textures/items/<name>_banner_pattern.png
++inline constexpr const char* BannerPatternItemFiles[BannerPatternItemCount] = {
++    "creeper", "skull", "flower",        "mojang",           "globe",
++    "piglin",  "flow",  "guster",        "field_masoned",    "bordure_indented"};
++
+ inline int craftItemStackLimit(CraftItem item) {
++    if (isBannerPatternItem(item))
++        return 1;
+     if (item == CraftItem::EnderPearl)
+         return 16; // REDSTONE_ENDER_PEARL
+     if (item == CraftItem::HoneyBottle)
+diff --git a/src/InventoryUI.cpp b/src/InventoryUI.cpp
+index 9004fb5..16eec28 100644
+--- a/src/InventoryUI.cpp
++++ b/src/InventoryUI.cpp
+@@ -1627,7 +1627,7 @@ void InventoryUI::addCraftItemIcon(float x, float y, float size, CraftItem item,
+                || item == CraftItem::PufferfishBucket                           // FISH_BUCKET
+                || item == CraftItem::TropicalFishBucket                         // FISH_BUCKET
+                || item == CraftItem::AxolotlBucket                              // AXOLOTL_BUCKET
+-               || item == CraftItem::ArmadilloScute || item == CraftItem::Paper || item == CraftItem::RabbitHide || item == CraftItem::PumpkinPie || item == CraftItem::RabbitStew || item == CraftItem::Clock // CARTOGRAPHY_TABLE
++               || item == CraftItem::ArmadilloScute || item == CraftItem::Paper || item == CraftItem::RabbitHide || item == CraftItem::PumpkinPie || item == CraftItem::RabbitStew || item == CraftItem::Clock || isBannerPatternItem(item) // CARTOGRAPHY_TABLE
+                || item == CraftItem::Compass                                    // MAPS
+                || item == CraftItem::EmptyMap                                   // MAPS
+                || item == CraftItem::FilledMap                                  // MAPS
+@@ -1710,6 +1710,9 @@ void InventoryUI::addCraftItemIcon(float x, float y, float size, CraftItem item,
+             : item == CraftItem::PumpkinPie ? UiTextureTile::PumpkinPie
+             : item == CraftItem::RabbitStew ? UiTextureTile::RabbitStew
+             : item == CraftItem::Clock ? UiTextureTile::Clock
++            : isBannerPatternItem(item) // BANNER_PATTERN_ITEMS
++                ? static_cast<UiTextureTile>(static_cast<int>(UiTextureTile::BannerPatternItem) +
++                                             bannerPatternItemIndex(item))
+             : item == CraftItem::Paper          ? UiTextureTile::Paper // CARTOGRAPHY_TABLE
+             : item == CraftItem::Compass      ? static_cast<UiTextureTile>(compassUiTile()) // MAPS
+             : item == CraftItem::EmptyMap     ? UiTextureTile::EmptyMap                     // MAPS
+@@ -4518,6 +4521,8 @@ static Rect loomSlotRect(const Layout& layout, int index) {
+         return guiRect(layout, 32.0f, 25.0f, 18.0f, 18.0f);
+     if (index == 2)
+         return guiRect(layout, 142.0f, 56.0f, 18.0f, 18.0f);
++    if (index == 19) // the pattern item
++        return guiRect(layout, 22.0f, 44.0f, 18.0f, 18.0f);
+     const int button = index - 3; // a 4x4 window on the list of patterns
+     return guiRect(layout, 60.0f + 14.0f * static_cast<float>(button % 4),
+                    13.0f + 14.0f * static_cast<float>(button / 4), 14.0f, 14.0f);
+@@ -4555,7 +4560,7 @@ int InventoryUI::loomSlotAt(int width, int height, double cursorX, double cursor
+     if (width <= 0 || height <= 0)
+         return -1;
+     const Layout layout = makeLayout(width, height, false);
+-    for (int index = 0; index < 3 + 16; ++index) {
++    for (int index = 0; index < 3 + 17; ++index) {
+         if (loomSlotRect(layout, index)
+                 .contains(static_cast<float>(cursorX), static_cast<float>(cursorY)))
+             return index;
+@@ -4585,7 +4590,7 @@ void InventoryUI::drawLoom(int width, int height, const Inventory& inventory,
+     const int hoverTable = loomSlotAt(width, height, cursorX, cursorY);
+     const ItemStack& banner = state.slots[0];
+     const ItemStack& dye = state.slots[1];
+-    const LoomOffer offer = makeLoomOffer(banner, dye, pattern);
++    const LoomOffer offer = makeLoomOffer(banner, dye, pattern, state.slots[2]);
+ 
+     addQuad(0.0f, 0.0f, static_cast<float>(width), static_cast<float>(height), 0.06f, 0.06f, 0.06f,
+             0.72f, false);
+@@ -4642,7 +4647,7 @@ void InventoryUI::drawLoom(int width, int height, const Inventory& inventory,
+             const Rect r = hotbarSlotRect(layout, column);
+             addInsetSlot(r.x, r.y, slotBox);
+         }
+-        for (int index = 0; index < 3; ++index) {
++        for (int index : {0, 1, 2, 19}) {
+             const Rect r = loomSlotRect(layout, index);
+             addInsetSlot(r.x, r.y, slotBox);
+         }
+@@ -4664,11 +4669,13 @@ void InventoryUI::drawLoom(int width, int height, const Inventory& inventory,
+         loomSprite(5, 13.0f, 26.0f);
+     if (dye.empty())
+         loomSprite(6, 33.0f, 26.0f);
+-    loomSprite(7, 23.0f, 45.0f);
++    const ItemStack& patternItem = state.slots[2];
++    if (patternItem.empty())
++        loomSprite(7, 23.0f, 45.0f);
+     // as in Minecraft, the patterns appear once there is a banner and a dye
+     const bool showPatterns = loomIsBanner(banner) && loomIsDye(dye) &&
+                               bannerItemLayers(banner.type).size() < BannerMaxLayers;
+-    const std::vector<int> available = bannerAvailablePatterns();
++    const std::vector<int> available = loomPatterns(patternItem);
+     const int count = static_cast<int>(available.size());
+     const int lastRow = std::max(0, (count + 3) / 4 - 4);
+     const int first = 4 * std::clamp(scrollRow, 0, lastRow);
+@@ -4680,7 +4687,8 @@ void InventoryUI::drawLoom(int width, int height, const Inventory& inventory,
+         loomSprite(4, 119.0f, 13.0f);
+     for (int index = 0; index < shown; ++index) {
+         const Rect r = loomSlotRect(layout, 3 + index);
+-        const int state = available[static_cast<std::size_t>(first + index)] == pattern ? 2 : hoverTable == 3 + index ? 3 : 1;
++        const int state = available[static_cast<std::size_t>(first + index)] == pattern ||
++                                  loomIsPatternItem(patternItem) ? 2 : hoverTable == 3 + index ? 3 : 1;
+         if (loomTextures[state] != 0) {
+             drawVertices(width, height, uiAtlas);
+             vertices.clear();
+@@ -4705,7 +4713,7 @@ void InventoryUI::drawLoom(int width, int height, const Inventory& inventory,
+                 : hotbarSlotRect(layout, hoverSlot - static_cast<int>(Inventory::MainSlotCount));
+         addSlotHover(r.x, r.y, slotBox);
+     }
+-    if (hoverTable >= 0 && hoverTable < 3) {
++    if ((hoverTable >= 0 && hoverTable < 3) || hoverTable == 19) {
+         const Rect r = loomSlotRect(layout, hoverTable);
+         addSlotHover(r.x, r.y, slotBox);
+     }
+@@ -4734,6 +4742,7 @@ void InventoryUI::drawLoom(int width, int height, const Inventory& inventory,
+                  inventory.slot(Inventory::MainSlotCount + static_cast<std::size_t>(column)));
+     drawItem(loomSlotRect(layout, 0), banner);
+     drawItem(loomSlotRect(layout, 1), dye);
++    drawItem(loomSlotRect(layout, 19), patternItem);
+     // each button: the pattern on the banner's colour, in the dye's colour
+     const int cloth = showPatterns ? bannerColor(banner.type) : 0;
+     const int paint = showPatterns ? static_cast<int>(dyeColorOf(dye.craftItem)) : 15;
+diff --git a/src/LoomMenu.hpp b/src/LoomMenu.hpp
+index da96e68..61e4b31 100644
+--- a/src/LoomMenu.hpp
++++ b/src/LoomMenu.hpp
+@@ -3,6 +3,8 @@
+ #include "BannerShape.hpp"
+ #include "Inventory.hpp"
+ 
++#include <algorithm>
++
+ struct LoomOffer {
+     bool valid{false};
+     int color{0};                    // cloth colour of the banner
+@@ -18,9 +20,42 @@ inline bool loomIsDye(const ItemStack& stack) {
+     return !stack.empty() && stack.isCraftItem() && isDyeItem(stack.craftItem);
+ }
+ 
++// BANNER_PATTERN_ITEMS: the pattern each item unlocks, in the order of the items.
++inline constexpr int LoomItemPattern[BannerPatternItemCount] = {34, 35, 36, 37, 38,
++                                                                39, 40, 41, 31, 30};
++
++inline bool loomIsPatternItem(const ItemStack& stack) {
++    return !stack.empty() && stack.isCraftItem() && isBannerPatternItem(stack.craftItem);
++}
++
++// The patterns the grid offers: only the item's one, or all those that need no item.
++inline std::vector<int> loomPatterns(const ItemStack& item) {
++    std::vector<int> found;
++    if (loomIsPatternItem(item)) {
++        const int pattern = LoomItemPattern[bannerPatternItemIndex(item.craftItem)];
++        if (!bannerPatternRects(pattern).empty())
++            found.push_back(pattern);
++        return found;
++    }
++    for (int pattern : bannerAvailablePatterns()) {
++        bool needsItem = false;
++        for (int special : LoomItemPattern)
++            needsItem = needsItem || special == pattern;
++        if (!needsItem)
++            found.push_back(pattern);
++    }
++    return found;
++}
++
+ // Nothing is registered here: a design takes an ID only when the result is taken.
+-inline LoomOffer makeLoomOffer(const ItemStack& banner, const ItemStack& dye, int pattern) {
++inline LoomOffer makeLoomOffer(const ItemStack& banner, const ItemStack& dye, int pattern,
++                               const ItemStack& item) {
+     LoomOffer offer;
++    const std::vector<int> allowed = loomPatterns(item);
++    if (loomIsPatternItem(item)) // its pattern is chosen for you
++        pattern = allowed.empty() ? -1 : allowed.front();
++    else if (std::find(allowed.begin(), allowed.end(), pattern) == allowed.end())
++        return offer;
+     if (pattern < 0 || !loomIsBanner(banner) || !loomIsDye(dye))
+         return offer;
+     offer.color = bannerColor(banner.type);
+diff --git a/src/TextureAtlas.cpp b/src/TextureAtlas.cpp
+index b345b02..82d1856 100644
+--- a/src/TextureAtlas.cpp
++++ b/src/TextureAtlas.cpp
+@@ -1,3 +1,4 @@
++#include "Inventory.hpp" // BANNER_PATTERN_ITEMS
+ #include "TextureAtlas.hpp"
+ #include "Chunk.hpp"
+ #include "CompassIcon.hpp" // COMPASS
+@@ -1340,6 +1341,20 @@ bool patchUiAtlas(LoadedImage& atlas, const std::filesystem::path& directory) {
+             std::cerr << "Could not add item texture " << iconPath << "\n";
+         }
+     }
++    // BANNER_PATTERN_ITEMS: a missing icon only blanks that tile.
++    for (int index = 0; index < BannerPatternItemCount; ++index) {
++        LoadedImage icon;
++        const std::filesystem::path iconPath =
++            directory / "items" /
++            (std::string(BannerPatternItemFiles[index]) + "_banner_pattern.png");
++        if (!loadPngRgba(iconPath.string(), icon) ||
++            !copyAtlasTile(atlas, icon,
++                           static_cast<int>(UiTextureTile::BannerPatternItem) + index,
++                           TextureAtlasLayout::UiTileSize, TextureAtlasLayout::UiPadding,
++                           TextureAtlasLayout::UiColumns)) {
++            std::cerr << "Could not add item texture " << iconPath << "\n";
++        }
++    }
+     // CARTOGRAPHY_TABLE: a missing icon only blanks that tile.
+     LoadedImage paperIcon;
+     const std::filesystem::path paperPath = directory / "items" / "paper.png";
+diff --git a/src/TextureAtlas.hpp b/src/TextureAtlas.hpp
+index eb5f052..3270293 100644
+--- a/src/TextureAtlas.hpp
++++ b/src/TextureAtlas.hpp
+@@ -350,6 +350,8 @@ enum class UiTextureTile : int {
+     PumpkinPie,
+     RabbitStew,
+     Clock,
++    BannerPatternItem, // BANNER_PATTERN_ITEMS: ten tiles, 346..355
++    BannerPatternItemLast = BannerPatternItem + 9,
+     ChestBoat = 1360,
+     Boat = 1361, // BOAT: the last UI slot
+ };
+diff --git a/src/main.cpp b/src/main.cpp
+index 42489b6..7860f50 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -2275,7 +2275,7 @@ int main() {
+         }
+         if ((enchantingScreen || anvilScreen || loomScreen) && stonecutterOpen) { // ENCHANT_CLOSE: the table gives its items back
+             ChestState& tableState = chests.open(stonecutterX, stonecutterY, stonecutterZ);
+-            for (std::size_t slot = 0; slot < 2; ++slot) {
++            for (std::size_t slot = 0; slot < (loomScreen ? 3u : 2u); ++slot) {
+                 ItemStack moving = tableState.slots[slot];
+                 tableState.slots[slot] = {};
+                 if (moving.empty())
+@@ -2871,8 +2871,10 @@ int main() {
+             (void)inventory.selectHotbar(0);
+             (void)inventory.add(Block::BellState0, 16); // BELL: to test it
+             (void)inventory.add(Block::Loom, 1);        // LOOM
+-            for (int color = 0; color < 16; ++color) // BANNER: to test them
++            for (int color : {0, 14, 15}) // BANNER: white, red and black, to test them
+                 (void)inventory.add(bannerBlock(color), 16);
++            for (int item = 0; item < BannerPatternItemCount; ++item)
++                (void)inventory.add(bannerPatternItem(item), 1);
+             for (int color : {0, 4, 11, 14, 15}) // white, yellow, blue, red, black dye
+                 (void)inventory.add(dyeItemOf(static_cast<DyeColor>(color)), 16);
+             { // ANVIL: everything needed to test the anvil
+@@ -9938,7 +9940,12 @@ int main() {
+             if (stonecutterWheelRows != 0) {
+                 if (loomScreen) { // LOOM
+                     const int rows =
+-                        (static_cast<int>(bannerAvailablePatterns().size()) + 3) / 4;
++                        (static_cast<int>(
++                             loomPatterns(chests.open(stonecutterX, stonecutterY, stonecutterZ)
++                                              .slots[2])
++                                 .size()) +
++                         3) /
++                        4;
+                     loomScroll = std::clamp(loomScroll + stonecutterWheelRows, 0,
+                                             std::max(0, rows - 4));
+                 } else
+@@ -10613,7 +10620,21 @@ int main() {
+                     const int loomSlot = inventoryUI.loomSlotAt(
+                         framebufferWidth, framebufferHeight, cursorX, cursorY);
+                     stationSlot = loomSlot >= 0 ? 99 : -1;
+-                    if (loomSlot == 0 || loomSlot == 1) {
++                    if (loomSlot == 19) { // BANNER_PATTERN_ITEMS
++                        ItemStack& target = table.slots[2];
++                        if (shiftDown && carried.empty()) {
++                            ItemStack moving = target;
++                            insertStack(inventory, moving);
++                            target = moving;
++                        } else if (carried.empty() || loomIsPatternItem(carried)) {
++                            if (leftClicked)
++                                placeCarried(target, carried);
++                            else
++                                splitCarried(target, carried);
++                        }
++                        loomPattern = -1;
++                        loomScroll = 0;
++                    } else if (loomSlot == 0 || loomSlot == 1) {
+                         ItemStack& target = table.slots[loomSlot];
+                         const bool accepted =
+                             carried.empty() ||
+@@ -10630,7 +10651,8 @@ int main() {
+                         }
+                     } else if (loomSlot == 2) {
+                         const LoomOffer offer =
+-                            makeLoomOffer(table.slots[0], table.slots[1], loomPattern);
++                            makeLoomOffer(table.slots[0], table.slots[1], loomPattern,
++                                          table.slots[2]);
+                         const int design =
+                             offer.valid && carried.empty()
+                                 ? BannerPatterns::instance().design(offer.color, offer.layers)
+@@ -10651,7 +10673,7 @@ int main() {
+                         }
+                     } else if (loomSlot >= 3 && loomIsBanner(table.slots[0]) &&
+                                loomIsDye(table.slots[1])) {
+-                        const std::vector<int> available = bannerAvailablePatterns();
++                        const std::vector<int> available = loomPatterns(table.slots[2]);
+                         const int at = 4 * loomScroll + loomSlot - 3;
+                         if (at < static_cast<int>(available.size()))
+                             loomPattern = available[static_cast<std::size_t>(at)];
+@@ -10806,8 +10828,12 @@ int main() {
+                         // to the item slot.
+                         bool shiftedIntoTable = false;
+                         if (loomScreen && shiftDown && carried.empty() &&
+-                            (loomIsBanner(stack) || loomIsDye(stack))) { // LOOM
+-                            ItemStack& tableSlot = table.slots[loomIsDye(stack) ? 1 : 0];
++                            (loomIsBanner(stack) || loomIsDye(stack) ||
++                             loomIsPatternItem(stack))) { // LOOM
++                            ItemStack& tableSlot =
++                                table.slots[loomIsDye(stack)            ? 1
++                                            : loomIsPatternItem(stack) ? 2
++                                                                       : 0];
+                             if (tableSlot.empty()) {
+                                 tableSlot = stack;
+                                 inventory.setSlot(index, {});

@@ -1,3 +1,4 @@
+#include "Inventory.hpp" // BANNER_PATTERN_ITEMS
 #include "TextureAtlas.hpp"
 #include "Chunk.hpp"
 #include "CompassIcon.hpp" // COMPASS
@@ -1337,6 +1338,20 @@ bool patchUiAtlas(LoadedImage& atlas, const std::filesystem::path& directory) {
             || !copyAtlasTile(atlas, icon, static_cast<int>(UiTextureTile::Clock),
                               TextureAtlasLayout::UiTileSize, TextureAtlasLayout::UiPadding,
                               TextureAtlasLayout::UiColumns)) {
+            std::cerr << "Could not add item texture " << iconPath << "\n";
+        }
+    }
+    // BANNER_PATTERN_ITEMS: a missing icon only blanks that tile.
+    for (int index = 0; index < BannerPatternItemCount; ++index) {
+        LoadedImage icon;
+        const std::filesystem::path iconPath =
+            directory / "items" /
+            (std::string(BannerPatternItemFiles[index]) + "_banner_pattern.png");
+        if (!loadPngRgba(iconPath.string(), icon) ||
+            !copyAtlasTile(atlas, icon,
+                           static_cast<int>(UiTextureTile::BannerPatternItem) + index,
+                           TextureAtlasLayout::UiTileSize, TextureAtlasLayout::UiPadding,
+                           TextureAtlasLayout::UiColumns)) {
             std::cerr << "Could not add item texture " << iconPath << "\n";
         }
     }

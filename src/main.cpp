@@ -2275,7 +2275,7 @@ int main() {
         }
         if ((enchantingScreen || anvilScreen || loomScreen) && stonecutterOpen) { // ENCHANT_CLOSE: the table gives its items back
             ChestState& tableState = chests.open(stonecutterX, stonecutterY, stonecutterZ);
-            for (std::size_t slot = 0; slot < 2; ++slot) {
+            for (std::size_t slot = 0; slot < (loomScreen ? 3u : 2u); ++slot) {
                 ItemStack moving = tableState.slots[slot];
                 tableState.slots[slot] = {};
                 if (moving.empty())
@@ -2871,8 +2871,10 @@ int main() {
             (void)inventory.selectHotbar(0);
             (void)inventory.add(Block::BellState0, 16); // BELL: to test it
             (void)inventory.add(Block::Loom, 1);        // LOOM
-            for (int color = 0; color < 16; ++color) // BANNER: to test them
+            for (int color : {0, 14, 15}) // BANNER: white, red and black, to test them
                 (void)inventory.add(bannerBlock(color), 16);
+            for (int item = 0; item < BannerPatternItemCount; ++item)
+                (void)inventory.add(bannerPatternItem(item), 1);
             for (int color : {0, 4, 11, 14, 15}) // white, yellow, blue, red, black dye
                 (void)inventory.add(dyeItemOf(static_cast<DyeColor>(color)), 16);
             { // ANVIL: everything needed to test the anvil
@@ -9938,7 +9940,12 @@ int main() {
             if (stonecutterWheelRows != 0) {
                 if (loomScreen) { // LOOM
                     const int rows =
-                        (static_cast<int>(bannerAvailablePatterns().size()) + 3) / 4;
+                        (static_cast<int>(
+                             loomPatterns(chests.open(stonecutterX, stonecutterY, stonecutterZ)
+                                              .slots[2])
+                                 .size()) +
+                         3) /
+                        4;
                     loomScroll = std::clamp(loomScroll + stonecutterWheelRows, 0,
                                             std::max(0, rows - 4));
                 } else
@@ -10613,7 +10620,21 @@ int main() {
                     const int loomSlot = inventoryUI.loomSlotAt(
                         framebufferWidth, framebufferHeight, cursorX, cursorY);
                     stationSlot = loomSlot >= 0 ? 99 : -1;
-                    if (loomSlot == 0 || loomSlot == 1) {
+                    if (loomSlot == 19) { // BANNER_PATTERN_ITEMS
+                        ItemStack& target = table.slots[2];
+                        if (shiftDown && carried.empty()) {
+                            ItemStack moving = target;
+                            insertStack(inventory, moving);
+                            target = moving;
+                        } else if (carried.empty() || loomIsPatternItem(carried)) {
+                            if (leftClicked)
+                                placeCarried(target, carried);
+                            else
+                                splitCarried(target, carried);
+                        }
+                        loomPattern = -1;
+                        loomScroll = 0;
+                    } else if (loomSlot == 0 || loomSlot == 1) {
                         ItemStack& target = table.slots[loomSlot];
                         const bool accepted =
                             carried.empty() ||
@@ -10630,7 +10651,8 @@ int main() {
                         }
                     } else if (loomSlot == 2) {
                         const LoomOffer offer =
-                            makeLoomOffer(table.slots[0], table.slots[1], loomPattern);
+                            makeLoomOffer(table.slots[0], table.slots[1], loomPattern,
+                                          table.slots[2]);
                         const int design =
                             offer.valid && carried.empty()
                                 ? BannerPatterns::instance().design(offer.color, offer.layers)
@@ -10651,7 +10673,7 @@ int main() {
                         }
                     } else if (loomSlot >= 3 && loomIsBanner(table.slots[0]) &&
                                loomIsDye(table.slots[1])) {
-                        const std::vector<int> available = bannerAvailablePatterns();
+                        const std::vector<int> available = loomPatterns(table.slots[2]);
                         const int at = 4 * loomScroll + loomSlot - 3;
                         if (at < static_cast<int>(available.size()))
                             loomPattern = available[static_cast<std::size_t>(at)];
@@ -10806,8 +10828,12 @@ int main() {
                         // to the item slot.
                         bool shiftedIntoTable = false;
                         if (loomScreen && shiftDown && carried.empty() &&
-                            (loomIsBanner(stack) || loomIsDye(stack))) { // LOOM
-                            ItemStack& tableSlot = table.slots[loomIsDye(stack) ? 1 : 0];
+                            (loomIsBanner(stack) || loomIsDye(stack) ||
+                             loomIsPatternItem(stack))) { // LOOM
+                            ItemStack& tableSlot =
+                                table.slots[loomIsDye(stack)            ? 1
+                                            : loomIsPatternItem(stack) ? 2
+                                                                       : 0];
                             if (tableSlot.empty()) {
                                 tableSlot = stack;
                                 inventory.setSlot(index, {});

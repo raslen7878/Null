@@ -16,7 +16,7 @@ struct BannerLayer {
 };
 
 // Saved banners store these numbers: add new patterns at the end only.
-inline constexpr int BannerPatternCount = 34;
+inline constexpr int BannerPatternCount = 42;
 inline constexpr std::size_t BannerMaxLayers = 6;
 inline constexpr const char* BannerPatternNames[BannerPatternCount] = {
     "Top stripe",
@@ -52,7 +52,8 @@ inline constexpr const char* BannerPatternNames[BannerPatternCount] = {
     "Curly border",
     "Bricks",
     "Gradient",
-    "Gradient up"};
+    "Gradient up",
+    "Creeper", "Skull", "Flower", "Thing", "Globe", "Snout", "Flow", "Guster"};
 // textures/entity/banner/<name>.png
 inline constexpr const char* BannerPatternFiles[BannerPatternCount] = {
     "stripe_top",
@@ -88,7 +89,8 @@ inline constexpr const char* BannerPatternFiles[BannerPatternCount] = {
     "curly_border",
     "bricks",
     "gradient",
-    "gradient_up"};
+    "gradient_up",
+    "creeper", "skull", "flower", "mojang", "globe", "piglin", "flow", "guster"};
 
 struct BannerRect {
     float x0, y0, x1, y1; // fractions of the cloth; y from the bottom

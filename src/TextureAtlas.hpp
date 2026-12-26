@@ -350,6 +350,8 @@ enum class UiTextureTile : int {
     PumpkinPie,
     RabbitStew,
     Clock,
+    BannerPatternItem, // BANNER_PATTERN_ITEMS: ten tiles, 346..355
+    BannerPatternItemLast = BannerPatternItem + 9,
     ChestBoat = 1360,
     Boat = 1361, // BOAT: the last UI slot
 };

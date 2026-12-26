@@ -534,6 +534,9 @@ class HandRenderer {
             return -1;
         }
         if (stack.isCraftItem()) {
+            if (isBannerPatternItem(stack.craftItem)) // BANNER_PATTERN_ITEMS
+                return static_cast<int>(UiTextureTile::BannerPatternItem) +
+                       bannerPatternItemIndex(stack.craftItem);
             switch (stack.craftItem) {
             case CraftItem::WoodenPlanks:
                 return static_cast<int>(UiTextureTile::WoodenPlanks);
