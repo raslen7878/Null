@@ -410,7 +410,7 @@ class HandRenderer {
             // Placeable plank items are blocks in the hand, not flat sprites.
             // Keep every plank kind consistent: Wood / Jungle / Acacia / Birch / Dark Oak.
             if (stack.craftItem == CraftItem::WoodenPlanks)
-                return Block::Wood;
+                return Block::OakPlanks;
             if (stack.craftItem == CraftItem::JunglePlanks)
                 return Block::Wood;
             if (stack.craftItem == CraftItem::AcaciaPlanks)
@@ -665,6 +665,12 @@ class HandRenderer {
                 return static_cast<int>(UiTextureTile::InvisibilityPotion); // INVISIBILITY
             case CraftItem::PhantomMembrane:
                 return static_cast<int>(UiTextureTile::PhantomMembrane); // REDSTONE_SLOW_FALLING
+            case CraftItem::BlazeRod:
+                return static_cast<int>(UiTextureTile::BlazeRod); // REDSTONE_BLAZE_GHAST_ITEMS
+            case CraftItem::GhastTear:
+                return static_cast<int>(UiTextureTile::GhastTear); // REDSTONE_BLAZE_GHAST_ITEMS
+            case CraftItem::BlazePowder:
+                return static_cast<int>(UiTextureTile::BlazePowder); // REDSTONE_BLAZE_POWDER
             case CraftItem::SlowFallingPotion:
                 return static_cast<int>(UiTextureTile::SlowFallingPotion); // REDSTONE_SLOW_FALLING
             case CraftItem::RawCod:

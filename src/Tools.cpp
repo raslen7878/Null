@@ -155,7 +155,7 @@ BlockCategory blockCategory(Block block) {
 
     if (isLogBlock(block) || block == Block::Chest || block == Block::TrappedChest ||
         block == Block::TrappedChestOpen // TRAPPED_CHEST
-        || isBarrelBlock(block) || block == Block::MangroveRoots || block == Block::BirchPlanks ||
+        || isBarrelBlock(block) || block == Block::MangroveRoots || (block == Block::BirchPlanks || block == Block::OakPlanks) ||
         block == Block::DarkOakPlanks || isExtraPlanksBlock(block) // WOOD_DOORS
         || isOakDoorBlock(block) || isOakTrapdoorBlock(block) || isFenceBlock(block) ||
         isFenceGateBlock(block) || isSignBlock(block) || isBannerBlock(block)) { // WOOD_FENCES / WOOD_SIGNS
@@ -284,6 +284,7 @@ float blockHardness(Block block) {
     case Block::SpruceLog:
     case Block::BirchLog:
     case Block::CherryLog:
+    case Block::OakPlanks: // OAK_PLANKS
     case Block::BirchPlanks:
         return 2.0f;
     case Block::Stone:

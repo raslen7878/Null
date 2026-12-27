@@ -22,8 +22,8 @@ constexpr int BlockHeight = BlockRows * BlockCellSize;
 
 constexpr int UiTileSize = 32;
 constexpr int UiPadding = 2;
-constexpr int UiColumns = 6;
-constexpr int UiRows = 227; // BLOCK_ICONS: tiles 342..1149   // RAILS: tile 311   //
+constexpr int UiColumns = 8;
+constexpr int UiRows = 171; /* REDSTONE_BLAZE_GHAST_ITEMS: was 227 */ // BLOCK_ICONS: tiles 342..1149   // RAILS: tile 311   //
                            // REDSTONE_COMPARATOR: UI tiles through 307
 constexpr int UiCellSize = UiTileSize + UiPadding * 2;
 constexpr int UiWidth = UiColumns * UiCellSize;

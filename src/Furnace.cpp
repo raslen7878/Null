@@ -194,9 +194,11 @@ float furnaceFuelSeconds(const ItemStack& stack) {
             return 15.0f;
         if (stack.craftItem == CraftItem::Stick)
             return 5.0f;
+        if (stack.craftItem == CraftItem::BlazeRod)
+            return 120.0f; // REDSTONE_BLAZE_POWDER
         return 0.0f;
     }
-    if (isLogBlock(stack.type) || stack.type == Block::BirchPlanks) {
+    if (isLogBlock(stack.type) || (stack.type == Block::BirchPlanks || stack.type == Block::OakPlanks)) {
         return 15.0f;
     }
     return 0.0f;
@@ -285,7 +287,7 @@ bool furnaceSmeltResult(const ItemStack& input, ItemStack& result) {
         result = ItemStack{glazedTerracotta, 1};
         return true;
     }
-    if (isLogBlock(input.type) || input.type == Block::BirchPlanks) {
+    if (isLogBlock(input.type) || (input.type == Block::BirchPlanks || input.type == Block::OakPlanks)) {
         result = ItemStack{Block::Air, 1, ToolType::None, 0, CraftItem::Charcoal};
         return true;
     }

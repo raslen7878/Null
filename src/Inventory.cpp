@@ -278,6 +278,7 @@ if (isStainedGlassBlock(type)) return true; // STAINED_GLASS
            (type >= Block::DeadTubeCoralBlock && type <= Block::DeadHornCoralFan)
            // Forest and spring vegetation are inventory blocks too, so their
            // natural drops can be picked up and placed again.
+           || type == Block::OakPlanks
            || (type >= Block::BirchPlanks && type <= Block::MushroomBlockInside) ||
            isComposterBlock(type) || isBarrelBlock(type);
 }
@@ -953,6 +954,8 @@ const char* blockDisplayName(Block block) {
         return "Birch Log";
     case Block::BirchLeaves:
         return "Birch Leaves";
+    case Block::OakPlanks:
+        return "Oak Planks";
     case Block::BirchPlanks:
         return "Birch Planks";
     case Block::LeafLitter:
@@ -2305,6 +2308,9 @@ const char* craftItemDisplayName(CraftItem item) {
     case CraftItem::Trident: return "Trident";   // REDSTONE_TRIDENT_ITEM
     case CraftItem::PhantomMembrane:
         return "Phantom Membrane"; // REDSTONE_SLOW_FALLING
+    case CraftItem::BlazeRod: return "Blaze Rod";   // REDSTONE_BLAZE_GHAST_ITEMS
+    case CraftItem::GhastTear: return "Ghast Tear";   // REDSTONE_BLAZE_GHAST_ITEMS
+    case CraftItem::BlazePowder: return "Blaze Powder";   // REDSTONE_BLAZE_POWDER
     case CraftItem::SlowFallingPotion:
         return "Potion of Slow Falling"; // REDSTONE_SLOW_FALLING
     case CraftItem::SlimeBall:

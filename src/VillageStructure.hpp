@@ -5,3 +5,8 @@
 namespace village {
 const structures::Kind* kind();
 }
+
+namespace structures {
+// Villages assembled from the .nbt files (src/VillageData.cpp); nullptr when not generated.
+const Kind* villageDataKind(const char* name);
+}

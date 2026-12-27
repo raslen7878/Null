@@ -101,6 +101,7 @@ class World {
                               int& outZ) const;
     // OUTPOST_PILLAGERS: every site of a structure kind whose tower is within `radius` blocks of
     // (centerX, centerZ), as {tower x, tower z, tower top floor y, ground y, half the width}.
+    std::string structureLootTable(int x, int y, int z) const; // LOOT
     void findStructuresNear(const char* kind, int centerX, int centerZ, int radius,
                             std::vector<std::array<int, 5>>& out) const;
     bool findNearestLushCave(int fromX, int fromZ, int minDistance, int searchRadius,

@@ -1280,7 +1280,8 @@ enum class Block : std::uint16_t {
     BannerDesignLast = BannerDesign0 + 255,
     WaterCauldron1, // WATER_CAULDRON: 1 to 3 washes left
     WaterCauldron2,
-    WaterCauldron3
+    WaterCauldron3,
+    OakPlanks, // OAK_PLANKS
 };
 #include "ShapedBlocks.hpp" // SHAPED_BLOCKS: ids after the last block of the enum
 // COCOA: a pod on the side of a jungle log. 3 growth stages x 4 facings. facing = the way the
@@ -1384,7 +1385,7 @@ inline Block cauldronWithWater(int level) {
 }
 
 inline constexpr std::size_t BlockCount =
-    static_cast<std::size_t>(Block::WaterCauldron3) + 1; // RAILS   // CRAFTER   // BEE_NEST_HONEY   // HONEY_BLOCK   // COPPER_BULB   // TRIPWIRE //
+    static_cast<std::size_t>(Block::OakPlanks) + 1; // RAILS   // CRAFTER   // BEE_NEST_HONEY   // HONEY_BLOCK   // COPPER_BULB   // TRIPWIRE //
        // ENCHANTING
 enum class RailKind : unsigned char { Normal, Powered, Detector, Activator };
 inline bool isRailBlock(Block block) {

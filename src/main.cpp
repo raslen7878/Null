@@ -37,6 +37,7 @@ template <class Animal> bool animalIsBaby(const Animal&, long) {
 }
 #include "Cartography.hpp" // CARTOGRAPHY
 #include "AnvilMenu.hpp" // ANVIL
+#include "LootTables.hpp"
 #include "LoomMenu.hpp"  // LOOM
 #include "CompassIcon.hpp" // COMPASS
 #include "ExperienceSave.hpp"
@@ -52,6 +53,7 @@ template <class Animal> bool animalIsBaby(const Animal&, long) {
 #include "Math.hpp"
 #include "NetherChunk.hpp"
 #include "NetherGame.hpp"
+#include "entities/EntityType.hpp" // REDSTONE_NETHER_MOBS
 #include "NetherDrops.hpp" // REDSTONE_NETHER_DROPS_TABLE
 #include "NoteBlockSound.hpp" // REDSTONE_NOTE_DAYLIGHT
 #include "Player.hpp"
@@ -2048,8 +2050,9 @@ int main() {
         if (item.empty() || item.isTool() || item.isArmor())
             return false;
         if (item.isCraftItem())
-            return isPlanksItem(item.craftItem);
-        return item.type == Block::BirchPlanks || item.type == Block::DarkOakPlanks ||
+            return item.craftItem == CraftItem::BlazePowder || // REDSTONE_BLAZE_POWDER
+                   isPlanksItem(item.craftItem);
+        return (item.type == Block::BirchPlanks || item.type == Block::OakPlanks) || item.type == Block::DarkOakPlanks ||
                isExtraPlanksBlock(item.type);
     };
     const auto brewingSlotAccepts = [&](int slot, const ItemStack& item) {
@@ -2063,8 +2066,7 @@ int main() {
                 item.craftItem == CraftItem::GlisteringMelonSlice ||
                 item.craftItem == CraftItem::MagmaCream ||
                 item.craftItem == CraftItem::GoldenCarrot  // night vision
-                || item.craftItem == CraftItem::GoldNugget // regeneration (TEMPORARY:
-                                                           // stands in for Ghast Tear)
+                || item.craftItem == CraftItem::GhastTear // regeneration (REDSTONE_BLAZE_GHAST_ITEMS)
                 || item.craftItem == CraftItem::Pufferfish // water breathing
                 || item.craftItem == CraftItem::RabbitFoot // jump boost (leaping)
                 ||
@@ -2192,7 +2194,7 @@ int main() {
             inputPotion = CraftItem::AwkwardPotion;
             outputPotion = CraftItem::NightVisionPotion;
             break;
-        case CraftItem::GoldNugget: // TEMPORARY: stands in for the Ghast Tear
+        case CraftItem::GhastTear: // REDSTONE_BLAZE_GHAST_ITEMS: Regeneration
             inputPotion = CraftItem::AwkwardPotion;
             outputPotion = CraftItem::RegenerationPotion;
             break;
@@ -2726,6 +2728,8 @@ int main() {
         }
     }
     float villagerAutosaveSeconds = 0.0f;
+    StructureLoot structureLoot;
+    structureLoot.load(worldDirectory);
     Raid raid; // RAID
     RaidHud raidHud;
     if (!raidHud.initialize()) {
@@ -2917,6 +2921,8 @@ int main() {
             carried = {};
             { // REDSTONE_TEST_KIT2: portal + grindstone test items (first, so the kit never pushes them out)
                 (void)inventory.add(Block::Obsidian, 20);
+                (void)inventory.add(CraftItem::BlazeRod, 4);   // REDSTONE_BLAZE_POWDER
+                (void)inventory.add(CraftItem::BlazePowder, 8);   // REDSTONE_BLAZE_POWDER
                 (void)inventory.addFlintAndSteel();
                 (void)inventory.add(Block::Grindstone, 2);
                 if (inventory.addTool(ToolType::DiamondPickaxe)) {
@@ -3549,8 +3555,21 @@ int main() {
                         tool == ToolType::IronSword || tool == ToolType::GoldSword ||
                         tool == ToolType::DiamondSword || tool == ToolType::CopperSword ||
                         tool == ToolType::NetheriteSword;
-                    return nether::SharedWeaponStats{toolAttackDamage(tool),
-                                                     toolAttackCooldown(tool), toolKnockback(tool),
+                    // REDSTONE_NETHER_MOBS: Sharpness / Knockback of the held weapon and Weakness count here too
+                    const int sharpness =
+                        held.isTool()
+                            ? held.extraEnchantments[enchantmentIndex(EnchantmentId::Sharpness)]
+                            : 0;
+                    const int knockbackLevel =
+                        held.isTool()
+                            ? held.extraEnchantments[enchantmentIndex(EnchantmentId::Knockback)]
+                            : 0;
+                    const float damage =
+                        std::max(0.0f, toolAttackDamage(tool) - statusEffects.weaknessPenalty()) +
+                        (sharpness > 0 ? 0.5f * static_cast<float>(sharpness) + 0.5f : 0.0f);
+                    return nether::SharedWeaponStats{damage, toolAttackCooldown(tool),
+                                                     toolKnockback(tool) +
+                                                         5.0f * static_cast<float>(knockbackLevel),
                                                      sword};
                 };
                 const auto damageSharedWeapon = [&]() {
@@ -3702,6 +3721,64 @@ int main() {
                         droppedItems.burnInLavaNether(
                             [&](Vec3 p) { return lavaAt(p.x, p.y, p.z); });
                     };
+                // REDSTONE_NETHER_MOBS: loot and XP of Nether mobs the player killed. (No blaze rod / ghast tear
+                // item exists yet: add them to the switch when you create the items.)
+                const auto onNetherMobKilled = [&](int type, Vec3 position, bool byPlayer) {
+                    if (!byPlayer)
+                        return;
+                    static std::mt19937 lootRandom{std::random_device{}()};
+                    const auto between = [&](int low, int high) {
+                        return std::uniform_int_distribution<int>(low, high)(lootRandom);
+                    };
+                    const auto give = [&](CraftItem item, int count) {
+                        if (count > 0)
+                            (void)droppedItems.spawnNetherCraftStack(item, count, position);
+                    };
+                    int experience = 0;
+                    switch (static_cast<nether::EntityType>(type)) {
+                    case nether::EntityType::Piglin:
+                        experience = 5;
+                        break;
+                    case nether::EntityType::Hoglin:
+                        experience = 5;
+                        give(CraftItem::RawPorkchop, between(2, 4));
+                        give(CraftItem::Leather, between(0, 1));
+                        break;
+                    case nether::EntityType::Ghast:
+                        experience = 5;
+                        give(CraftItem::Gunpowder, between(0, 2));
+                        give(CraftItem::GhastTear, between(0, 1)); // REDSTONE_BLAZE_GHAST_ITEMS
+                        break;
+                    case nether::EntityType::Blaze:
+                    case nether::EntityType::SpawnerBlaze:
+                        experience = 10;
+                        give(CraftItem::BlazeRod, between(0, 1)); // REDSTONE_BLAZE_GHAST_ITEMS
+                        break;
+                    case nether::EntityType::WitherSkeleton:
+                        experience = 5;
+                        give(CraftItem::Coal, between(0, 1));
+                        give(CraftItem::Bone, between(0, 2));
+                        break;
+                    default:
+                        break;
+                    }
+                    if (experience > 0)
+                        survival.addExperience(experience, inventory);
+                };
+                // REDSTONE_NETHER_MOBS: the effects used to freeze in the Nether; this runs every Nether frame.
+                const auto sharedStatusTick = [&](float delta) {
+                    statusEffects.update(delta);
+                    if (!statusEffects.active(EffectType::Absorption))
+                        survival.setAbsorption(0.0f);
+                    (void)survival.heal(statusEffects.regenerationHealing(delta));
+                    survival.addExhaustion(statusEffects.hungerExhaustion(delta));
+                    const float poison = statusEffects.poisonDamage(delta);
+                    if (poison > 0.0f && survival.health() > 1.0f &&
+                        survival.damage(std::min(poison, survival.health() - 1.0f), 0)) {
+                        soundManager.playGlobalSound(MobSound::PlayerHurt);
+                    }
+                    (void)survival.update(delta);
+                };
                 nether::NetherLink netherLink; // REDSTONE_NETHER_LINK2
                 netherLink.hasEntry = true;
                 netherLink.entryX = player.position().x;
@@ -3712,7 +3789,7 @@ int main() {
                     setSharedInventoryOpen, spawnSharedDrop, updateSharedDrops, drawSharedDrops,
                     getSharedWeaponStats, damageSharedWeapon, sharedPlayerWearsGold,
                     damageSharedPlayer, drawSharedHand, dropSharedStack, sharedPlaceBlock,
-                    sharedLavaTick, &netherLink);
+                    sharedLavaTick, onNetherMobKilled, sharedStatusTick, &netherLink);
                 if (netherResult != 0) {
                     std::cerr << "Could not enter the Nether dimension (error " << netherResult
                               << ")\n";
@@ -5305,10 +5382,17 @@ int main() {
                     // on the square, around the well
                     constexpr int Spots[6][2] = {{-4, -1}, {-4, 2}, {4, -2}, {4, 1}, {-1, -4}, {1, 4}};
                     for (int i = 0; i < 6; ++i) {
+                        const int sx = site[0] + Spots[i][0];
+                        const int sz = site[1] + Spots[i][1];
+                        int sy = site[2];
+                        for (int up = 0; up < 8 && (world.isSolidAtBlock(sx, sy, sz) ||
+                                                    world.isSolidAtBlock(sx, sy + 1, sz));
+                             ++up)
+                            ++sy;
                         entityManager.spawn(std::make_unique<Villager>(
-                            Vec3{static_cast<float>(site[0] + Spots[i][0]) + 0.5f,
-                                 static_cast<float>(site[2]),
-                                 static_cast<float>(site[1] + Spots[i][1]) + 0.5f},
+                            Vec3{static_cast<float>(sx) + 0.5f,
+                                 static_cast<float>(sy),
+                                 static_cast<float>(sz) + 0.5f},
                             false,
                             i < 2 ? VillagerModel::Profession::Farmer
                                   : VillagerModel::Profession::None));
@@ -11682,6 +11766,9 @@ int main() {
                     || isAnvilBlock(target.blockType)           // ANVIL
                     || target.blockType == Block::Grindstone // REDSTONE_GRINDSTONE
                     || target.blockType == Block::Loom;         // LOOM
+                if (target.blockType == Block::Chest) // LOOT: breaking an unopened chest
+                    structureLoot.fill(world, chests, target.block.x, target.block.y,
+                                       target.block.z);
                 if ((!furnaceTarget || furnaces.canRelease(target.block.x, target.block.y,
                                                            target.block.z, inventory)) &&
                     (target.blockType != Block::Chest ||
@@ -12863,6 +12950,8 @@ int main() {
                     std::cerr << "Could not open the barrel block\n";
                 } else {
                     barrelBlockOpened = isBarrel;
+                    if (target.blockType == Block::Chest) // LOOT: first opening
+                        structureLoot.fill(world, chests, chestX, chestY, chestZ);
                     chests.open(chestX, chestY, chestZ);
                     trappedChestScreen =
                         redstone::isTrappedChest(target.blockType); // TRAPPED_CHEST

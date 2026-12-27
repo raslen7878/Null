@@ -16,6 +16,13 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+# Villages from the .nbt files (tools/make_villages.py); the stub is used when not generated.
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/VillageData.cpp")
+    set(VILLAGE_DATA src/VillageData.cpp)
+else()
+    set(VILLAGE_DATA src/VillageDataStub.cpp)
+endif()
+
 find_package(OpenGL REQUIRED)
 find_package(Threads REQUIRED)
 find_package(PkgConfig REQUIRED)
@@ -50,14 +57,14 @@ add_executable(mini_voxel
     src/DayNightCycle.cpp
     src/Crafting.cpp
     src/DroppedItems.cpp
-    src/EnchantingTable.cpp src/Anvil.cpp src/AnvilMenu.cpp
+    src/EnchantingTable.cpp src/Anvil.cpp src/AnvilMenu.cpp src/LootTables.cpp
     src/EnchantBook.cpp
     src/Inventory.cpp
     src/InventorySave.cpp
     src/InventoryUI.cpp
     src/main.cpp
     src/Raid.cpp src/RaidHud.cpp
-    src/VillageStructure.cpp
+    src/VillageStructure.cpp ${VILLAGE_DATA}
     src/Chunk.cpp
     src/Player.cpp
     src/PlayerModel.cpp
@@ -69,7 +76,7 @@ add_executable(mini_voxel
     src/WaterAnimation.cpp
     src/Tools.cpp
     src/TextureAtlas.cpp
-    src/World.cpp src/StructureData.cpp src/VillageStructure.cpp
+    src/World.cpp src/StructureData.cpp src/VillageStructure.cpp ${VILLAGE_DATA}
     src/redstone/Redstone.cpp
     src/MapSystem.cpp
     src/WorldSave.cpp
@@ -166,7 +173,7 @@ add_executable(world_persistence_tests
     tests/WorldPersistenceTests.cpp
     src/biomes/Biome.cpp
     src/Chunk.cpp
-    src/World.cpp src/StructureData.cpp src/VillageStructure.cpp
+    src/World.cpp src/StructureData.cpp src/VillageStructure.cpp ${VILLAGE_DATA}
     src/WorldSave.cpp
 )
 
@@ -242,7 +249,7 @@ add_executable(inventory_tests
     src/SurvivalStats.cpp
     src/Furnace.cpp
     src/Tools.cpp
-    src/World.cpp src/StructureData.cpp src/VillageStructure.cpp
+    src/World.cpp src/StructureData.cpp src/VillageStructure.cpp ${VILLAGE_DATA}
     src/WorldSave.cpp
 )
 

@@ -1653,7 +1653,8 @@ void InventoryUI::addCraftItemIcon(float x, float y, float size, CraftItem item,
                isSplashPotion(item) || item == CraftItem::PoisonPotion /* REDSTONE_POISON_POTION */ || item == CraftItem::Trident /* REDSTONE_TRIDENT_ITEM */ // REDSTONE_SPLASH_POTIONS
                || item == CraftItem::HarmingPotion || item == CraftItem::WeaknessPotion ||
                item == CraftItem::InvisibilityPotion // INVISIBILITY
-               || item == CraftItem::PhantomMembrane ||
+               || item == CraftItem::PhantomMembrane || item == CraftItem::BlazeRod ||
+               item == CraftItem::GhastTear /* REDSTONE_BLAZE_GHAST_ITEMS */ || item == CraftItem::BlazePowder /* REDSTONE_BLAZE_POWDER */ ||
                item == CraftItem::SlowFallingPotion // REDSTONE_SLOW_FALLING
                || item == CraftItem::FireResistancePotion) {
         // Sugar and sugar cane use their item sprites from the same atlas.
@@ -1784,6 +1785,9 @@ void InventoryUI::addCraftItemIcon(float x, float y, float size, CraftItem item,
             : item == CraftItem::InvisibilityPotion
                 ? UiTextureTile::InvisibilityPotion // INVISIBILITY
             : item == CraftItem::PhantomMembrane     ? UiTextureTile::PhantomMembrane
+            : item == CraftItem::BlazeRod            ? UiTextureTile::BlazeRod   // REDSTONE_BLAZE_GHAST_ITEMS
+            : item == CraftItem::GhastTear           ? UiTextureTile::GhastTear   // REDSTONE_BLAZE_GHAST_ITEMS
+            : item == CraftItem::BlazePowder         ? UiTextureTile::BlazePowder   // REDSTONE_BLAZE_POWDER
             : item == CraftItem::SlowFallingPotion   ? UiTextureTile::SlowFallingPotion
             : item == CraftItem::HorseArmorLeather   ? UiTextureTile::HorseArmorLeather
             : item == CraftItem::HorseArmorCopper    ? UiTextureTile::HorseArmorCopper

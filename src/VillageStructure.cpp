@@ -12,7 +12,7 @@ constexpr int Mid = Size / 2;
 
 enum Cell : unsigned char {
     Skip, Air, Path, Cobble, Planks, Log, Glass, Table, Farm, Water,
-    Crop3, Crop5, Crop7, Fence, Lantern, Composter,
+    Crop3, Crop5, Crop7, Fence, Lantern, Composter, HouseChest,
     DoorBottomN, DoorBottomE, DoorBottomS, DoorBottomW,
     DoorTopN, DoorTopE, DoorTopS, DoorTopW, CellCount
 };
@@ -29,10 +29,10 @@ Block blockOf(int cell, int turn) {
         return isTop ? top[facing] : bottom[facing];
     }
     static const Block blocks[DoorBottomN] = {
-        structures::IgnoreBlock, Block::Air, Block::DirtPath, Block::Cobblestone, Block::SprucePlanks,
+        structures::IgnoreBlock, Block::Air, Block::DirtPath, Block::Cobblestone, Block::OakPlanks,
         Block::Wood, Block::Glass, Block::CraftingTable, Block::Farmland, Block::Water,
         Block::WheatStage3, Block::WheatStage5, Block::WheatStage7, Block::OakFence,
-        Block::Lantern, Block::Composter};
+        Block::Lantern, Block::Composter, Block::Chest};
     return blocks[cell];
 }
 
@@ -79,6 +79,7 @@ void house(Canvas& c, int x0, int z0, int w, int d, int side) {
     c.set(doorX, 2, doorZ, static_cast<Cell>(DoorTopN + facing));
     c.set(x0 + 1, 1, z0 + 1, Table);
     c.set(x1 - 1, 1, z1 - 1, Lantern);
+    c.set(x1 - 1, 1, z0 + 1, HouseChest); // LOOT
 }
 
 void farm(Canvas& c, int x0, int z0) {

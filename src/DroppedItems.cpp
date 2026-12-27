@@ -142,6 +142,12 @@ int craftItemTile(CraftItem item) {
         return static_cast<int>(UiTextureTile::InvisibilityPotion); // INVISIBILITY
     case CraftItem::PhantomMembrane:
         return static_cast<int>(UiTextureTile::PhantomMembrane); // REDSTONE_SLOW_FALLING
+    case CraftItem::BlazeRod:
+        return static_cast<int>(UiTextureTile::BlazeRod); // REDSTONE_BLAZE_GHAST_ITEMS
+    case CraftItem::GhastTear:
+        return static_cast<int>(UiTextureTile::GhastTear); // REDSTONE_BLAZE_GHAST_ITEMS
+    case CraftItem::BlazePowder:
+        return static_cast<int>(UiTextureTile::BlazePowder); // REDSTONE_BLAZE_POWDER
     case CraftItem::SlowFallingPotion:
         return static_cast<int>(UiTextureTile::SlowFallingPotion); // REDSTONE_SLOW_FALLING
     case CraftItem::Bread:
@@ -1818,6 +1824,9 @@ void DroppedItems::buildVoxelModels() {
             {CraftItem::SlowFallingPotion,
              {"slow_falling_potion", "speed_potion"}},          // REDSTONE_SLOW_FALLING
             {CraftItem::PhantomMembrane, {"phantom_membrane"}}, // REDSTONE_SLOW_FALLING
+            {CraftItem::BlazeRod, {"blaze_rod"}},   // REDSTONE_BLAZE_GHAST_ITEMS
+            {CraftItem::GhastTear, {"ghast_tear"}},   // REDSTONE_BLAZE_GHAST_ITEMS
+            {CraftItem::BlazePowder, {"blaze_powder"}},   // REDSTONE_BLAZE_POWDER
             {CraftItem::Bread, {"bread"}},
             {CraftItem::BakedPotato, {"baked_potato"}},
             {CraftItem::PoisonousPotato, {"poisonous_potato"}},

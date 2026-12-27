@@ -1435,11 +1435,11 @@ constexpr std::array<CraftRecipe, static_cast<std::size_t>(CraftRecipeId::Count)
       ArmorType::None,
       {},
       Block::PoplarTrapdoorNorthClosed},
-     // BREWING_STAND: temporary recipe (Minecraft uses a blaze rod instead of the stick).
+     // BREWING_STAND: cobblestone x3 + a blaze rod (REDSTONE_BLAZE_POWDER).
      {CraftRecipeId::BrewingStand,
       "Brewing Stand",
       {Block::Cobblestone, CraftItem::None, 3},
-      {Block::Air, CraftItem::Stick, 1},
+      {Block::Air, CraftItem::BlazeRod, 1},
       CraftItem::BrewingStand,
       ToolType::None,
       1},
@@ -2677,6 +2677,7 @@ constexpr RecipeIngredient CopperItem{Block::Air, CraftItem::CopperIngot, 1};
 constexpr RecipeIngredient WoolItem{Block::Air, CraftItem::Wool, 1};
 constexpr RecipeIngredient FlintItem{Block::Air, CraftItem::Flint, 1};
 constexpr RecipeIngredient StickItem{Block::Air, CraftItem::Stick, 1}; // BOW_RECIPES
+constexpr RecipeIngredient BlazeRodItem{Block::Air, CraftItem::BlazeRod, 1}; // REDSTONE_BLAZE_POWDER
 constexpr RecipeIngredient StringItem{Block::Air, CraftItem::String, 1};
 constexpr RecipeIngredient FeatherItem{Block::Air, CraftItem::Feather, 1};
 constexpr RecipeIngredient LeatherItem{Block::Air, CraftItem::Leather, 1};
@@ -3448,8 +3449,8 @@ constexpr std::array<CraftPattern, static_cast<std::size_t>(CraftRecipeId::Count
       true,
       {PoplarPlanksItem, PoplarPlanksItem, PoplarPlanksItem, PoplarPlanksItem, PoplarPlanksItem,
        PoplarPlanksItem}},
-     // Brewing Stand (temporary): _S_ / CCC
-     {3, 2, false, true, {RecipeIngredient{}, Stick, {}, Cobble, Cobble, Cobble}},
+     // Brewing Stand: _R_ / CCC with R = blaze rod (REDSTONE_BLAZE_POWDER)
+     {3, 2, false, true, {RecipeIngredient{}, BlazeRodItem, {}, Cobble, Cobble, Cobble}},
      // Glass Bottles: G_G / _G_ (the V recipe, output stack of three)
      {3, 2, false, false, {GlassBlock, {}, GlassBlock, {}, GlassBlock}},
      // METAL_DOORS
@@ -4661,7 +4662,7 @@ const ShapedRecipeTable& shapedRecipeTable() {
                          {blockIngredient(
                               static_cast<Block>(static_cast<int>(Block::CopperBlock) + stage)),
                           itemIngredient(CraftItem::RedstoneDust),
-                          itemIngredient(CraftItem::Stick)},
+                          itemIngredient(CraftItem::BlazeRod)}, // REDSTONE_BLAZE_POWDER
                          3, 3, {{0, 1, 0, 3, 2, 3, 0, 3, 0}},
                          redstone::copperBulbBlock(stage, false, false), 4);
             }
@@ -4709,6 +4710,8 @@ const ShapedRecipeTable& shapedRecipeTable() {
             "Honey Bottle",
             {blockIngredient(Block::HoneyBlock), itemIngredient(CraftItem::EmptyGlassBottle)}, 5, 1,
             {{1, 2, 2, 2, 2, 0, 0, 0, 0}}, CraftItem::HoneyBottle, 4, true);
+        addExtraItem("Blaze Powder", {itemIngredient(CraftItem::BlazeRod)}, 1, 1, // REDSTONE_BLAZE_POWDER
+                     {{1, 0, 0, 0, 0, 0, 0, 0, 0}}, CraftItem::BlazePowder, 2, true);
         addExtraItem("Minecart with Chest", // CHEST_MINECART
                      {itemIngredient(CraftItem::Minecart), itemIngredient(CraftItem::Chest)}, 2, 1,
                      {{1, 2, 0, 0, 0, 0, 0, 0, 0}}, CraftItem::ChestMinecart, 1, true);

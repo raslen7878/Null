@@ -354,6 +354,9 @@ enum class UiTextureTile : int {
     BannerPatternItemLast = BannerPatternItem + 9,
     FirstBoat = 1342, // BOAT: tiles 1342..1361, see BoatTypes.hpp
     Boat = 1361,
+    BlazeRod = 1362,    // REDSTONE_BLAZE_GHAST_ITEMS
+    GhastTear = 1363,   // REDSTONE_BLAZE_GHAST_ITEMS
+    BlazePowder = 1364, // REDSTONE_BLAZE_POWDER
 };
 
 // BOW_ANIM: which picture the bow in the hand shows: 0 = at rest, 1..3 = being drawn.

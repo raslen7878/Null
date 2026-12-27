@@ -686,6 +686,7 @@ bool soundCategoryForBlock(Block block, SoundCategory& category) {
     case Block::TrappedChestOpen:
     case Block::Barrel:
     case Block::BarrelOpen:
+    case Block::OakPlanks: // OAK_PLANKS
     case Block::BirchPlanks:
     case Block::DarkOakPlanks:
     case Block::SprucePlanks:   // WOOD_DOORS

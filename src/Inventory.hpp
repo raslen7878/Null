@@ -373,7 +373,10 @@ enum class CraftItem : std::uint16_t {
     CherryChestBoat = 264,
     PaleOakChestBoat = 265,
     PoplarChestBoat = 266,
-    Count = 267
+    BlazeRod = 267,    // REDSTONE_BLAZE_GHAST_ITEMS
+    GhastTear = 268,   // REDSTONE_BLAZE_GHAST_ITEMS
+    BlazePowder = 269, // REDSTONE_BLAZE_POWDER
+    Count = 270
 };
 
 inline bool isValidCraftItem(CraftItem item) {
@@ -543,6 +546,8 @@ inline bool isPlanksItem(CraftItem item) {
 
 // The block a planks item places (Air for oak / jungle / acacia planks, which have none).
 inline Block planksBlockOf(CraftItem item) {
+    if (item == CraftItem::WoodenPlanks) // OAK_PLANKS
+        return Block::OakPlanks;
     if (item == CraftItem::BirchPlanks)
         return Block::BirchPlanks;
     if (item == CraftItem::DarkOakPlanks)

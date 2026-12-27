@@ -1,6 +1,7 @@
 #include "World.hpp"
 #include "StructureData.hpp"
 #include "VillageStructure.hpp"
+#include "ShipwreckChests.inc"
 #include <cstring>
 #include "biomes/Biome.hpp"
 
@@ -8621,6 +8622,16 @@ struct StructureSite {
     bool fillBelow{true}; // land only: carry the lowest blocks down to the ground
 };
 
+const structures::Kind* villageStyle(BiomeType biome, const structures::Kind& fallback) {
+    const char* name = biome == BiomeType::Desert ? "village_desert"
+                       : biome == BiomeType::Savanna ? "village_savanna"
+                       : biome == BiomeType::SnowyPlains ? "village_snowy"
+                       : biome == BiomeType::Taiga ? "village_taiga"
+                                                   : "village_plains";
+    const structures::Kind* data = structures::villageDataKind(name);
+    return data != nullptr ? data : &fallback;
+}
+
 bool findStructureSite(std::uint64_t seed, std::uint32_t generatorVersion, const StructureRule& rule,
                        const structures::Kind& kind, int cellX, int cellZ, StructureSite& site) {
     if (generatorVersion < rule.since)
@@ -8635,8 +8646,11 @@ bool findStructureSite(std::uint64_t seed, std::uint32_t generatorVersion, const
     const int centerX = cellX * rule.cellSize + rule.margin + static_cast<int>(hx % static_cast<std::uint32_t>(span));
     const int centerZ = cellZ * rule.cellSize + rule.margin + static_cast<int>(hz % static_cast<std::uint32_t>(span));
     const int turn = static_cast<int>((h >> 16U) & 3U);
+    const structures::Kind* style = &kind;
+    if (std::strcmp(rule.kind, "village") == 0) // VILLAGE_V1: the style follows the biome
+        style = villageStyle(sampleColumn(seed, centerX, centerZ, generatorVersion).biome, kind);
     const structures::Variant& variant =
-        kind.variants[(h >> 18U) % static_cast<std::uint32_t>(kind.variantCount)];
+        style->variants[(h >> 18U) % static_cast<std::uint32_t>(style->variantCount)];
     if (std::abs(centerX - SpawnX) < rule.spawnDistance && std::abs(centerZ - SpawnZ) < rule.spawnDistance)
         return false;
 
@@ -8863,6 +8877,66 @@ void World::findStructuresNear(const char* kindName, int centerX, int centerZ, i
             }
         }
     }
+}
+
+// LOOT: the table of the structure chest at this place ("" = not a structure chest).
+std::string World::structureLootTable(int x, int y, int z) const {
+    if (worldGeneratorVersion < WorldSave::StructuresGeneratorVersion)
+        return {};
+    for (const StructureRule& rule : StructureRules) {
+        const structures::Kind* kind = lookupStructure(rule.kind);
+        if (kind == nullptr || kind->variantCount <= 0)
+            continue;
+        for (int cellZ = floorDiv(z - rule.reach, rule.cellSize);
+             cellZ <= floorDiv(z + rule.reach, rule.cellSize); ++cellZ) {
+            for (int cellX = floorDiv(x - rule.reach, rule.cellSize);
+                 cellX <= floorDiv(x + rule.reach, rule.cellSize); ++cellX) {
+                StructureSite site;
+                if (!findStructureSite(worldSeed, worldGeneratorVersion, rule, *kind, cellX, cellZ,
+                                       site))
+                    continue;
+                const structures::Variant& v = *site.variant;
+                const int dx = x - site.minX;
+                const int dz = z - site.minZ;
+                const int layer = y - site.y0;
+                if (dx < 0 || dz < 0 || layer < 0 || layer >= v.sizeY ||
+                    dx >= structures::footprintWidth(v, site.turn) ||
+                    dz >= structures::footprintDepth(v, site.turn))
+                    continue;
+                int localX = 0;
+                int localZ = 0;
+                structures::toLocal(v, site.turn, dx, dz, localX, localZ);
+                if (structures::blockAt(v, site.turn, localX, layer, localZ) != Block::Chest)
+                    continue;
+                const std::string name = rule.kind;
+                if (name == "igloo")
+                    return "igloo_chest";
+                if (name == "ruined_portal" || name == "pillager_outpost")
+                    return name;
+                if (name == "village") {
+                    switch (sampleColumn(worldSeed, x, z, worldGeneratorVersion).biome) {
+                    case BiomeType::Desert: return "village/village_desert_house";
+                    case BiomeType::Savanna: return "village/village_savanna_house";
+                    case BiomeType::SnowyPlains: return "village/village_snowy_house";
+                    case BiomeType::Taiga: return "village/village_taiga_house";
+                    default: return "village/village_plains_house";
+                    }
+                }
+                int file = static_cast<int>(site.variant - kind->variants);
+                if (name == "shipwreck_beached")
+                    file = BeachedShipwreckFile[file];
+                for (const ShipwreckChest& chest : ShipwreckChests) {
+                    if (chest.file == file && chest.x == localX && chest.y == layer &&
+                        chest.z == localZ) {
+                        return chest.kind == 'M'   ? "shipwreck_map"
+                               : chest.kind == 'S' ? "shipwreck_supply"
+                                                   : "shipwreck_treasure";
+                    }
+                }
+            }
+        }
+    }
+    return {};
 }
 
 void World::generateChunkData(Chunk& chunk, std::uint64_t seed, std::uint32_t generatorVersion) {

@@ -1752,6 +1752,12 @@ bool breakTargetedBlock(World& world, DroppedItems& droppedItems, BlockBreakPart
                 droppedItems.removeLast();
             return false;
         }
+    } else if (actual == Block::OakPlanks) { // OAK_PLANKS
+        if (!droppedItems.spawnCraftStack(CraftItem::WoodenPlanks, 1, dropPosition)) {
+            if (dropsApple)
+                droppedItems.removeLast();
+            return false;
+        }
     } else if (flowerPotDrop) {
         if (!droppedItems.spawnCraftStack(CraftItem::FlowerPot, 1, dropPosition)) {
             if (dropsApple)
@@ -1980,6 +1986,8 @@ bool placeSelectedBlock(World& world, Inventory& inventory, const BlockRayHit& h
             placementBlock = Block::Furnace;
         } else if (stack.craftItem == CraftItem::Chest) {
             placementBlock = Block::Chest;
+        } else if (stack.craftItem == CraftItem::WoodenPlanks) { // OAK_PLANKS
+            placementBlock = Block::OakPlanks;
         } else if (stack.craftItem == CraftItem::BirchPlanks) {
             placementBlock = Block::BirchPlanks;
         } else if (stack.craftItem == CraftItem::DarkOakPlanks) {
@@ -3237,7 +3245,7 @@ bool placeBed(World& world, Inventory& inventory, const BlockRayHit& hit, Vec3 l
 namespace {
 
 bool isFlammable(Block block) {
-    return isLeavesBlock(block) || isLogBlock(block) || block == Block::BirchPlanks ||
+    return isLeavesBlock(block) || isLogBlock(block) || (block == Block::BirchPlanks || block == Block::OakPlanks) ||
            block == Block::DarkOakPlanks ||
            (isExtraPlanksBlock(block) && block != Block::CrimsonPlanks &&
             block != Block::WarpedPlanks) // WOOD_DOORS: nether wood does not burn

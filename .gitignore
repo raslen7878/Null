@@ -41,3 +41,6 @@ assets/minecraft/
 assets/data/
 *.png
 *.ogg
+
+# Village data generated from Mojang files
+src/VillageData.cpp

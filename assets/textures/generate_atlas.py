@@ -14,8 +14,8 @@ UI_TILE_SIZE = 32
 PADDING = 2
 BLOCK_COLUMNS = 6
 BLOCK_ROWS = 136   # NETHER_WART: tiles through 752
-UI_COLUMNS = 6
-UI_ROWS = 227  # 342 built-in tiles plus up to 1020 block_icons tiles
+UI_COLUMNS = 8
+UI_ROWS = 171  # REDSTONE_BLAZE_GHAST_ITEMS: was 227  # 342 built-in tiles plus up to 1020 block_icons tiles
 BLOCK_ICON_FIRST_UI_TILE = 356
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
@@ -493,6 +493,9 @@ PATCHED_UI_TILES = (
     (337, "items/splash_poison_potion.png", "Splash potion of poison"),   # REDSTONE_POISON_POTION
     (340, "items/cookie.png", "Cookie"),   # COCOA_RECIPES
     (341, "items/trident.png", "Trident"),   # REDSTONE_TRIDENT_ITEM
+    (1362, "items/blaze_rod.png", "Blaze rod"),   # REDSTONE_BLAZE_GHAST_ITEMS
+    (1363, "items/ghast_tear.png", "Ghast tear"),   # REDSTONE_BLAZE_GHAST_ITEMS
+    (1364, "items/blaze_powder.png", "Blaze powder"),   # REDSTONE_BLAZE_POWDER
 )
 
 # Appended after the cave tiles to preserve all existing block atlas indices.
@@ -1144,15 +1147,44 @@ def _center_in_tile(rows, source_width, source_height, target_size):
     return result
 
 
-def _fit_with_icon_margin(rows, source_width, source_height, target_size):
-    """Scale an imported icon to leave one transparent pixel around it."""
-    inner_size = max(1, target_size - 2)
-    inner = _resize_nearest(rows, source_width, source_height, inner_size)
-    result = [bytearray(target_size * 4) for _ in range(target_size)]
-    for y, row in enumerate(inner):
-        start = 4
-        result[y + 1][start:start + inner_size * 4] = row
+def _resize_average(rows, source_width, source_height, size):
+    """Shrink by averaging every source pixel a target pixel covers (alpha weighted)."""
+    result = []
+    for y in range(size):
+        y0 = y * source_height // size
+        y1 = max(y0 + 1, (y + 1) * source_height // size)
+        line = bytearray(size * 4)
+        for x in range(size):
+            x0 = x * source_width // size
+            x1 = max(x0 + 1, (x + 1) * source_width // size)
+            red = green = blue = alpha = 0
+            for row in rows[y0:y1]:
+                for at in range(x0 * 4, x1 * 4, 4):
+                    a = row[at + 3]
+                    red += row[at] * a
+                    green += row[at + 1] * a
+                    blue += row[at + 2] * a
+                    alpha += a
+            if alpha:
+                line[x * 4:x * 4 + 4] = bytes((
+                    (red + alpha // 2) // alpha,
+                    (green + alpha // 2) // alpha,
+                    (blue + alpha // 2) // alpha,
+                    (alpha + (y1 - y0) * (x1 - x0) // 2) // ((y1 - y0) * (x1 - x0)),
+                ))
+        result.append(line)
     return result
+
+
+def _fit_with_icon_margin(rows, source_width, source_height, target_size):
+    """Scale an imported icon to the tile.
+
+    Pixel art that divides the tile (16, 32) is enlarged by a whole factor, so every pixel
+    keeps the same size. Bigger renders are averaged down instead of skipping pixels.
+    """
+    if source_width <= target_size and source_height <= target_size:
+        return _resize_nearest(rows, source_width, source_height, target_size)
+    return _resize_average(rows, source_width, source_height, target_size)
 
 
 def png_chunk(kind, payload):

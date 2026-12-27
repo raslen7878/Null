@@ -743,6 +743,8 @@ TextureTile Chunk::textureForBlock(Block block, int face) {
         return TextureTile::DarkOakLeaves;
     if (block == Block::DarkOakPlanks)
         return TextureTile::DarkOakPlanks;
+    if (block == Block::OakPlanks) // OAK_PLANKS
+        return TextureTile::OakPlanks;
     if (isExtraPlanksBlock(block)) { // WOOD_DOORS
         return static_cast<TextureTile>(static_cast<int>(TextureTile::SprucePlanks) +
                                         static_cast<int>(block) -
