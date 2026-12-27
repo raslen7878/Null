@@ -8,7 +8,32 @@
 // itself comes later; for now it shoots with empty hands). It does not burn in daylight.
 class Pillager : public Mob {
   public:
-    explicit Pillager(Vec3 feetPosition);
+    // RAID: a vindicator is the melee illager with the iron axe (same mob type).
+    explicit Pillager(Vec3 feetPosition, bool vindicator = false, bool evoker = false);
+    bool isEvoker() const {
+        return evoker;
+    }
+    // IllagerMagic: true once for each spell the evoker cast.
+    bool takeFangSpell() {
+        const bool value = fangSpell;
+        fangSpell = false;
+        return value;
+    }
+    bool takeVexSpell() {
+        const bool value = vexSpell;
+        vexSpell = false;
+        return value;
+    }
+    void castSpell(bool vexes) {
+        (vexes ? vexSpell : fangSpell) = true;
+        castPose = 1.5f;
+        pendingSounds.push_back(MobSound::EvokerCast);
+    }
+    bool isVindicator() const {
+        return vindicator;
+    }
+    // main.cpp: true on the frame the axe hits the player.
+    bool attackPlayer(Vec3 playerPosition);
 
     MobType mobType() const override {
         return MobType::Pillager;
@@ -30,7 +55,14 @@ class Pillager : public Mob {
 
   private:
     void registerGoals() override;
+    void drawVindicator(GLuint shaderProgram) const;
 
+    bool vindicator{false};
+    bool evoker{false};
+    bool fangSpell{false};
+    bool vexSpell{false};
+    float castPose{0.0f};
+    float attackSwing{0.0f};
     float walkPhase{0.0f};
     float walkBlend{0.0f};
     float animTime{0.0f};

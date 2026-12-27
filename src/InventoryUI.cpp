@@ -1627,7 +1627,7 @@ void InventoryUI::addCraftItemIcon(float x, float y, float size, CraftItem item,
                || item == CraftItem::PufferfishBucket                           // FISH_BUCKET
                || item == CraftItem::TropicalFishBucket                         // FISH_BUCKET
                || item == CraftItem::AxolotlBucket                              // AXOLOTL_BUCKET
-               || item == CraftItem::ArmadilloScute || item == CraftItem::Paper || item == CraftItem::RabbitHide || item == CraftItem::PumpkinPie || item == CraftItem::RabbitStew || item == CraftItem::Clock || isBannerPatternItem(item) // CARTOGRAPHY_TABLE
+               || item == CraftItem::ArmadilloScute || item == CraftItem::Paper || item == CraftItem::RabbitHide || item == CraftItem::PumpkinPie || item == CraftItem::RabbitStew || item == CraftItem::Clock || item == CraftItem::TotemOfUndying || isBannerPatternItem(item) // CARTOGRAPHY_TABLE
                || item == CraftItem::Compass                                    // MAPS
                || item == CraftItem::EmptyMap                                   // MAPS
                || item == CraftItem::FilledMap                                  // MAPS
@@ -1710,6 +1710,7 @@ void InventoryUI::addCraftItemIcon(float x, float y, float size, CraftItem item,
             : item == CraftItem::RabbitHide ? UiTextureTile::RabbitHide
             : item == CraftItem::PumpkinPie ? UiTextureTile::PumpkinPie
             : item == CraftItem::RabbitStew ? UiTextureTile::RabbitStew
+            : item == CraftItem::TotemOfUndying ? UiTextureTile::Totem
             : item == CraftItem::Clock ? UiTextureTile::Clock
             : isBannerPatternItem(item) // BANNER_PATTERN_ITEMS
                 ? static_cast<UiTextureTile>(static_cast<int>(UiTextureTile::BannerPatternItem) +

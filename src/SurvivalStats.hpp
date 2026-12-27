@@ -42,6 +42,11 @@ class SurvivalStats {
         return hurtFlashRemaining;
     }
 
+    // RAID, Totem of Undying: main sets totemReady while one is held; a deadly hit then
+    // leaves half a heart and sets totemUsed.
+    bool totemReady{false};
+    bool totemUsed{false};
+
     bool damage(float amount, int armorPoints = 0);
     // ENCHANT_PROTECTION: enchantmentProtection = Protection points of the worn armor (max 20)
     bool damage(float amount, int armorPoints, float armorToughness,

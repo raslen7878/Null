@@ -60,6 +60,8 @@ enum class MobType {
     Cat, // CAT
     Snowman, // SNOWMAN
     Boat, // BOAT
+    Ravager, // RAID
+    Vex,     // RAID
     Unknown
 };
 

@@ -38,6 +38,8 @@ struct Voxel {
 };
 
 std::unique_ptr<SkinModel> plainModel; // no crossbow
+std::unique_ptr<SkinModel> vindicatorModel;
+std::unique_ptr<SkinModel> evokerModel;
 std::array<std::unique_ptr<SkinModel>, PillagerModel::CrossbowFrameCount> crossbowModels;
 
 // The opaque pixels of a 16 x 16 icon. False if the file cannot be read.
@@ -138,9 +140,10 @@ std::vector<ModelPart> pillagerParts(const std::vector<Voxel>* voxels) {
 }
 
 // The pillager skin on top (64 x 64), the colour of each cube below it (64 x 128).
-bool buildSkinWithVoxels(const std::vector<Voxel>& voxels, LoadedImage& out) {
+bool buildSkinWithVoxels(const std::vector<Voxel>& voxels, LoadedImage& out,
+                         const char* skinPath = SkinPath) {
     LoadedImage skin;
-    if (!loadPngRgba(SkinPath, skin) || skin.width != 64 || skin.height != 64)
+    if (!loadPngRgba(skinPath, skin) || skin.width != 64 || skin.height != 64)
         return false;
     out.width = 64;
     out.height = 128;
@@ -173,6 +176,35 @@ std::unique_ptr<SkinModel> makeCrossbowModel(const char* iconPath) {
     return model;
 }
 
+// RAID: the same body, plus the axe icon standing in the right hand.
+std::unique_ptr<SkinModel> makeVindicatorModel() {
+    constexpr const char* skinPath = "assets/textures/entity/illager/vindicator.png";
+    std::vector<Voxel> voxels;
+    LoadedImage image;
+    if (!loadVoxels("assets/textures/items/iron_axe.png", voxels))
+        voxels.clear();
+    if (!buildSkinWithVoxels(voxels, image, skinPath))
+        return nullptr;
+    std::vector<ModelPart> parts = pillagerParts(nullptr);
+    for (std::size_t i = 0; i < voxels.size(); ++i) {
+        // the handle's end (near the icon's bottom left) sits in the hand
+        const float forward = static_cast<float>(voxels[i].column) - 4.0f;
+        const float up = 11.0f - static_cast<float>(voxels[i].row);
+        ModelPart cube = {{-6.0f, 13.0f + up * CrossbowPixel, forward * CrossbowPixel},
+                          {-0.5f, -0.5f, -0.5f},
+                          {0.5f, 0.5f, 0.5f},
+                          static_cast<int>(i % VoxelsPerRow) * 4,
+                          VoxelFirstV + static_cast<int>(i / VoxelsPerRow) * 2};
+        cube.inflate = -VoxelGap;
+        cube.parent = PillagerModel::RightArm;
+        parts.push_back(cube);
+    }
+    auto model = std::make_unique<SkinModel>(image, parts, PixelScale);
+    if (!model->isValid())
+        return nullptr;
+    return model;
+}
+
 } // namespace
 
 namespace PillagerModel {
@@ -192,10 +224,19 @@ bool initialize() {
                       << "' (the pillager has no crossbow in that state)\n";
         }
     }
+    evokerModel = std::make_unique<SkinModel>("assets/textures/entity/illager/evoker.png",
+                                              pillagerParts(nullptr), PixelScale);
+    if (!evokerModel->isValid())
+        evokerModel.reset();
+    vindicatorModel = makeVindicatorModel();
+    if (vindicatorModel == nullptr)
+        std::cerr << "Vindicator skin unavailable (it looks like a pillager)\n";
     return true;
 }
 
 void shutdown() {
+    vindicatorModel.reset();
+    evokerModel.reset();
     plainModel.reset();
     for (auto& model : crossbowModels)
         model.reset();
@@ -208,6 +249,14 @@ const SkinModel* get(int crossbowFrame) {
             return model;
     }
     return plainModel.get();
+}
+
+const SkinModel* getEvoker() {
+    return evokerModel ? evokerModel.get() : plainModel.get();
+}
+
+const SkinModel* getVindicator() {
+    return vindicatorModel ? vindicatorModel.get() : plainModel.get();
 }
 
 } // namespace PillagerModel

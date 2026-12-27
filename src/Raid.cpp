@@ -4,6 +4,7 @@
 #include "entities/core/EntityManager.hpp"
 #include "entities/core/Mob.hpp"
 #include "entities/mobs/hostile/pillager/Pillager.hpp"
+#include "entities/mobs/hostile/ravager/Ravager.hpp"
 #include "entities/mobs/hostile/witch/Witch.hpp"
 
 #include <algorithm>
@@ -13,6 +14,9 @@
 namespace {
 constexpr int Pillagers[Raid::WaveCount] = {4, 4, 5, 6};
 constexpr int Witches[Raid::WaveCount] = {0, 1, 1, 2};
+constexpr int Vindicators[Raid::WaveCount] = {0, 1, 2, 3};
+constexpr int Ravagers[Raid::WaveCount] = {0, 0, 1, 1};
+constexpr int Evokers[Raid::WaveCount] = {0, 0, 1, 1};
 
 float flatDistance(Vec3 a, Vec3 b) {
     return std::hypot(a.x - b.x, a.z - b.z);
@@ -138,7 +142,7 @@ int Raid::spawnWave(World& world, EntityManager& entities) {
     const float distance = range(random);
     const float baseX = center.x + std::cos(angle) * distance;
     const float baseZ = center.z + std::sin(angle) * distance;
-    const int total = Pillagers[wave] + Witches[wave];
+    const int total = Pillagers[wave] + Vindicators[wave] + Witches[wave] + Ravagers[wave] + Evokers[wave];
     int spawned = 0;
     for (int attempt = 0; attempt < total * 8 && spawned < total; ++attempt) {
         const int x = static_cast<int>(std::floor(baseX + spread(random)));
@@ -155,8 +159,17 @@ int Raid::spawnWave(World& world, EntityManager& entities) {
             std::unique_ptr<Entity> raider;
             if (spawned < Pillagers[wave])
                 raider = std::make_unique<Pillager>(feet);
-            else
+            else if (spawned < Pillagers[wave] + Vindicators[wave])
+                raider = std::make_unique<Pillager>(feet, true);
+            else if (spawned < Pillagers[wave] + Vindicators[wave] + Witches[wave])
                 raider = std::make_unique<Witch>(feet);
+            else if (spawned <
+                     Pillagers[wave] + Vindicators[wave] + Witches[wave] + Evokers[wave])
+                raider = std::make_unique<Pillager>(feet, false, true);
+            else if (world.isSolidAtBlock(x, y + 2, z))
+                continue; // a ravager is taller than two blocks
+            else
+                raider = std::make_unique<Ravager>(feet);
             raider->raider = true;
             entities.spawn(std::move(raider));
             ++spawned;

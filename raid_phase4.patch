@@ -1,0 +1,931 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index a90d239..47fdb16 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -64,6 +64,8 @@ add_executable(mini_voxel
+     src/InventoryUI.cpp
+     src/main.cpp
+     src/entities/mobs/hostile/ravager/Ravager.cpp
++    src/entities/mobs/hostile/vex/Vex.cpp
++    src/IllagerMagic.cpp
+     src/Raid.cpp src/RaidHud.cpp
+     src/VillageStructure.cpp ${VILLAGE_DATA}
+     src/Chunk.cpp
+diff --git a/src/DroppedItems.cpp b/src/DroppedItems.cpp
+index 4ad76d1..c4ee966 100644
+--- a/src/DroppedItems.cpp
++++ b/src/DroppedItems.cpp
+@@ -470,6 +470,8 @@ int craftItemTile(CraftItem item) {
+         return static_cast<int>(UiTextureTile::PumpkinPie);
+     case CraftItem::RabbitStew:
+         return static_cast<int>(UiTextureTile::RabbitStew);
++    case CraftItem::TotemOfUndying:
++        return static_cast<int>(UiTextureTile::Totem);
+     case CraftItem::Clock:
+         return static_cast<int>(UiTextureTile::Clock);
+     case CraftItem::Paper:
+diff --git a/src/HandRenderer.hpp b/src/HandRenderer.hpp
+index 2a4f31d..6a7196a 100644
+--- a/src/HandRenderer.hpp
++++ b/src/HandRenderer.hpp
+@@ -914,6 +914,8 @@ class HandRenderer {
+         return static_cast<int>(UiTextureTile::PumpkinPie);
+     case CraftItem::RabbitStew:
+         return static_cast<int>(UiTextureTile::RabbitStew);
++    case CraftItem::TotemOfUndying:
++        return static_cast<int>(UiTextureTile::Totem);
+     case CraftItem::Clock:
+         return static_cast<int>(UiTextureTile::Clock);
+             case CraftItem::Paper:
+diff --git a/src/IllagerMagic.cpp b/src/IllagerMagic.cpp
+new file mode 100644
+index 0000000..85190b7
+--- /dev/null
++++ b/src/IllagerMagic.cpp
+@@ -0,0 +1,133 @@
++#include "IllagerMagic.hpp"
++
++#include "World.hpp"
++#include "entities/mobs/hostile/pillager/Pillager.hpp"
++#include "entities/mobs/hostile/vex/Vex.hpp"
++#include "entities/render/SkinModel.hpp"
++
++#include <algorithm>
++#include <array>
++#include <cmath>
++#include <memory>
++
++namespace {
++
++enum Part { Base, FrontJaw, BackJaw, PartCount };
++std::unique_ptr<SkinModel> fangModel;
++constexpr float FangLife = 1.1f;
++constexpr int MaximumVexes = 6;
++
++} // namespace
++
++bool IllagerMagic::initialize() {
++    std::vector<ModelPart> parts(PartCount); // skin 64 x 32
++    parts[Base] = {{0, 0, 0}, {-5, -12, -5}, {5, 0, 5}, 0, 0};
++    parts[FrontJaw] = {{0, 0, 2}, {-2, 0, -1}, {2, 14, 7}, 40, 0};
++    parts[BackJaw] = {{0, 0, -2}, {-2, 0, -7}, {2, 14, 1}, 40, 0};
++    fangModel = std::make_unique<SkinModel>("assets/textures/entity/illager/evoker_fangs.png",
++                                            parts, 1.0f / 16.0f);
++    if (!fangModel->isValid()) {
++        fangModel.reset();
++        return false;
++    }
++    return true;
++}
++
++void IllagerMagic::shutdown() {
++    fangModel.reset();
++}
++
++std::vector<IllagerMagic::Hit> IllagerMagic::update(float deltaTime, const World& world,
++                                                    EntityManager& entities, Vec3 playerPosition,
++                                                    bool& fangSound) {
++    std::vector<Hit> hits;
++    std::vector<Vec3> summons; // spawned after the loop: it must not change the list
++    int vexCount = 0;
++    for (const auto& entity : entities.entities()) {
++        if (entity->dead || entity->dying)
++            continue;
++        if (entity->mobType() == MobType::Vex) {
++            ++vexCount;
++            if (static_cast<Vex*>(entity.get())->hunt(playerPosition, deltaTime))
++                hits.push_back({entity->position, 9.0f});
++            continue;
++        }
++        if (entity->mobType() != MobType::Pillager)
++            continue;
++        auto* illager = static_cast<Pillager*>(entity.get());
++        if (illager->takeFangSpell()) {
++            const Vec3 from = illager->position;
++            const float dx = playerPosition.x - from.x;
++            const float dz = playerPosition.z - from.z;
++            const float length = std::max(0.1f, std::hypot(dx, dz));
++            for (int i = 0; i < 14; ++i) { // a line towards the player
++                const float reach = 1.25f * static_cast<float>(i + 1);
++                Vec3 spot{from.x + dx / length * reach, from.y, from.z + dz / length * reach};
++                const int x = static_cast<int>(std::floor(spot.x));
++                const int z = static_cast<int>(std::floor(spot.z));
++                const int top =
++                    static_cast<int>(std::floor(std::max(from.y, playerPosition.y))) + 1;
++                for (int y = top; y >= top - 5; --y) {
++                    if (world.isSolidAtBlock(x, y - 1, z) && !world.isSolidAtBlock(x, y, z)) {
++                        spot.y = static_cast<float>(y);
++                        fangs.push_back({spot, std::atan2(dx, dz) * 57.29577951f,
++                                         0.05f * static_cast<float>(i)});
++                        break;
++                    }
++                }
++            }
++        }
++        if (illager->takeVexSpell()) {
++            for (int i = 0; i < 3; ++i) {
++                summons.push_back({illager->position.x + static_cast<float>(i - 1),
++                                   illager->position.y + 2.0f, illager->position.z});
++            }
++        }
++    }
++    for (const Vec3& spot : summons) {
++        if (vexCount >= MaximumVexes)
++            break;
++        entities.spawn(std::make_unique<Vex>(spot));
++        ++vexCount;
++    }
++
++    for (Fang& fang : fangs) {
++        if (fang.delay > 0.0f) {
++            fang.delay -= deltaTime;
++            continue;
++        }
++        fang.age += deltaTime;
++        if (!fang.bitten && fang.age > 0.35f) {
++            fang.bitten = true;
++            fangSound = true;
++            if (std::hypot(playerPosition.x - fang.position.x,
++                           playerPosition.z - fang.position.z) < 0.8f &&
++                std::fabs(playerPosition.y - fang.position.y) < 1.5f) {
++                hits.push_back({fang.position, 6.0f});
++            }
++        }
++    }
++    fangs.erase(std::remove_if(fangs.begin(), fangs.end(),
++                               [](const Fang& fang) { return fang.age > FangLife; }),
++                fangs.end());
++    return hits;
++}
++
++void IllagerMagic::draw(GLuint shaderProgram) const {
++    if (!fangModel)
++        return;
++    for (const Fang& fang : fangs) {
++        if (fang.delay > 0.0f)
++            continue;
++        std::array<float, PartCount> angles{};
++        const float open = fang.age < 0.35f ? 1.0f : std::max(0.0f, 1.0f - (fang.age - 0.35f) * 8.0f);
++        angles[FrontJaw] = 35.0f * open;
++        angles[BackJaw] = -35.0f * open;
++        // rises out of the ground, then sinks back
++        const float rise = std::min({1.0f, fang.age * 5.0f, (FangLife - fang.age) * 4.0f});
++        Vec3 position = fang.position;
++        position.y -= (1.0f - std::max(0.0f, rise)) * 0.9f;
++        fangModel->draw(shaderProgram, position, fang.yaw, angles.data(), angles.size(), 0.0f,
++                        0.0f, nullptr, nullptr);
++    }
++}
+diff --git a/src/IllagerMagic.hpp b/src/IllagerMagic.hpp
+new file mode 100644
+index 0000000..301260f
+--- /dev/null
++++ b/src/IllagerMagic.hpp
+@@ -0,0 +1,34 @@
++// RAID: what the evoker's spells do in the world (fangs, vexes) and the vex attacks.
++#pragma once
++
++#include "Math.hpp"
++#include "entities/core/EntityManager.hpp"
++
++#include <vector>
++
++class World;
++
++class IllagerMagic {
++  public:
++    struct Hit {
++        Vec3 source;
++        float damage;
++    };
++
++    bool initialize(); // fang model; call while the OpenGL context is current
++    void shutdown();
++    // Casts the pending spells, moves vexes and fangs; returns what hits the player.
++    std::vector<Hit> update(float deltaTime, const World& world, EntityManager& entities,
++                            Vec3 playerPosition, bool& fangSound);
++    void draw(GLuint shaderProgram) const;
++
++  private:
++    struct Fang {
++        Vec3 position;
++        float yaw;
++        float delay; // before it comes out of the ground
++        float age{0.0f};
++        bool bitten{false};
++    };
++    std::vector<Fang> fangs;
++};
+diff --git a/src/Inventory.cpp b/src/Inventory.cpp
+index 363f82c..a609b24 100644
+--- a/src/Inventory.cpp
++++ b/src/Inventory.cpp
+@@ -2647,6 +2647,8 @@ const char* craftItemDisplayName(CraftItem item) {
+         return "Pumpkin Pie";
+     case CraftItem::RabbitStew:
+         return "Rabbit Stew";
++    case CraftItem::TotemOfUndying:
++        return "Totem of Undying";
+     case CraftItem::Clock:
+         return "Clock";
+     case static_cast<CraftItem>(239): return "Creeper Banner Pattern"; // BANNER_PATTERN_ITEMS
+diff --git a/src/Inventory.hpp b/src/Inventory.hpp
+index f5dfbba..1bc4121 100644
+--- a/src/Inventory.hpp
++++ b/src/Inventory.hpp
+@@ -376,7 +376,8 @@ enum class CraftItem : std::uint16_t {
+     BlazeRod = 267,    // REDSTONE_BLAZE_GHAST_ITEMS
+     GhastTear = 268,   // REDSTONE_BLAZE_GHAST_ITEMS
+     BlazePowder = 269, // REDSTONE_BLAZE_POWDER
+-    Count = 270
++    TotemOfUndying = 270, // RAID
++    Count = 271
+ };
+ 
+ inline bool isValidCraftItem(CraftItem item) {
+diff --git a/src/InventoryUI.cpp b/src/InventoryUI.cpp
+index 98a3b4d..b23630d 100644
+--- a/src/InventoryUI.cpp
++++ b/src/InventoryUI.cpp
+@@ -1627,7 +1627,7 @@ void InventoryUI::addCraftItemIcon(float x, float y, float size, CraftItem item,
+                || item == CraftItem::PufferfishBucket                           // FISH_BUCKET
+                || item == CraftItem::TropicalFishBucket                         // FISH_BUCKET
+                || item == CraftItem::AxolotlBucket                              // AXOLOTL_BUCKET
+-               || item == CraftItem::ArmadilloScute || item == CraftItem::Paper || item == CraftItem::RabbitHide || item == CraftItem::PumpkinPie || item == CraftItem::RabbitStew || item == CraftItem::Clock || isBannerPatternItem(item) // CARTOGRAPHY_TABLE
++               || item == CraftItem::ArmadilloScute || item == CraftItem::Paper || item == CraftItem::RabbitHide || item == CraftItem::PumpkinPie || item == CraftItem::RabbitStew || item == CraftItem::Clock || item == CraftItem::TotemOfUndying || isBannerPatternItem(item) // CARTOGRAPHY_TABLE
+                || item == CraftItem::Compass                                    // MAPS
+                || item == CraftItem::EmptyMap                                   // MAPS
+                || item == CraftItem::FilledMap                                  // MAPS
+@@ -1710,6 +1710,7 @@ void InventoryUI::addCraftItemIcon(float x, float y, float size, CraftItem item,
+             : item == CraftItem::RabbitHide ? UiTextureTile::RabbitHide
+             : item == CraftItem::PumpkinPie ? UiTextureTile::PumpkinPie
+             : item == CraftItem::RabbitStew ? UiTextureTile::RabbitStew
++            : item == CraftItem::TotemOfUndying ? UiTextureTile::Totem
+             : item == CraftItem::Clock ? UiTextureTile::Clock
+             : isBannerPatternItem(item) // BANNER_PATTERN_ITEMS
+                 ? static_cast<UiTextureTile>(static_cast<int>(UiTextureTile::BannerPatternItem) +
+diff --git a/src/MobSound.hpp b/src/MobSound.hpp
+index 3db7975..859947c 100644
+--- a/src/MobSound.hpp
++++ b/src/MobSound.hpp
+@@ -314,5 +314,15 @@ enum class MobSound : std::uint16_t {
+     RavagerHurt,
+     RavagerDeath,
+     RavagerBite,
++    EvokerIdle,
++    EvokerHurt,
++    EvokerDeath,
++    EvokerCast,
++    EvokerFangs,
++    VexIdle,
++    VexHurt,
++    VexDeath,
++    VexCharge,
++    TotemUse,
+     Count
+ };
+diff --git a/src/Raid.cpp b/src/Raid.cpp
+index d3de83b..84bea05 100644
+--- a/src/Raid.cpp
++++ b/src/Raid.cpp
+@@ -16,6 +16,7 @@ constexpr int Pillagers[Raid::WaveCount] = {4, 4, 5, 6};
+ constexpr int Witches[Raid::WaveCount] = {0, 1, 1, 2};
+ constexpr int Vindicators[Raid::WaveCount] = {0, 1, 2, 3};
+ constexpr int Ravagers[Raid::WaveCount] = {0, 0, 1, 1};
++constexpr int Evokers[Raid::WaveCount] = {0, 0, 1, 1};
+ 
+ float flatDistance(Vec3 a, Vec3 b) {
+     return std::hypot(a.x - b.x, a.z - b.z);
+@@ -141,7 +142,7 @@ int Raid::spawnWave(World& world, EntityManager& entities) {
+     const float distance = range(random);
+     const float baseX = center.x + std::cos(angle) * distance;
+     const float baseZ = center.z + std::sin(angle) * distance;
+-    const int total = Pillagers[wave] + Vindicators[wave] + Witches[wave] + Ravagers[wave];
++    const int total = Pillagers[wave] + Vindicators[wave] + Witches[wave] + Ravagers[wave] + Evokers[wave];
+     int spawned = 0;
+     for (int attempt = 0; attempt < total * 8 && spawned < total; ++attempt) {
+         const int x = static_cast<int>(std::floor(baseX + spread(random)));
+@@ -162,6 +163,9 @@ int Raid::spawnWave(World& world, EntityManager& entities) {
+                 raider = std::make_unique<Pillager>(feet, true);
+             else if (spawned < Pillagers[wave] + Vindicators[wave] + Witches[wave])
+                 raider = std::make_unique<Witch>(feet);
++            else if (spawned <
++                     Pillagers[wave] + Vindicators[wave] + Witches[wave] + Evokers[wave])
++                raider = std::make_unique<Pillager>(feet, false, true);
+             else if (world.isSolidAtBlock(x, y + 2, z))
+                 continue; // a ravager is taller than two blocks
+             else
+diff --git a/src/SoundManager.cpp b/src/SoundManager.cpp
+index 1441366..a91eb9b 100644
+--- a/src/SoundManager.cpp
++++ b/src/SoundManager.cpp
+@@ -1971,7 +1971,17 @@ float mobBaseGain(MobSound sound) {
+     case MobSound::RavagerIdle:
+     case MobSound::RavagerHurt:
+     case MobSound::RavagerDeath:
+-    case MobSound::RavagerBite: return 1.0f;
++    case MobSound::RavagerBite:
++    case MobSound::EvokerIdle:
++    case MobSound::EvokerHurt:
++    case MobSound::EvokerDeath:
++    case MobSound::EvokerCast:
++    case MobSound::EvokerFangs:
++    case MobSound::VexIdle:
++    case MobSound::VexHurt:
++    case MobSound::VexDeath:
++    case MobSound::VexCharge:
++    case MobSound::TotemUse: return 1.0f;
+     // CAT_SOUNDS
+     case MobSound::CatSay: return 0.9f;
+     case MobSound::CatHurt: return 1.0f;
+@@ -2320,6 +2330,16 @@ void SoundManager::loadMobSounds(const std::filesystem::path& audioDirectory) {
+         {MobSound::VindicatorIdle, "entities/vindicator", numberedNames("idle", 5)}, // RAID
+         {MobSound::VindicatorHurt, "entities/vindicator", numberedNames("hurt", 3)},
+         {MobSound::VindicatorDeath, "entities/vindicator", numberedNames("death", 2)},
++        {MobSound::EvokerIdle, "entities/evoker", numberedNames("idle", 4)}, // RAID
++        {MobSound::EvokerHurt, "entities/evoker", numberedNames("hurt", 2)},
++        {MobSound::EvokerDeath, "entities/evoker", numberedNames("death", 2)},
++        {MobSound::EvokerCast, "entities/evoker", numberedNames("cast", 2)},
++        {MobSound::EvokerFangs, "entities/evoker", {"fangs.ogg"}},
++        {MobSound::VexIdle, "entities/vex", numberedNames("idle", 4)},
++        {MobSound::VexHurt, "entities/vex", numberedNames("hurt", 2)},
++        {MobSound::VexDeath, "entities/vex", numberedNames("death", 2)},
++        {MobSound::VexCharge, "entities/vex", numberedNames("charge", 3)},
++        {MobSound::TotemUse, "items", {"use_totem.ogg"}},
+         {MobSound::RavagerIdle, "entities/ravager", numberedNames("idle", 8)}, // RAID
+         {MobSound::RavagerHurt, "entities/ravager", numberedNames("hurt", 4)},
+         {MobSound::RavagerDeath, "entities/ravager", numberedNames("death", 3)},
+diff --git a/src/SurvivalStats.cpp b/src/SurvivalStats.cpp
+index 3ff5dd2..24fc008 100644
+--- a/src/SurvivalStats.cpp
++++ b/src/SurvivalStats.cpp
+@@ -176,6 +176,11 @@ bool SurvivalStats::damage(float amount, int armorPoints) {
+     const float soaked = std::min(currentAbsorption, applied);
+     currentAbsorption -= soaked;
+     currentHealth = std::max(0.0f, currentHealth - (applied - soaked));
++    if (currentHealth <= 0.0f && totemReady) {
++        currentHealth = 1.0f;
++        totemReady = false;
++        totemUsed = true;
++    }
+     hurtFlashRemaining = HurtFlashDuration;
+     regenerationTimer = 0.0f;
+     return true;
+@@ -201,6 +206,11 @@ bool SurvivalStats::damage(float amount, int armorPoints, float armorToughness,
+     const float soaked = std::min(currentAbsorption, applied);
+     currentAbsorption -= soaked;
+     currentHealth = std::max(0.0f, currentHealth - (applied - soaked));
++    if (currentHealth <= 0.0f && totemReady) {
++        currentHealth = 1.0f;
++        totemReady = false;
++        totemUsed = true;
++    }
+     hurtFlashRemaining = HurtFlashDuration;
+     regenerationTimer = 0.0f;
+     return true;
+diff --git a/src/SurvivalStats.hpp b/src/SurvivalStats.hpp
+index f662fda..0af49d3 100644
+--- a/src/SurvivalStats.hpp
++++ b/src/SurvivalStats.hpp
+@@ -42,6 +42,11 @@ class SurvivalStats {
+         return hurtFlashRemaining;
+     }
+ 
++    // RAID, Totem of Undying: main sets totemReady while one is held; a deadly hit then
++    // leaves half a heart and sets totemUsed.
++    bool totemReady{false};
++    bool totemUsed{false};
++
+     bool damage(float amount, int armorPoints = 0);
+     // ENCHANT_PROTECTION: enchantmentProtection = Protection points of the worn armor (max 20)
+     bool damage(float amount, int armorPoints, float armorToughness,
+diff --git a/src/TextureAtlas.cpp b/src/TextureAtlas.cpp
+index 37bd3e2..d493376 100644
+--- a/src/TextureAtlas.cpp
++++ b/src/TextureAtlas.cpp
+@@ -1298,6 +1298,17 @@ bool patchUiAtlas(LoadedImage& atlas, const std::filesystem::path& directory) {
+         std::cerr << "Could not add axolotl bucket item texture '" << axolotlBucketPath << "'\n";
+     }
+ 
++    // RAID: the totem icon
++    {
++        LoadedImage icon;
++        const std::filesystem::path iconPath = directory / "items" / "totem_of_undying.png";
++        if (!loadPngRgba(iconPath.string(), icon)
++            || !copyAtlasTile(atlas, icon, static_cast<int>(UiTextureTile::Totem),
++                              TextureAtlasLayout::UiTileSize, TextureAtlasLayout::UiPadding,
++                              TextureAtlasLayout::UiColumns)) {
++            std::cerr << "Could not add item texture " << iconPath << "\n";
++        }
++    }
+     // VILLAGER_ITEMS: a missing icon only blanks that tile.
+     {
+         LoadedImage icon;
+diff --git a/src/TextureAtlas.hpp b/src/TextureAtlas.hpp
+index b86d53e..6bebe8d 100644
+--- a/src/TextureAtlas.hpp
++++ b/src/TextureAtlas.hpp
+@@ -357,6 +357,7 @@ enum class UiTextureTile : int {
+     BlazeRod = 1362,    // REDSTONE_BLAZE_GHAST_ITEMS
+     GhastTear = 1363,   // REDSTONE_BLAZE_GHAST_ITEMS
+     BlazePowder = 1364, // REDSTONE_BLAZE_POWDER
++    Totem = 1365,       // RAID
+ };
+ 
+ // BOW_ANIM: which picture the bow in the hand shows: 0 = at rest, 1..3 = being drawn.
+diff --git a/src/entities/core/Entity.hpp b/src/entities/core/Entity.hpp
+index 818e40b..4a9254d 100644
+--- a/src/entities/core/Entity.hpp
++++ b/src/entities/core/Entity.hpp
+@@ -61,6 +61,7 @@ enum class MobType {
+     Snowman, // SNOWMAN
+     Boat, // BOAT
+     Ravager, // RAID
++    Vex,     // RAID
+     Unknown
+ };
+ 
+diff --git a/src/entities/mobs/hostile/pillager/Pillager.cpp b/src/entities/mobs/hostile/pillager/Pillager.cpp
+index b479464..685925e 100644
+--- a/src/entities/mobs/hostile/pillager/Pillager.cpp
++++ b/src/entities/mobs/hostile/pillager/Pillager.cpp
+@@ -143,10 +143,56 @@ class CrossbowAttackGoal : public Goal {
+     int seeTime{0};
+ };
+ 
++// RAID: the evoker keeps its distance and casts fangs, and now and then vexes.
++class EvokerSpellGoal : public Goal {
++  public:
++    explicit EvokerSpellGoal(Pillager& owner) : mob(owner) {
++        setFlags(Flag::Move | Flag::Look);
++    }
++    bool canUse() override {
++        return mob.hasTarget();
++    }
++    bool canContinueToUse() override {
++        return mob.hasTarget();
++    }
++    void stop() override {
++        mob.navigation.stop();
++    }
++    bool requiresUpdateEveryTick() const override {
++        return true;
++    }
++    void tick() override {
++        if (!mob.hasTarget())
++            return;
++        const Vec3 target = mob.targetFeet();
++        mob.lookControl.setLookAt(target.x, target.y + Player::EyeHeight, target.z, 30.0f, 30.0f);
++        const float distance = AiMath::distanceSqr(mob.position, target);
++        if (distance < 64.0f && --pathDelay <= 0) { // too close: back away
++            pathDelay = 20;
++            mob.navigation.moveTo({2.0f * mob.position.x - target.x, mob.position.y,
++                                   2.0f * mob.position.z - target.z},
++                                  0, 0.6f);
++        } else if (distance > 144.0f && --pathDelay <= 0) {
++            pathDelay = 20;
++            mob.navigation.moveTo(target, 8, 0.6f);
++        }
++        ++ticks;
++        if (ticks % 340 == 40)
++            mob.castSpell(true);
++        else if (ticks % 100 == 0)
++            mob.castSpell(false);
++    }
++
++  private:
++    Pillager& mob;
++    int ticks{0};
++    int pathDelay{0};
++};
++
+ } // namespace
+ 
+-Pillager::Pillager(Vec3 feetPosition, bool isVindicatorFlag)
+-    : Mob(feetPosition, 0.6f, 1.95f, 24.0f), vindicator(isVindicatorFlag) {
++Pillager::Pillager(Vec3 feetPosition, bool isVindicatorFlag, bool isEvokerFlag)
++    : Mob(feetPosition, 0.6f, 1.95f, 24.0f), vindicator(isVindicatorFlag), evoker(isEvokerFlag) {
+     movementSpeed = ChaseSpeed;
+     followRange = FollowRange;
+     eyeHeight = EyeHeight;
+@@ -158,7 +204,9 @@ Pillager::Pillager(Vec3 feetPosition, bool isVindicatorFlag)
+ 
+ // The pillager's brain (lower number = more important).
+ void Pillager::registerGoals() {
+-    if (vindicator) {
++    if (evoker) {
++        goalSelector.add<EvokerSpellGoal>(3, *this);
++    } else if (vindicator) {
+         goalSelector.add<MeleeAttackGoal>(3, *this, 1.0f, true);
+     } else {
+         goalSelector.add<CrossbowAttackGoal>(3, *this);
+@@ -210,6 +258,13 @@ bool Pillager::attackPlayer(Vec3) {
+ }
+ 
+ void Pillager::onHurt(bool died) {
++    if (evoker) {
++        pendingSounds.push_back(died ? MobSound::EvokerDeath : MobSound::EvokerHurt);
++        if (died)
++            pendingDrops.push_back(
++                {Block::Air, 1, ToolType::None, 0, CraftItem::TotemOfUndying});
++        return;
++    }
+     if (vindicator) {
+         pendingSounds.push_back(died ? MobSound::VindicatorDeath : MobSound::VindicatorHurt);
+         static std::mt19937 loot{std::random_device{}()};
+@@ -231,6 +286,7 @@ void Pillager::afterPhysics(float deltaTime) {
+     const bool moving = isMoving();
+     animTime += deltaTime;
+     attackSwing = std::max(0.0f, attackSwing - 3.0f * deltaTime);
++    castPose = std::max(0.0f, castPose - deltaTime);
+     // CROSSBOW_ANIM: ease into the loading pose when the charge starts and out when it ends.
+     chargePose += ((crossbowChargeTicks > 0 ? 1.0f : 0.0f) - chargePose) *
+                   std::min(1.0f, 12.0f * deltaTime);
+@@ -239,7 +295,8 @@ void Pillager::afterPhysics(float deltaTime) {
+ 
+     sayTimer -= deltaTime;
+     if (sayTimer <= 0.0f) {
+-        pendingSounds.push_back(vindicator ? MobSound::VindicatorIdle : MobSound::PillagerIdle);
++        pendingSounds.push_back(evoker ? MobSound::EvokerIdle
++                               : vindicator ? MobSound::VindicatorIdle : MobSound::PillagerIdle);
+         sayTimer = hasTarget() ? randomRange(3.0f, 7.0f) : randomRange(6.0f, 16.0f);
+     }
+ }
+@@ -268,6 +325,28 @@ void Pillager::drawVindicator(GLuint shaderProgram) const {
+ }
+ 
+ void Pillager::draw(GLuint shaderProgram) const {
++    if (evoker) {
++        const SkinModel* robe = PillagerModel::getEvoker();
++        if (robe == nullptr)
++            return;
++        std::array<float, PillagerModel::PartCount> angles{};
++        std::array<float, PillagerModel::PartCount> yawAngles{};
++        const float swing = std::sin(walkPhase) * 45.0f * (dying ? 0.0f : walkBlend);
++        angles[PillagerModel::RightLeg] = swing;
++        angles[PillagerModel::LeftLeg] = -swing;
++        const bool casting = !dying && castPose > 0.0f;
++        angles[PillagerModel::RightArm] = casting ? -150.0f + std::sin(animTime * 12.0f) * 15.0f
++                                                  : -swing * 0.6f;
++        angles[PillagerModel::LeftArm] = casting ? -150.0f - std::sin(animTime * 12.0f) * 15.0f
++                                                 : swing * 0.6f;
++        angles[PillagerModel::Head] = dying ? 0.0f : modelHeadPitch();
++        yawAngles[PillagerModel::Head] = dying ? 0.0f : relativeHeadYaw();
++        const float fallen = deathProgress();
++        robe->draw(shaderProgram, position, yaw, angles.data(), angles.size(),
++                   dying ? 0.3f + 0.7f * (1.0f - fallen) : hurtTimer / Entity::HurtDuration,
++                   -90.0f * std::sqrt(std::min(1.0f, fallen * 1.6f)), yawAngles.data(), nullptr);
++        return;
++    }
+     if (vindicator) {
+         drawVindicator(shaderProgram);
+         return;
+diff --git a/src/entities/mobs/hostile/pillager/Pillager.hpp b/src/entities/mobs/hostile/pillager/Pillager.hpp
+index 525ef15..37176d7 100644
+--- a/src/entities/mobs/hostile/pillager/Pillager.hpp
++++ b/src/entities/mobs/hostile/pillager/Pillager.hpp
+@@ -9,7 +9,26 @@
+ class Pillager : public Mob {
+   public:
+     // RAID: a vindicator is the melee illager with the iron axe (same mob type).
+-    explicit Pillager(Vec3 feetPosition, bool vindicator = false);
++    explicit Pillager(Vec3 feetPosition, bool vindicator = false, bool evoker = false);
++    bool isEvoker() const {
++        return evoker;
++    }
++    // IllagerMagic: true once for each spell the evoker cast.
++    bool takeFangSpell() {
++        const bool value = fangSpell;
++        fangSpell = false;
++        return value;
++    }
++    bool takeVexSpell() {
++        const bool value = vexSpell;
++        vexSpell = false;
++        return value;
++    }
++    void castSpell(bool vexes) {
++        (vexes ? vexSpell : fangSpell) = true;
++        castPose = 1.5f;
++        pendingSounds.push_back(MobSound::EvokerCast);
++    }
+     bool isVindicator() const {
+         return vindicator;
+     }
+@@ -39,6 +58,10 @@ class Pillager : public Mob {
+     void drawVindicator(GLuint shaderProgram) const;
+ 
+     bool vindicator{false};
++    bool evoker{false};
++    bool fangSpell{false};
++    bool vexSpell{false};
++    float castPose{0.0f};
+     float attackSwing{0.0f};
+     float walkPhase{0.0f};
+     float walkBlend{0.0f};
+diff --git a/src/entities/mobs/hostile/pillager/PillagerModel.cpp b/src/entities/mobs/hostile/pillager/PillagerModel.cpp
+index 0762644..dcaa86d 100644
+--- a/src/entities/mobs/hostile/pillager/PillagerModel.cpp
++++ b/src/entities/mobs/hostile/pillager/PillagerModel.cpp
+@@ -39,6 +39,7 @@ struct Voxel {
+ 
+ std::unique_ptr<SkinModel> plainModel; // no crossbow
+ std::unique_ptr<SkinModel> vindicatorModel;
++std::unique_ptr<SkinModel> evokerModel;
+ std::array<std::unique_ptr<SkinModel>, PillagerModel::CrossbowFrameCount> crossbowModels;
+ 
+ // The opaque pixels of a 16 x 16 icon. False if the file cannot be read.
+@@ -223,6 +224,10 @@ bool initialize() {
+                       << "' (the pillager has no crossbow in that state)\n";
+         }
+     }
++    evokerModel = std::make_unique<SkinModel>("assets/textures/entity/illager/evoker.png",
++                                              pillagerParts(nullptr), PixelScale);
++    if (!evokerModel->isValid())
++        evokerModel.reset();
+     vindicatorModel = makeVindicatorModel();
+     if (vindicatorModel == nullptr)
+         std::cerr << "Vindicator skin unavailable (it looks like a pillager)\n";
+@@ -231,6 +236,7 @@ bool initialize() {
+ 
+ void shutdown() {
+     vindicatorModel.reset();
++    evokerModel.reset();
+     plainModel.reset();
+     for (auto& model : crossbowModels)
+         model.reset();
+@@ -245,6 +251,10 @@ const SkinModel* get(int crossbowFrame) {
+     return plainModel.get();
+ }
+ 
++const SkinModel* getEvoker() {
++    return evokerModel ? evokerModel.get() : plainModel.get();
++}
++
+ const SkinModel* getVindicator() {
+     return vindicatorModel ? vindicatorModel.get() : plainModel.get();
+ }
+diff --git a/src/entities/mobs/hostile/pillager/PillagerModel.hpp b/src/entities/mobs/hostile/pillager/PillagerModel.hpp
+index 666cc32..3265c2b 100644
+--- a/src/entities/mobs/hostile/pillager/PillagerModel.hpp
++++ b/src/entities/mobs/hostile/pillager/PillagerModel.hpp
+@@ -40,5 +40,6 @@ void shutdown();
+ const SkinModel* get(int crossbowFrame = Standby);
+ // RAID: the vindicator skin with the iron axe in the right hand.
+ const SkinModel* getVindicator();
++const SkinModel* getEvoker();
+ 
+ } // namespace PillagerModel
+diff --git a/src/entities/mobs/hostile/vex/Vex.cpp b/src/entities/mobs/hostile/vex/Vex.cpp
+new file mode 100644
+index 0000000..7fa1269
+--- /dev/null
++++ b/src/entities/mobs/hostile/vex/Vex.cpp
+@@ -0,0 +1,122 @@
++#include "entities/mobs/hostile/vex/Vex.hpp"
++
++#include "entities/render/SkinModel.hpp"
++
++#include <algorithm>
++#include <array>
++#include <cmath>
++#include <memory>
++#include <vector>
++
++namespace {
++
++enum Part { Head, Body, Robe, RightArm, LeftArm, RightWing, LeftWing, PartCount };
++
++std::unique_ptr<SkinModel> normalModel;
++std::unique_ptr<SkinModel> chargingModel;
++
++// Skin 32 x 32, Y up, +Z forward.
++std::vector<ModelPart> vexParts() {
++    std::vector<ModelPart> parts(PartCount);
++    parts[Head] = {{0, 6, 0}, {-2.5f, 0, -2.5f}, {2.5f, 5, 2.5f}, 0, 0};
++    parts[Body] = {{0, 6, 0}, {-1.5f, -4, -1}, {1.5f, 0, 1}, 0, 10};
++    parts[Robe] = {{0, 6, 0}, {-1.5f, -6, -1}, {1.5f, -1, 1}, 0, 16, -0.2f};
++    parts[RightArm] = {{-1.75f, 5.75f, 0}, {-1.25f, -3.5f, -1}, {0.75f, 0.5f, 1}, 23, 0};
++    parts[LeftArm] = {{1.75f, 5.75f, 0}, {-0.75f, -3.5f, -1}, {1.25f, 0.5f, 1}, 23, 6};
++    parts[RightWing] = {{-0.5f, 5, -1}, {0, -5, -8}, {0, 0, 0}, 16, 14};
++    parts[LeftWing] = {{0.5f, 5, -1}, {0, -5, -8}, {0, 0, 0}, 16, 14};
++    return parts;
++}
++
++std::unique_ptr<SkinModel> load(const char* path) {
++    auto model = std::make_unique<SkinModel>(path, vexParts(), 1.0f / 16.0f);
++    return model->isValid() ? std::move(model) : nullptr;
++}
++
++} // namespace
++
++namespace VexModel {
++
++bool initialize() {
++    normalModel = load("assets/textures/entity/illager/vex.png");
++    chargingModel = load("assets/textures/entity/illager/vex_charging.png");
++    return normalModel != nullptr;
++}
++
++void shutdown() {
++    normalModel.reset();
++    chargingModel.reset();
++}
++
++} // namespace VexModel
++
++Vex::Vex(Vec3 feetPosition) : Mob(feetPosition, 0.4f, 0.8f, 14.0f), flight(feetPosition) {}
++
++bool Vex::hunt(Vec3 playerPosition, float deltaTime) {
++    if (dying || dead)
++        return false;
++    if ((life -= deltaTime) <= 0.0f) {
++        dead = true;
++        return false;
++    }
++    if ((sayTimer -= deltaTime) <= 0.0f) {
++        pendingSounds.push_back(MobSound::VexIdle);
++        sayTimer = 5.0f;
++    }
++    Vec3 goal{playerPosition.x, playerPosition.y + 1.0f, playerPosition.z};
++    if (!Mob::PlayerTargetable) {
++        charging = false;
++        goal = flight;
++    } else if ((rest -= deltaTime) > 0.0f) { // circle above the player
++        charging = false;
++        goal.x += std::cos(animation * 1.5f) * 3.0f;
++        goal.y += 2.0f;
++        goal.z += std::sin(animation * 1.5f) * 3.0f;
++    } else if (!charging) {
++        charging = true;
++        pendingSounds.push_back(MobSound::VexCharge);
++    }
++    const float dx = goal.x - flight.x;
++    const float dy = goal.y - flight.y;
++    const float dz = goal.z - flight.z;
++    const float distance = std::sqrt(dx * dx + dy * dy + dz * dz);
++    if (distance > 0.05f) {
++        const float step = std::min(distance, (charging ? 7.0f : 3.0f) * deltaTime) / distance;
++        flight.x += dx * step;
++        flight.y += dy * step;
++        flight.z += dz * step;
++        yaw = std::atan2(dx, dz) * 57.29577951f;
++    }
++    if (charging && distance < 0.8f) {
++        charging = false;
++        rest = 2.5f;
++        return true;
++    }
++    return false;
++}
++
++void Vex::afterPhysics(float deltaTime) {
++    animation += deltaTime;
++    position = flight; // no gravity, no walls
++    velocity = {0.0f, 0.0f, 0.0f};
++}
++
++void Vex::onHurt(bool died) {
++    pendingSounds.push_back(died ? MobSound::VexDeath : MobSound::VexHurt);
++}
++
++void Vex::draw(GLuint shaderProgram) const {
++    const SkinModel* model = charging && chargingModel ? chargingModel.get() : normalModel.get();
++    if (model == nullptr)
++        return;
++    std::array<float, PartCount> angles{};
++    std::array<float, PartCount> yawAngles{};
++    const float flap = std::sin(animation * 30.0f) * 25.0f;
++    yawAngles[RightWing] = 30.0f + flap;
++    yawAngles[LeftWing] = -30.0f - flap;
++    angles[RightArm] = charging ? -100.0f : 0.0f;
++    const float flash = dying ? 0.3f + 0.7f * (1.0f - deathProgress())
++                              : hurtTimer / Entity::HurtDuration;
++    model->draw(shaderProgram, position, yaw, angles.data(), angles.size(), flash, 0.0f,
++                yawAngles.data(), nullptr);
++}
+diff --git a/src/entities/mobs/hostile/vex/Vex.hpp b/src/entities/mobs/hostile/vex/Vex.hpp
+new file mode 100644
+index 0000000..c0f2ec7
+--- /dev/null
++++ b/src/entities/mobs/hostile/vex/Vex.hpp
+@@ -0,0 +1,33 @@
++// RAID: the vex, the small flying spirit an evoker summons. It flies through blocks.
++#pragma once
++
++#include "entities/core/Mob.hpp"
++
++namespace VexModel {
++bool initialize(); // call while the OpenGL context is current
++void shutdown();
++} // namespace VexModel
++
++class Vex : public Mob {
++  public:
++    explicit Vex(Vec3 feetPosition);
++
++    MobType mobType() const override {
++        return MobType::Vex;
++    }
++    void draw(GLuint shaderProgram) const override;
++    // Moves the vex towards the player; true when its blade hits him this frame.
++    bool hunt(Vec3 playerPosition, float deltaTime);
++
++  protected:
++    void afterPhysics(float deltaTime) override;
++    void onHurt(bool died) override;
++
++  private:
++    Vec3 flight{};
++    float life{45.0f};
++    float rest{1.5f}; // hovers before the next charge
++    float animation{0.0f};
++    float sayTimer{2.0f};
++    bool charging{false};
++};
+diff --git a/src/main.cpp b/src/main.cpp
+index 48b2d5b..762e315 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -159,6 +159,8 @@ template <class Animal> bool animalIsBaby(const Animal&, long) {
+ #include "Raid.hpp"       // RAID
+ #include "RaidHud.hpp"    // RAID
+ #include "entities/mobs/hostile/ravager/Ravager.hpp" // RAID
++#include "entities/mobs/hostile/vex/Vex.hpp"         // RAID
++#include "IllagerMagic.hpp"                          // RAID
+ #include "entities/mobs/passive/wolf/Wolf.hpp"
+ #include "entities/mobs/passive/wolf/WolfModel.hpp"
+ #include "entities/vehicles/Minecart.hpp" // RAILS
+@@ -1010,6 +1012,8 @@ int main() {
+         std::cerr << "Skeleton model unavailable\n"; // SKELETON
+     if (!PillagerModel::initialize())
+         std::cerr << "Pillager model unavailable\n"; // PILLAGER
++    if (!VexModel::initialize())
++        std::cerr << "Vex model unavailable\n"; // RAID
+     if (!RavagerModel::initialize())
+         std::cerr << "Ravager model unavailable\n"; // RAID
+     if (!WitchModel::initialize())
+@@ -2739,6 +2743,10 @@ int main() {
+         std::cerr << "Raid bar unavailable\n";
+     }
+     bool raidTestKeyWasDown = false;
++    IllagerMagic illagerMagic;
++    if (!illagerMagic.initialize()) {
++        std::cerr << "Evoker fang model unavailable\n";
++    }
+     loadTime(worldDirectory, dayNight); // TIME-SAVE
+     bool vehiclesLoaded = false; // a damaged file is kept, never overwritten
+     {
+@@ -6329,6 +6337,29 @@ int main() {
+                 hurtPlayerFrom(blastCenter, blast.playerDamage, 0.0f);
+             }
+         }
++        { // RAID: totem, evoker spells and vexes
++            const std::size_t held = Inventory::MainSlotCount + inventory.selectedHotbar();
++            const ItemStack& stack = inventory.selectedStack();
++            const bool holdsTotem =
++                stack.isCraftItem() && stack.craftItem == CraftItem::TotemOfUndying;
++            if (survival.totemUsed) {
++                survival.totemUsed = false;
++                if (holdsTotem)
++                    inventory.remove(held, 1);
++                survival.setAbsorption(8.0f);
++                statusEffects.add(EffectType::Regeneration, 40.0f);
++                soundManager.playGlobalSound(MobSound::TotemUse);
++            }
++            survival.totemReady = holdsTotem;
++            bool fangSound = false;
++            for (const IllagerMagic::Hit& hit : illagerMagic.update(
++                     deltaTime, world, entityManager, player.position(), fangSound)) {
++                hurtPlayerFrom(hit.source, hit.damage);
++            }
++            if (fangSound) {
++                soundManager.playGlobalSound(MobSound::EvokerFangs, 0.6f);
++            }
++        }
+         for (const auto& entity : entityManager.entities()) {
+             if (entity->mobType() == MobType::Pillager && // RAID: the vindicator's axe
+                 static_cast<Pillager*>(entity.get())->isVindicator() &&
+@@ -13995,6 +14026,7 @@ int main() {
+             droppedItems.draw(program, projection, view, textureAtlas, uiAtlas, false,
+                               uiAssets.enchantedGlintItem); // ENCHANT_ITEM_GLINT
+             entityManager.draw(program);
++            illagerMagic.draw(program); // RAID: evoker fangs
+             // CHEST_ANIMATION
+             chestAnimation.update(world, deltaTime,
+                                   chestOpen && !hopperScreenOpen && !trappedChestScreen &&
+@@ -14697,12 +14729,14 @@ int main() {
+     }
+     entityManager.clear();
+     raidHud.shutdown(); // RAID
++    illagerMagic.shutdown();
+     ZombieModel::shutdown();
+     VillagerModel::shutdown();
+     CreakingModel::shutdown(); // CREAKING
+     SkeletonModel::shutdown(); // SKELETON
+     PillagerModel::shutdown(); // PILLAGER
+     RavagerModel::shutdown(); // RAID
++    VexModel::shutdown();     // RAID
+     WitchModel::shutdown(); // REDSTONE_WITCH
+     Arrow::releaseTridentModel(); // REDSTONE_TRIDENT_MODEL
+     SpiderModel::shutdown();

@@ -158,6 +158,9 @@ template <class Animal> bool animalIsBaby(const Animal&, long) {
 #include "TimeSave.hpp"   // TIME-SAVE
 #include "Raid.hpp"       // RAID
 #include "RaidHud.hpp"    // RAID
+#include "entities/mobs/hostile/ravager/Ravager.hpp" // RAID
+#include "entities/mobs/hostile/vex/Vex.hpp"         // RAID
+#include "IllagerMagic.hpp"                          // RAID
 #include "entities/mobs/passive/wolf/Wolf.hpp"
 #include "entities/mobs/passive/wolf/WolfModel.hpp"
 #include "entities/vehicles/Minecart.hpp" // RAILS
@@ -1009,6 +1012,10 @@ int main() {
         std::cerr << "Skeleton model unavailable\n"; // SKELETON
     if (!PillagerModel::initialize())
         std::cerr << "Pillager model unavailable\n"; // PILLAGER
+    if (!VexModel::initialize())
+        std::cerr << "Vex model unavailable\n"; // RAID
+    if (!RavagerModel::initialize())
+        std::cerr << "Ravager model unavailable\n"; // RAID
     if (!WitchModel::initialize())
         std::cerr << "Witch model unavailable\n"; // REDSTONE_WITCH
     if (!SpiderModel::initialize())
@@ -2736,6 +2743,10 @@ int main() {
         std::cerr << "Raid bar unavailable\n";
     }
     bool raidTestKeyWasDown = false;
+    IllagerMagic illagerMagic;
+    if (!illagerMagic.initialize()) {
+        std::cerr << "Evoker fang model unavailable\n";
+    }
     loadTime(worldDirectory, dayNight); // TIME-SAVE
     bool vehiclesLoaded = false; // a damaged file is kept, never overwritten
     {
@@ -6326,7 +6337,39 @@ int main() {
                 hurtPlayerFrom(blastCenter, blast.playerDamage, 0.0f);
             }
         }
+        { // RAID: totem, evoker spells and vexes
+            const std::size_t held = Inventory::MainSlotCount + inventory.selectedHotbar();
+            const ItemStack& stack = inventory.selectedStack();
+            const bool holdsTotem =
+                stack.isCraftItem() && stack.craftItem == CraftItem::TotemOfUndying;
+            if (survival.totemUsed) {
+                survival.totemUsed = false;
+                if (holdsTotem)
+                    inventory.remove(held, 1);
+                survival.setAbsorption(8.0f);
+                statusEffects.add(EffectType::Regeneration, 40.0f);
+                soundManager.playGlobalSound(MobSound::TotemUse);
+            }
+            survival.totemReady = holdsTotem;
+            bool fangSound = false;
+            for (const IllagerMagic::Hit& hit : illagerMagic.update(
+                     deltaTime, world, entityManager, player.position(), fangSound)) {
+                hurtPlayerFrom(hit.source, hit.damage);
+            }
+            if (fangSound) {
+                soundManager.playGlobalSound(MobSound::EvokerFangs, 0.6f);
+            }
+        }
         for (const auto& entity : entityManager.entities()) {
+            if (entity->mobType() == MobType::Pillager && // RAID: the vindicator's axe
+                static_cast<Pillager*>(entity.get())->isVindicator() &&
+                static_cast<Pillager*>(entity.get())->attackPlayer(player.position())) {
+                hurtPlayerFrom(entity->position, 13.0f);
+            }
+            if (entity->mobType() == MobType::Ravager && // RAID
+                static_cast<Ravager*>(entity.get())->attackPlayer(player.position())) {
+                hurtPlayerFrom(entity->position, 12.0f);
+            }
             if (entity->mobType() == MobType::Zombie &&
                 static_cast<Zombie*>(entity.get())->attackPlayer(player.position())) {
                 hurtPlayerFrom(entity->position, 3.0f);
@@ -13983,6 +14026,7 @@ int main() {
             droppedItems.draw(program, projection, view, textureAtlas, uiAtlas, false,
                               uiAssets.enchantedGlintItem); // ENCHANT_ITEM_GLINT
             entityManager.draw(program);
+            illagerMagic.draw(program); // RAID: evoker fangs
             // CHEST_ANIMATION
             chestAnimation.update(world, deltaTime,
                                   chestOpen && !hopperScreenOpen && !trappedChestScreen &&
@@ -14685,11 +14729,14 @@ int main() {
     }
     entityManager.clear();
     raidHud.shutdown(); // RAID
+    illagerMagic.shutdown();
     ZombieModel::shutdown();
     VillagerModel::shutdown();
     CreakingModel::shutdown(); // CREAKING
     SkeletonModel::shutdown(); // SKELETON
     PillagerModel::shutdown(); // PILLAGER
+    RavagerModel::shutdown(); // RAID
+    VexModel::shutdown();     // RAID
     WitchModel::shutdown(); // REDSTONE_WITCH
     Arrow::releaseTridentModel(); // REDSTONE_TRIDENT_MODEL
     SpiderModel::shutdown();

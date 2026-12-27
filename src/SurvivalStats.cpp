@@ -176,6 +176,11 @@ bool SurvivalStats::damage(float amount, int armorPoints) {
     const float soaked = std::min(currentAbsorption, applied);
     currentAbsorption -= soaked;
     currentHealth = std::max(0.0f, currentHealth - (applied - soaked));
+    if (currentHealth <= 0.0f && totemReady) {
+        currentHealth = 1.0f;
+        totemReady = false;
+        totemUsed = true;
+    }
     hurtFlashRemaining = HurtFlashDuration;
     regenerationTimer = 0.0f;
     return true;
@@ -201,6 +206,11 @@ bool SurvivalStats::damage(float amount, int armorPoints, float armorToughness,
     const float soaked = std::min(currentAbsorption, applied);
     currentAbsorption -= soaked;
     currentHealth = std::max(0.0f, currentHealth - (applied - soaked));
+    if (currentHealth <= 0.0f && totemReady) {
+        currentHealth = 1.0f;
+        totemReady = false;
+        totemUsed = true;
+    }
     hurtFlashRemaining = HurtFlashDuration;
     regenerationTimer = 0.0f;
     return true;

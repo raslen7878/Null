@@ -1,0 +1,303 @@
+diff --git a/.gitignore b/.gitignore
+index 8780131..d9b03a3 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -41,3 +41,6 @@ assets/minecraft/
+ assets/data/
+ *.png
+ *.ogg
++
++# Village data generated from Mojang files
++src/VillageData.cpp
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 6979f0d..acdfa44 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -16,6 +16,13 @@ set(CMAKE_CXX_STANDARD 17)
+ set(CMAKE_CXX_STANDARD_REQUIRED ON)
+ set(CMAKE_CXX_EXTENSIONS OFF)
+ 
++# Villages from the .nbt files (tools/make_villages.py); the stub is used when not generated.
++if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/VillageData.cpp")
++    set(VILLAGE_DATA src/VillageData.cpp)
++else()
++    set(VILLAGE_DATA src/VillageDataStub.cpp)
++endif()
++
+ find_package(OpenGL REQUIRED)
+ find_package(Threads REQUIRED)
+ find_package(PkgConfig REQUIRED)
+@@ -67,7 +74,7 @@ add_executable(mini_voxel
+     src/WaterAnimation.cpp
+     src/Tools.cpp
+     src/TextureAtlas.cpp
+-    src/World.cpp src/StructureData.cpp src/VillageStructure.cpp
++    src/World.cpp src/StructureData.cpp src/VillageStructure.cpp ${VILLAGE_DATA}
+     src/redstone/Redstone.cpp
+     src/MapSystem.cpp
+     src/WorldSave.cpp
+@@ -162,7 +169,7 @@ add_executable(world_persistence_tests
+     tests/WorldPersistenceTests.cpp
+     src/biomes/Biome.cpp
+     src/Chunk.cpp
+-    src/World.cpp src/StructureData.cpp src/VillageStructure.cpp
++    src/World.cpp src/StructureData.cpp src/VillageStructure.cpp ${VILLAGE_DATA}
+     src/WorldSave.cpp
+ )
+ 
+@@ -238,7 +245,7 @@ add_executable(inventory_tests
+     src/SurvivalStats.cpp
+     src/Furnace.cpp
+     src/Tools.cpp
+-    src/World.cpp src/StructureData.cpp src/VillageStructure.cpp
++    src/World.cpp src/StructureData.cpp src/VillageStructure.cpp ${VILLAGE_DATA}
+     src/WorldSave.cpp
+ )
+ 
+diff --git a/src/VillageDataStub.cpp b/src/VillageDataStub.cpp
+new file mode 100644
+index 0000000..b446933
+--- /dev/null
++++ b/src/VillageDataStub.cpp
+@@ -0,0 +1,5 @@
++// Used when src/VillageData.cpp was not generated (tools/make_villages.py).
++#include "VillageStructure.hpp"
++namespace structures {
++const Kind* villageDataKind(const char*) { return nullptr; }
++}
+diff --git a/src/VillageStructure.hpp b/src/VillageStructure.hpp
+index 4172ffe..b7ca8e4 100644
+--- a/src/VillageStructure.hpp
++++ b/src/VillageStructure.hpp
+@@ -5,3 +5,8 @@
+ namespace village {
+ const structures::Kind* kind();
+ }
++
++namespace structures {
++// Villages assembled from the .nbt files (src/VillageData.cpp); nullptr when not generated.
++const Kind* villageDataKind(const char* name);
++}
+diff --git a/src/World.cpp b/src/World.cpp
+index e6c4c7c..eeaa458 100644
+--- a/src/World.cpp
++++ b/src/World.cpp
+@@ -8597,6 +8597,16 @@ struct StructureSite {
+     int anchorZ{0};
+ };
+ 
++const structures::Kind* villageStyle(BiomeType biome, const structures::Kind& fallback) {
++    const char* name = biome == BiomeType::Desert ? "village_desert"
++                       : biome == BiomeType::Savanna ? "village_savanna"
++                       : biome == BiomeType::SnowyPlains ? "village_snowy"
++                       : biome == BiomeType::Taiga ? "village_taiga"
++                                                   : "village_plains";
++    const structures::Kind* data = structures::villageDataKind(name);
++    return data != nullptr ? data : &fallback;
++}
++
+ bool findStructureSite(std::uint64_t seed, std::uint32_t generatorVersion, const StructureRule& rule,
+                        const structures::Kind& kind, int cellX, int cellZ, StructureSite& site) {
+     const std::uint64_t base = fieldSeed(seed, rule.salt);
+@@ -8609,8 +8619,11 @@ bool findStructureSite(std::uint64_t seed, std::uint32_t generatorVersion, const
+     const int centerX = cellX * rule.cellSize + rule.margin + static_cast<int>(hx % static_cast<std::uint32_t>(span));
+     const int centerZ = cellZ * rule.cellSize + rule.margin + static_cast<int>(hz % static_cast<std::uint32_t>(span));
+     const int turn = static_cast<int>((h >> 16U) & 3U);
++    const structures::Kind* style = &kind;
++    if (std::strcmp(rule.kind, "village") == 0) // VILLAGE_V1: the style follows the biome
++        style = villageStyle(sampleColumn(seed, centerX, centerZ, generatorVersion).biome, kind);
+     const structures::Variant& variant =
+-        kind.variants[(h >> 18U) % static_cast<std::uint32_t>(kind.variantCount)];
++        style->variants[(h >> 18U) % static_cast<std::uint32_t>(style->variantCount)];
+     if (std::abs(centerX - SpawnX) < rule.spawnDistance && std::abs(centerZ - SpawnZ) < rule.spawnDistance)
+         return false;
+ 
+diff --git a/src/main.cpp b/src/main.cpp
+index 802b708..89ddf9d 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -5258,10 +5258,17 @@ int main() {
+                     // on the square, around the well
+                     constexpr int Spots[6][2] = {{-4, -1}, {-4, 2}, {4, -2}, {4, 1}, {-1, -4}, {1, 4}};
+                     for (int i = 0; i < 6; ++i) {
++                        const int sx = site[0] + Spots[i][0];
++                        const int sz = site[1] + Spots[i][1];
++                        int sy = site[2];
++                        for (int up = 0; up < 8 && (world.isSolidAtBlock(sx, sy, sz) ||
++                                                    world.isSolidAtBlock(sx, sy + 1, sz));
++                             ++up)
++                            ++sy;
+                         entityManager.spawn(std::make_unique<Villager>(
+-                            Vec3{static_cast<float>(site[0] + Spots[i][0]) + 0.5f,
+-                                 static_cast<float>(site[2]),
+-                                 static_cast<float>(site[1] + Spots[i][1]) + 0.5f},
++                            Vec3{static_cast<float>(sx) + 0.5f,
++                                 static_cast<float>(sy),
++                                 static_cast<float>(sz) + 0.5f},
+                             false,
+                             i < 2 ? VillagerModel::Profession::Farmer
+                                   : VillagerModel::Profession::None));
+diff --git a/tools/make_villages.py b/tools/make_villages.py
+new file mode 100644
+index 0000000..6ee400d
+--- /dev/null
++++ b/tools/make_villages.py
+@@ -0,0 +1,158 @@
++#!/usr/bin/env python3
++"""Assembles villages from structers/overworld/village/*.nbt into src/VillageData.cpp.
++
++    python3 tools/make_villages.py      (from the project root; then run cmake again)
++
++src/VillageData.cpp holds Mojang's designs: it is in .gitignore, keep it out of GitHub.
++"""
++import random
++import tempfile
++from pathlib import Path
++
++import convert_structures as cs
++
++ROOT = Path(__file__).resolve().parent.parent
++SOURCE = ROOT / "structers" / "overworld" / "village"
++STYLES = ["plains", "desert", "savanna", "snowy", "taiga"]
++VARIANTS = 4
++RADIUS = 40      # pieces stay this close to the centre (World.cpp reaches 48 blocks)
++MAX_DEPTH = 6
++CROPS = {"wheat": ("WheatStage", 7), "carrots": ("CarrotStage", 3),
++         "potatoes": ("PotatoStage", 3), "beetroots": ("BeetrootStage", 3)}
++
++
++class VillageMapper(cs.Mapper):
++    def expression(self, name, props):
++        if name.endswith("_bed"):
++            half = "Head" if props.get("part") == "head" else "Foot"
++            color = "" if name == "red_bed" and not self.game.has("RedBedFootNorth") else cs.camel(name[:-4])
++            entry = color + "Bed" + half + cs.camel(props.get("facing", "north"))
++            if self.game.has(entry):
++                return "Block::" + entry
++        if name in CROPS:
++            prefix, top = CROPS[name]
++            stage = prefix + str(min(top, int(props.get("age", "0"))))
++            if self.game.has(stage):
++                return "Block::" + stage
++        return super().expression(name, props)
++
++
++def box(item):
++    sx, sy, sz = item.piece.size
++    if item.turns & 1:
++        sx, sz = sz, sx
++    lo = item.offset
++    return lo, (lo[0] + sx - 1, lo[1] + sy - 1, lo[2] + sz - 1)
++
++
++def overlaps(a, b):
++    return all(a[0][i] <= b[1][i] and b[0][i] <= a[1][i] for i in range(3))
++
++
++def inside(point, b):
++    return all(b[0][i] <= point[i] <= b[1][i] for i in range(3))
++
++
++def contains(outer, inner):
++    # horizontally only: a house is much taller than the flat street box it stands in
++    return all(outer[0][i] <= inner[0][i] and inner[1][i] <= outer[1][i] for i in (0, 2))
++
++
++def load(directory):
++    return [cs.Piece(p) for p in sorted(directory.glob("*.nbt"))]
++
++
++def assemble(style, rng):
++    base = SOURCE / style
++    pools = {name: load(base / name) for name in ("town_centers", "streets", "houses", "terminators")}
++    lamps = [cs.Piece(p) for p in sorted(base.glob("*lamp*.nbt"))]
++    decor = lamps + [cs.Piece(p) for p in sorted(base.glob("*decoration*.nbt"))]
++    root = cs.Placed(rng.choice(pools["town_centers"]), rng.randrange(4), (0, 0, 0))
++    lo, hi = box(root)
++    root.offset = (-(hi[0] // 2), 0, -(hi[2] // 2))
++    placed, used = [root], {}
++    queue = [(root, 0)]
++    inner = {}  # id(parent) -> boxes of the pieces placed inside it
++    while queue:
++        parent, depth = queue.pop(0)
++        jigsaws = list(parent.piece.jigsaws)
++        rng.shuffle(jigsaws)
++        for jigsaw in jigsaws:
++            last = jigsaw["pool"].rsplit("/", 1)[-1]
++            if last == "streets":
++                options = pools["streets"] if depth < MAX_DEPTH else []
++                fallback = pools["terminators"]
++            elif last == "houses":
++                options, fallback = pools["houses"], []
++            elif last == "decor":
++                if rng.random() > 0.3:
++                    continue
++                options, fallback = decor, []
++            else:
++                continue  # villagers and animals: the game spawns them itself
++            options = list(options)
++            rng.shuffle(options)
++            options.sort(key=lambda p: used.get(p.name, 0))  # prefer pieces not used yet
++            front = parent.direction(jigsaw["front"])
++            dx, dz = cs.DIR_VECTOR.get(front, (0, 0))
++            origin = parent.world(jigsaw["pos"])
++            target = (origin[0] + dx, origin[1] + {"up": 1, "down": -1}.get(front, 0), origin[2] + dz)
++            parent_box = box(parent)
++            nested = inside(target, parent_box)
++            for piece in options + fallback:
++                child = cs.attach(parent, jigsaw, piece)
++                if child is None:
++                    continue
++                b = box(child)
++                if any(abs(v) > RADIUS for v in (b[0][0], b[0][2], b[1][0], b[1][2])):
++                    continue
++                if nested:
++                    taken = inner.setdefault(id(parent), [])
++                    if not contains(parent_box, b) or any(overlaps(b, o) for o in taken):
++                        continue
++                    taken.append(b)
++                elif any(overlaps(b, box(o)) for o in placed):
++                    continue
++                placed.append(child)
++                used[piece.name] = used.get(piece.name, 0) + 1
++                queue.append((child, depth + 1))
++                break
++    return placed
++
++
++def main():
++    game = cs.Game(ROOT / "src" / "Chunk.hpp", ROOT / "src" / "ShapedBlocks.hpp")
++    mapper = VillageMapper(game, 0)
++    kinds = []
++    for style in STYLES:
++        if not (SOURCE / style / "town_centers").is_dir():
++            continue
++        variants = []
++        for number in range(VARIANTS):
++            placed = max((assemble(style, random.Random(f"{style}{number}{t}")) for t in range(6)), key=len)
++            cells, size, mins = cs.flatten(placed)
++            # headroom above the paths, so a small hill does not bury them
++            for (x, y, z), (name, _) in list(cells.items()):
++                if name == "dirt_path":
++                    for up in range(1, 4):
++                        if y + up < size[1]:
++                            cells.setdefault((x, y + up, z), ("air", {}))
++            ground = -mins[1]  # the layer of the town centre's paths
++            anchor = (-mins[0], ground + 1, -mins[2])
++            data = cs.VariantData(f"kVillage{style.title()}{number}", cells, size, mapper,
++                                  ground + 1, anchor, "all")
++            variants.append(data)
++            print(f"{style} {number}: {len(placed)} pieces, size {size}")
++        kinds.append((f"village_{style}", variants))
++    with tempfile.TemporaryDirectory() as tmp:
++        cs.write_output(kinds, Path(tmp) / "v.cpp", Path(tmp) / "v.hpp")
++        text = (Path(tmp) / "v.cpp").read_text(encoding="utf-8")
++    text = text.replace("const Kind* findKind(const char* name)", "const Kind* villageDataKind(const char* name)")
++    text = text.replace('#include "StructureData.hpp"', '#include "VillageStructure.hpp"')
++    (ROOT / "src" / "VillageData.cpp").write_text(text, encoding="utf-8")
++    print("wrote src/VillageData.cpp")
++    print("blocks left out:", dict(sorted(mapper.unsupported.items(), key=lambda kv: -kv[1])))
++
++
++if __name__ == "__main__":
++    main()

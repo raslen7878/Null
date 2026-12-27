@@ -38,5 +38,8 @@ bool initialize();
 void shutdown();
 // A frame that could not be built falls back to the pillager without a crossbow.
 const SkinModel* get(int crossbowFrame = Standby);
+// RAID: the vindicator skin with the iron axe in the right hand.
+const SkinModel* getVindicator();
+const SkinModel* getEvoker();
 
 } // namespace PillagerModel

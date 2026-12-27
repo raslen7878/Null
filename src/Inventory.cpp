@@ -2647,6 +2647,8 @@ const char* craftItemDisplayName(CraftItem item) {
         return "Pumpkin Pie";
     case CraftItem::RabbitStew:
         return "Rabbit Stew";
+    case CraftItem::TotemOfUndying:
+        return "Totem of Undying";
     case CraftItem::Clock:
         return "Clock";
     case static_cast<CraftItem>(239): return "Creeper Banner Pattern"; // BANNER_PATTERN_ITEMS

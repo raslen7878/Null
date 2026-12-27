@@ -307,5 +307,22 @@ enum class MobSound : std::uint16_t {
     TridentRiptide1,
     TridentRiptide2,
     TridentRiptide3,
+    VindicatorIdle, // RAID
+    VindicatorHurt,
+    VindicatorDeath,
+    RavagerIdle,
+    RavagerHurt,
+    RavagerDeath,
+    RavagerBite,
+    EvokerIdle,
+    EvokerHurt,
+    EvokerDeath,
+    EvokerCast,
+    EvokerFangs,
+    VexIdle,
+    VexHurt,
+    VexDeath,
+    VexCharge,
+    TotemUse,
     Count
 };

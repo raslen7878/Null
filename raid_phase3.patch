@@ -1,0 +1,348 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 741fbe1..da2a149 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -57,6 +57,7 @@ add_executable(mini_voxel
+     src/InventoryUI.cpp
+     src/main.cpp
+     src/Raid.cpp src/RaidHud.cpp
++    src/entities/mobs/hostile/ravager/Ravager.cpp
+     src/VillageStructure.cpp
+     src/Chunk.cpp
+     src/Player.cpp
+diff --git a/src/MobSound.hpp b/src/MobSound.hpp
+index fc4b1a4..3db7975 100644
+--- a/src/MobSound.hpp
++++ b/src/MobSound.hpp
+@@ -310,5 +310,9 @@ enum class MobSound : std::uint16_t {
+     VindicatorIdle, // RAID
+     VindicatorHurt,
+     VindicatorDeath,
++    RavagerIdle,
++    RavagerHurt,
++    RavagerDeath,
++    RavagerBite,
+     Count
+ };
+diff --git a/src/Raid.cpp b/src/Raid.cpp
+index 3f55cf9..d3de83b 100644
+--- a/src/Raid.cpp
++++ b/src/Raid.cpp
+@@ -4,6 +4,7 @@
+ #include "entities/core/EntityManager.hpp"
+ #include "entities/core/Mob.hpp"
+ #include "entities/mobs/hostile/pillager/Pillager.hpp"
++#include "entities/mobs/hostile/ravager/Ravager.hpp"
+ #include "entities/mobs/hostile/witch/Witch.hpp"
+ 
+ #include <algorithm>
+@@ -14,6 +15,7 @@ namespace {
+ constexpr int Pillagers[Raid::WaveCount] = {4, 4, 5, 6};
+ constexpr int Witches[Raid::WaveCount] = {0, 1, 1, 2};
+ constexpr int Vindicators[Raid::WaveCount] = {0, 1, 2, 3};
++constexpr int Ravagers[Raid::WaveCount] = {0, 0, 1, 1};
+ 
+ float flatDistance(Vec3 a, Vec3 b) {
+     return std::hypot(a.x - b.x, a.z - b.z);
+@@ -139,7 +141,7 @@ int Raid::spawnWave(World& world, EntityManager& entities) {
+     const float distance = range(random);
+     const float baseX = center.x + std::cos(angle) * distance;
+     const float baseZ = center.z + std::sin(angle) * distance;
+-    const int total = Pillagers[wave] + Vindicators[wave] + Witches[wave];
++    const int total = Pillagers[wave] + Vindicators[wave] + Witches[wave] + Ravagers[wave];
+     int spawned = 0;
+     for (int attempt = 0; attempt < total * 8 && spawned < total; ++attempt) {
+         const int x = static_cast<int>(std::floor(baseX + spread(random)));
+@@ -158,8 +160,12 @@ int Raid::spawnWave(World& world, EntityManager& entities) {
+                 raider = std::make_unique<Pillager>(feet);
+             else if (spawned < Pillagers[wave] + Vindicators[wave])
+                 raider = std::make_unique<Pillager>(feet, true);
+-            else
++            else if (spawned < Pillagers[wave] + Vindicators[wave] + Witches[wave])
+                 raider = std::make_unique<Witch>(feet);
++            else if (world.isSolidAtBlock(x, y + 2, z))
++                continue; // a ravager is taller than two blocks
++            else
++                raider = std::make_unique<Ravager>(feet);
+             raider->raider = true;
+             entities.spawn(std::move(raider));
+             ++spawned;
+diff --git a/src/SoundManager.cpp b/src/SoundManager.cpp
+index a4006af..19f385d 100644
+--- a/src/SoundManager.cpp
++++ b/src/SoundManager.cpp
+@@ -1966,7 +1966,11 @@ float mobBaseGain(MobSound sound) {
+     case MobSound::PillagerDeath: return 1.0f;
+     case MobSound::VindicatorIdle:
+     case MobSound::VindicatorHurt:
+-    case MobSound::VindicatorDeath: return 1.0f;
++    case MobSound::VindicatorDeath:
++    case MobSound::RavagerIdle:
++    case MobSound::RavagerHurt:
++    case MobSound::RavagerDeath:
++    case MobSound::RavagerBite: return 1.0f;
+     // CAT_SOUNDS
+     case MobSound::CatSay: return 0.9f;
+     case MobSound::CatHurt: return 1.0f;
+@@ -2315,6 +2319,10 @@ void SoundManager::loadMobSounds(const std::filesystem::path& audioDirectory) {
+         {MobSound::VindicatorIdle, "entities/vindicator", numberedNames("idle", 5)}, // RAID
+         {MobSound::VindicatorHurt, "entities/vindicator", numberedNames("hurt", 3)},
+         {MobSound::VindicatorDeath, "entities/vindicator", numberedNames("death", 2)},
++        {MobSound::RavagerIdle, "entities/ravager", numberedNames("idle", 8)}, // RAID
++        {MobSound::RavagerHurt, "entities/ravager", numberedNames("hurt", 4)},
++        {MobSound::RavagerDeath, "entities/ravager", numberedNames("death", 3)},
++        {MobSound::RavagerBite, "entities/ravager", numberedNames("bite", 3)},
+         {MobSound::PillagerIdle, "entities/pillager", numberedNames("idle", 4)},
+         {MobSound::PillagerHurt, "entities/pillager", numberedNames("hurt", 3)},
+         {MobSound::PillagerDeath, "entities/pillager", numberedNames("death", 2)},
+diff --git a/src/entities/core/Entity.hpp b/src/entities/core/Entity.hpp
+index dc3c3e5..818e40b 100644
+--- a/src/entities/core/Entity.hpp
++++ b/src/entities/core/Entity.hpp
+@@ -60,6 +60,7 @@ enum class MobType {
+     Cat, // CAT
+     Snowman, // SNOWMAN
+     Boat, // BOAT
++    Ravager, // RAID
+     Unknown
+ };
+ 
+diff --git a/src/entities/mobs/hostile/ravager/Ravager.cpp b/src/entities/mobs/hostile/ravager/Ravager.cpp
+new file mode 100644
+index 0000000..7f2cb09
+--- /dev/null
++++ b/src/entities/mobs/hostile/ravager/Ravager.cpp
+@@ -0,0 +1,153 @@
++#include "entities/mobs/hostile/ravager/Ravager.hpp"
++
++#include "entities/ai/goal/CommonGoals.hpp"
++#include "entities/ai/goal/target/TargetGoals.hpp"
++#include "entities/render/SkinModel.hpp"
++
++#include <algorithm>
++#include <array>
++#include <cmath>
++#include <iostream>
++#include <memory>
++#include <random>
++#include <vector>
++
++namespace {
++
++enum Part {
++    Neck,
++    Head,
++    Nose,
++    RightHorn,
++    LeftHorn,
++    Mouth,
++    Body,
++    Belly,
++    RightHindLeg,
++    LeftHindLeg,
++    RightFrontLeg,
++    LeftFrontLeg,
++    PartCount
++};
++
++constexpr float PixelScale = 1.0f / 16.0f;
++constexpr float HornTilt = 63.0f;  // vanilla 1.0995574 rad
++constexpr float BodyTilt = 90.0f;  // vanilla pi/2
++
++std::unique_ptr<SkinModel> ravagerModel;
++
++// Vanilla RavagerModel (Y down, faces -Z) converted to Y up, +Z forward.
++std::vector<ModelPart> ravagerParts() {
++    std::vector<ModelPart> parts(PartCount);
++    const auto child = [&parts](Part part, ModelPart value, Part parent) {
++        value.parent = parent;
++        parts[part] = value;
++    };
++    parts[Neck] = {{0, 31, -5.5f}, {-5, -9, 0}, {5, 1, 18}, 68, 73};
++    child(Head, {{0, 15, 11.5f}, {-8, 0, -2}, {8, 20, 14}, 0, 0}, Neck);
++    child(Nose, {{0, 15, 11.5f}, {-2, -2, 14}, {2, 6, 18}, 0, 0}, Head);
++    child(RightHorn, {{-10, 29, 19.5f}, {0, 0, -2}, {2, 14, 2}, 74, 55}, Head);
++    child(LeftHorn, {{8, 29, 19.5f}, {0, 0, -2}, {2, 14, 2}, 74, 55}, Head);
++    child(Mouth, {{0, 17, 9.5f}, {-8, -3, 0}, {8, 0, 16}, 0, 36}, Head);
++    parts[Body] = {{0, 23, -2}, {-7, -6, -13}, {7, 10, 7}, 0, 55};
++    child(Belly, {{0, 23, -2}, {-6, -19, -11}, {6, -6, 7}, 0, 91}, Body);
++    parts[RightHindLeg] = {{-8, 37, -18}, {-4, -37, -4}, {4, 0, 4}, 96, 0};
++    parts[LeftHindLeg] = {{8, 37, -18}, {-4, -37, -4}, {4, 0, 4}, 96, 0};
++    parts[RightFrontLeg] = {{-8, 37, 5}, {-4, -37, -4}, {4, 0, 4}, 64, 0};
++    parts[LeftFrontLeg] = {{8, 37, 5}, {-4, -37, -4}, {4, 0, 4}, 64, 0};
++    return parts;
++}
++
++float randomRange(float low, float high) {
++    static std::mt19937 generator{std::random_device{}()};
++    return std::uniform_real_distribution<float>(low, high)(generator);
++}
++
++} // namespace
++
++namespace RavagerModel {
++
++bool initialize() {
++    ravagerModel = std::make_unique<SkinModel>("assets/textures/entity/illager/ravager.png",
++                                               ravagerParts(), PixelScale);
++    if (!ravagerModel->isValid()) {
++        ravagerModel.reset();
++        return false;
++    }
++    return true;
++}
++
++void shutdown() {
++    ravagerModel.reset();
++}
++
++} // namespace RavagerModel
++
++Ravager::Ravager(Vec3 feetPosition) : Mob(feetPosition, 1.95f, 2.2f, 100.0f) {
++    movementSpeed = 4.5f;
++    followRange = 32.0f;
++    eyeHeight = 1.9f;
++    jumpSpeed = 8.5f;
++    turnSpeed = 180.0f;
++    registerGoals();
++}
++
++void Ravager::registerGoals() {
++    goalSelector.add<MeleeAttackGoal>(3, *this, 1.0f, true);
++    goalSelector.add<RandomStrollGoal>(5, *this, 0.4f);
++    goalSelector.add<LookAtPlayerGoal>(8, *this, 8.0f);
++    goalSelector.add<RandomLookAroundGoal>(8, *this);
++    targetSelector.add<HurtByTargetGoal>(1, *this);
++    targetSelector.add<NearestAttackablePlayerGoal>(2, *this, true);
++}
++
++bool Ravager::attackPlayer(Vec3) {
++    if (!takeAttack() || dying || dead)
++        return false;
++    bite = 1.0f;
++    pendingSounds.push_back(MobSound::RavagerBite);
++    return isWithinMeleeAttackRange();
++}
++
++void Ravager::onHurt(bool died) {
++    pendingSounds.push_back(died ? MobSound::RavagerDeath : MobSound::RavagerHurt);
++    if (died)
++        pendingDrops.push_back({Block::Air, 1, ToolType::None, 0, CraftItem::Saddle});
++}
++
++void Ravager::afterPhysics(float deltaTime) {
++    const bool moving = isMoving();
++    walkBlend += ((moving ? 1.0f : 0.0f) - walkBlend) * std::min(1.0f, 8.0f * deltaTime);
++    walkPhase += (moving ? moveSpeed : 0.0f) * deltaTime * 2.0f;
++    bite = std::max(0.0f, bite - 2.5f * deltaTime);
++    if ((sayTimer -= deltaTime) <= 0.0f) {
++        pendingSounds.push_back(MobSound::RavagerIdle);
++        sayTimer = randomRange(5.0f, 10.0f);
++    }
++}
++
++void Ravager::draw(GLuint shaderProgram) const {
++    if (!ravagerModel)
++        return;
++    std::array<float, PartCount> angles{};
++    std::array<float, PartCount> yawAngles{};
++    const float swing = std::sin(walkPhase) * 30.0f * (dying ? 0.0f : walkBlend);
++    angles[RightHindLeg] = swing;
++    angles[LeftHindLeg] = -swing;
++    angles[RightFrontLeg] = -swing;
++    angles[LeftFrontLeg] = swing;
++    angles[Body] = BodyTilt;
++    angles[RightHorn] = HornTilt;
++    angles[LeftHorn] = HornTilt;
++    const float lunge = std::sin(bite * 3.14159265f);
++    angles[Neck] = 20.0f * lunge;
++    angles[Head] = dying ? 0.0f : modelHeadPitch() * 0.5f;
++    yawAngles[Neck] = dying ? 0.0f : std::clamp(relativeHeadYaw(), -45.0f, 45.0f);
++    angles[Mouth] = 35.0f * lunge;
++
++    const float progress = deathProgress();
++    const float roll = -90.0f * std::sqrt(std::min(1.0f, progress * 1.6f));
++    const float flash = dying ? 0.3f + 0.7f * (1.0f - progress) : hurtTimer / Entity::HurtDuration;
++    ravagerModel->draw(shaderProgram, position, yaw, angles.data(), angles.size(), flash, roll,
++                       yawAngles.data(), nullptr);
++}
+diff --git a/src/entities/mobs/hostile/ravager/Ravager.hpp b/src/entities/mobs/hostile/ravager/Ravager.hpp
+new file mode 100644
+index 0000000..532c337
+--- /dev/null
++++ b/src/entities/mobs/hostile/ravager/Ravager.hpp
+@@ -0,0 +1,34 @@
++// RAID: the ravager, the big beast of the raid waves (skin 128 x 128,
++// assets/textures/entity/illager/ravager.png).
++#pragma once
++
++#include "entities/core/Mob.hpp"
++
++namespace RavagerModel {
++// Call while the OpenGL context is current.
++bool initialize();
++void shutdown();
++} // namespace RavagerModel
++
++class Ravager : public Mob {
++  public:
++    explicit Ravager(Vec3 feetPosition);
++
++    MobType mobType() const override {
++        return MobType::Ravager;
++    }
++    void draw(GLuint shaderProgram) const override;
++    void registerGoals() override;
++    // main.cpp: true on the frame the bite hits the player.
++    bool attackPlayer(Vec3 playerPosition);
++
++  protected:
++    void afterPhysics(float deltaTime) override;
++    void onHurt(bool died) override;
++
++  private:
++    float walkPhase{0.0f};
++    float walkBlend{0.0f};
++    float bite{0.0f};
++    float sayTimer{4.0f};
++};
+diff --git a/src/main.cpp b/src/main.cpp
+index a4bd099..6ecfefb 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -156,6 +156,7 @@ template <class Animal> bool animalIsBaby(const Animal&, long) {
+ #include "TimeSave.hpp"   // TIME-SAVE
+ #include "Raid.hpp"       // RAID
+ #include "RaidHud.hpp"    // RAID
++#include "entities/mobs/hostile/ravager/Ravager.hpp" // RAID
+ #include "entities/mobs/passive/wolf/Wolf.hpp"
+ #include "entities/mobs/passive/wolf/WolfModel.hpp"
+ #include "entities/vehicles/Minecart.hpp" // RAILS
+@@ -998,6 +999,8 @@ int main() {
+         std::cerr << "Skeleton model unavailable\n"; // SKELETON
+     if (!PillagerModel::initialize())
+         std::cerr << "Pillager model unavailable\n"; // PILLAGER
++    if (!RavagerModel::initialize())
++        std::cerr << "Ravager model unavailable\n"; // RAID
+     if (!WitchModel::initialize())
+         std::cerr << "Witch model unavailable\n"; // REDSTONE_WITCH
+     if (!SpiderModel::initialize())
+@@ -6229,6 +6232,10 @@ int main() {
+                 static_cast<Pillager*>(entity.get())->attackPlayer(player.position())) {
+                 hurtPlayerFrom(entity->position, 13.0f);
+             }
++            if (entity->mobType() == MobType::Ravager && // RAID
++                static_cast<Ravager*>(entity.get())->attackPlayer(player.position())) {
++                hurtPlayerFrom(entity->position, 12.0f);
++            }
+             if (entity->mobType() == MobType::Zombie &&
+                 static_cast<Zombie*>(entity.get())->attackPlayer(player.position())) {
+                 hurtPlayerFrom(entity->position, 3.0f);
+@@ -14560,6 +14567,7 @@ int main() {
+     CreakingModel::shutdown(); // CREAKING
+     SkeletonModel::shutdown(); // SKELETON
+     PillagerModel::shutdown(); // PILLAGER
++    RavagerModel::shutdown(); // RAID
+     WitchModel::shutdown(); // REDSTONE_WITCH
+     Arrow::releaseTridentModel(); // REDSTONE_TRIDENT_MODEL
+     SpiderModel::shutdown();

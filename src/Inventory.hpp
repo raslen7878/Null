@@ -376,7 +376,8 @@ enum class CraftItem : std::uint16_t {
     BlazeRod = 267,    // REDSTONE_BLAZE_GHAST_ITEMS
     GhastTear = 268,   // REDSTONE_BLAZE_GHAST_ITEMS
     BlazePowder = 269, // REDSTONE_BLAZE_POWDER
-    Count = 270
+    TotemOfUndying = 270, // RAID
+    Count = 271
 };
 
 inline bool isValidCraftItem(CraftItem item) {

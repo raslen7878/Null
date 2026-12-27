@@ -143,9 +143,56 @@ class CrossbowAttackGoal : public Goal {
     int seeTime{0};
 };
 
+// RAID: the evoker keeps its distance and casts fangs, and now and then vexes.
+class EvokerSpellGoal : public Goal {
+  public:
+    explicit EvokerSpellGoal(Pillager& owner) : mob(owner) {
+        setFlags(Flag::Move | Flag::Look);
+    }
+    bool canUse() override {
+        return mob.hasTarget();
+    }
+    bool canContinueToUse() override {
+        return mob.hasTarget();
+    }
+    void stop() override {
+        mob.navigation.stop();
+    }
+    bool requiresUpdateEveryTick() const override {
+        return true;
+    }
+    void tick() override {
+        if (!mob.hasTarget())
+            return;
+        const Vec3 target = mob.targetFeet();
+        mob.lookControl.setLookAt(target.x, target.y + Player::EyeHeight, target.z, 30.0f, 30.0f);
+        const float distance = AiMath::distanceSqr(mob.position, target);
+        if (distance < 64.0f && --pathDelay <= 0) { // too close: back away
+            pathDelay = 20;
+            mob.navigation.moveTo({2.0f * mob.position.x - target.x, mob.position.y,
+                                   2.0f * mob.position.z - target.z},
+                                  0, 0.6f);
+        } else if (distance > 144.0f && --pathDelay <= 0) {
+            pathDelay = 20;
+            mob.navigation.moveTo(target, 8, 0.6f);
+        }
+        ++ticks;
+        if (ticks % 340 == 40)
+            mob.castSpell(true);
+        else if (ticks % 100 == 0)
+            mob.castSpell(false);
+    }
+
+  private:
+    Pillager& mob;
+    int ticks{0};
+    int pathDelay{0};
+};
+
 } // namespace
 
-Pillager::Pillager(Vec3 feetPosition) : Mob(feetPosition, 0.6f, 1.95f, 24.0f) {
+Pillager::Pillager(Vec3 feetPosition, bool isVindicatorFlag, bool isEvokerFlag)
+    : Mob(feetPosition, 0.6f, 1.95f, 24.0f), vindicator(isVindicatorFlag), evoker(isEvokerFlag) {
     movementSpeed = ChaseSpeed;
     followRange = FollowRange;
     eyeHeight = EyeHeight;
@@ -157,9 +204,15 @@ Pillager::Pillager(Vec3 feetPosition) : Mob(feetPosition, 0.6f, 1.95f, 24.0f) {
 
 // The pillager's brain (lower number = more important).
 void Pillager::registerGoals() {
-    goalSelector.add<CrossbowAttackGoal>(3, *this);
-    goalSelector.add<AttackGolemGoal>( // GOLEM_COMBAT: shoots at golems
-        4, *this, 1.0f, 3.0f, 12.0f, [this](Mob& golem) { shootAt(golem.position); });
+    if (evoker) {
+        goalSelector.add<EvokerSpellGoal>(3, *this);
+    } else if (vindicator) {
+        goalSelector.add<MeleeAttackGoal>(3, *this, 1.0f, true);
+    } else {
+        goalSelector.add<CrossbowAttackGoal>(3, *this);
+        goalSelector.add<AttackGolemGoal>( // GOLEM_COMBAT: shoots at golems
+            4, *this, 1.0f, 3.0f, 12.0f, [this](Mob& golem) { shootAt(golem.position); });
+    }
     goalSelector.add<RandomStrollGoal>(5, *this, StrollModifier);
     goalSelector.add<LookAtPlayerGoal>(8, *this, 15.0f);
     goalSelector.add<RandomLookAroundGoal>(8, *this);
@@ -197,7 +250,28 @@ bool Pillager::takeShot(Vec3& origin, Vec3& velocityOut) {
     return true;
 }
 
+bool Pillager::attackPlayer(Vec3) {
+    if (!takeAttack() || dying || dead)
+        return false;
+    attackSwing = 1.0f;
+    return isWithinMeleeAttackRange();
+}
+
 void Pillager::onHurt(bool died) {
+    if (evoker) {
+        pendingSounds.push_back(died ? MobSound::EvokerDeath : MobSound::EvokerHurt);
+        if (died)
+            pendingDrops.push_back(
+                {Block::Air, 1, ToolType::None, 0, CraftItem::TotemOfUndying});
+        return;
+    }
+    if (vindicator) {
+        pendingSounds.push_back(died ? MobSound::VindicatorDeath : MobSound::VindicatorHurt);
+        static std::mt19937 loot{std::random_device{}()};
+        if (died && std::uniform_int_distribution<int>(0, 1)(loot) == 1)
+            pendingDrops.push_back({Block::Air, 1, ToolType::None, 0, CraftItem::Emerald});
+        return;
+    }
     pendingSounds.push_back(died ? MobSound::PillagerDeath : MobSound::PillagerHurt);
     if (died) {
         // PILLAGER_DROPS: 5 to 8 arrows, like the skeleton's drops.
@@ -211,6 +285,8 @@ void Pillager::onHurt(bool died) {
 void Pillager::afterPhysics(float deltaTime) {
     const bool moving = isMoving();
     animTime += deltaTime;
+    attackSwing = std::max(0.0f, attackSwing - 3.0f * deltaTime);
+    castPose = std::max(0.0f, castPose - deltaTime);
     // CROSSBOW_ANIM: ease into the loading pose when the charge starts and out when it ends.
     chargePose += ((crossbowChargeTicks > 0 ? 1.0f : 0.0f) - chargePose) *
                   std::min(1.0f, 12.0f * deltaTime);
@@ -219,12 +295,62 @@ void Pillager::afterPhysics(float deltaTime) {
 
     sayTimer -= deltaTime;
     if (sayTimer <= 0.0f) {
-        pendingSounds.push_back(MobSound::PillagerIdle);
+        pendingSounds.push_back(evoker ? MobSound::EvokerIdle
+                               : vindicator ? MobSound::VindicatorIdle : MobSound::PillagerIdle);
         sayTimer = hasTarget() ? randomRange(3.0f, 7.0f) : randomRange(6.0f, 16.0f);
     }
 }
 
+void Pillager::drawVindicator(GLuint shaderProgram) const {
+    const SkinModel* model = PillagerModel::getVindicator();
+    if (model == nullptr)
+        return;
+    std::array<float, PillagerModel::PartCount> angles{};
+    std::array<float, PillagerModel::PartCount> yawAngles{};
+    const float blend = dying ? 0.0f : walkBlend;
+    const float swing = std::sin(walkPhase) * 45.0f * blend;
+    angles[PillagerModel::RightLeg] = swing;
+    angles[PillagerModel::LeftLeg] = -swing;
+    // hunting: the axe is raised, and chops on each hit
+    const bool hunting = !dying && hasTarget();
+    angles[PillagerModel::RightArm] = hunting ? -130.0f + 90.0f * attackSwing : -swing * 0.6f;
+    angles[PillagerModel::LeftArm] = hunting ? -20.0f : swing * 0.6f;
+    angles[PillagerModel::Head] = dying ? 0.0f : modelHeadPitch();
+    yawAngles[PillagerModel::Head] = dying ? 0.0f : relativeHeadYaw();
+    const float progress = deathProgress();
+    const float roll = -90.0f * std::sqrt(std::min(1.0f, progress * 1.6f));
+    const float flash = dying ? 0.3f + 0.7f * (1.0f - progress) : hurtTimer / Entity::HurtDuration;
+    model->draw(shaderProgram, position, yaw, angles.data(), angles.size(), flash, roll,
+                yawAngles.data(), nullptr);
+}
+
 void Pillager::draw(GLuint shaderProgram) const {
+    if (evoker) {
+        const SkinModel* robe = PillagerModel::getEvoker();
+        if (robe == nullptr)
+            return;
+        std::array<float, PillagerModel::PartCount> angles{};
+        std::array<float, PillagerModel::PartCount> yawAngles{};
+        const float swing = std::sin(walkPhase) * 45.0f * (dying ? 0.0f : walkBlend);
+        angles[PillagerModel::RightLeg] = swing;
+        angles[PillagerModel::LeftLeg] = -swing;
+        const bool casting = !dying && castPose > 0.0f;
+        angles[PillagerModel::RightArm] = casting ? -150.0f + std::sin(animTime * 12.0f) * 15.0f
+                                                  : -swing * 0.6f;
+        angles[PillagerModel::LeftArm] = casting ? -150.0f - std::sin(animTime * 12.0f) * 15.0f
+                                                 : swing * 0.6f;
+        angles[PillagerModel::Head] = dying ? 0.0f : modelHeadPitch();
+        yawAngles[PillagerModel::Head] = dying ? 0.0f : relativeHeadYaw();
+        const float fallen = deathProgress();
+        robe->draw(shaderProgram, position, yaw, angles.data(), angles.size(),
+                   dying ? 0.3f + 0.7f * (1.0f - fallen) : hurtTimer / Entity::HurtDuration,
+                   -90.0f * std::sqrt(std::min(1.0f, fallen * 1.6f)), yawAngles.data(), nullptr);
+        return;
+    }
+    if (vindicator) {
+        drawVindicator(shaderProgram);
+        return;
+    }
     // CROSSBOW: standby, the three loading looks (Minecraft: pulling_1 from 58% and pulling_2
     // at 100% of the charge) and loaded with an arrow.
     int crossbowFrame = PillagerModel::Standby;

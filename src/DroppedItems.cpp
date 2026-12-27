@@ -470,6 +470,8 @@ int craftItemTile(CraftItem item) {
         return static_cast<int>(UiTextureTile::PumpkinPie);
     case CraftItem::RabbitStew:
         return static_cast<int>(UiTextureTile::RabbitStew);
+    case CraftItem::TotemOfUndying:
+        return static_cast<int>(UiTextureTile::Totem);
     case CraftItem::Clock:
         return static_cast<int>(UiTextureTile::Clock);
     case CraftItem::Paper:

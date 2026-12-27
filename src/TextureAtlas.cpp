@@ -1298,6 +1298,17 @@ bool patchUiAtlas(LoadedImage& atlas, const std::filesystem::path& directory) {
         std::cerr << "Could not add axolotl bucket item texture '" << axolotlBucketPath << "'\n";
     }
 
+    // RAID: the totem icon
+    {
+        LoadedImage icon;
+        const std::filesystem::path iconPath = directory / "items" / "totem_of_undying.png";
+        if (!loadPngRgba(iconPath.string(), icon)
+            || !copyAtlasTile(atlas, icon, static_cast<int>(UiTextureTile::Totem),
+                              TextureAtlasLayout::UiTileSize, TextureAtlasLayout::UiPadding,
+                              TextureAtlasLayout::UiColumns)) {
+            std::cerr << "Could not add item texture " << iconPath << "\n";
+        }
+    }
     // VILLAGER_ITEMS: a missing icon only blanks that tile.
     {
         LoadedImage icon;

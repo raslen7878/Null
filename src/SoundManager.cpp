@@ -1965,6 +1965,23 @@ float mobBaseGain(MobSound sound) {
     case MobSound::PillagerIdle: return 0.9f;
     case MobSound::PillagerHurt: return 1.0f;
     case MobSound::PillagerDeath: return 1.0f;
+    case MobSound::VindicatorIdle:
+    case MobSound::VindicatorHurt:
+    case MobSound::VindicatorDeath:
+    case MobSound::RavagerIdle:
+    case MobSound::RavagerHurt:
+    case MobSound::RavagerDeath:
+    case MobSound::RavagerBite:
+    case MobSound::EvokerIdle:
+    case MobSound::EvokerHurt:
+    case MobSound::EvokerDeath:
+    case MobSound::EvokerCast:
+    case MobSound::EvokerFangs:
+    case MobSound::VexIdle:
+    case MobSound::VexHurt:
+    case MobSound::VexDeath:
+    case MobSound::VexCharge:
+    case MobSound::TotemUse: return 1.0f;
     // CAT_SOUNDS
     case MobSound::CatSay: return 0.9f;
     case MobSound::CatHurt: return 1.0f;
@@ -2310,6 +2327,23 @@ void SoundManager::loadMobSounds(const std::filesystem::path& audioDirectory) {
         {MobSound::EndermiteDeath, "entities/endermite", {"kill.ogg", "death.ogg"}},
         {MobSound::EndermiteStep, "entities/endermite", numberedNames("step", 5)},
         // PILLAGER
+        {MobSound::VindicatorIdle, "entities/vindicator", numberedNames("idle", 5)}, // RAID
+        {MobSound::VindicatorHurt, "entities/vindicator", numberedNames("hurt", 3)},
+        {MobSound::VindicatorDeath, "entities/vindicator", numberedNames("death", 2)},
+        {MobSound::EvokerIdle, "entities/evoker", numberedNames("idle", 4)}, // RAID
+        {MobSound::EvokerHurt, "entities/evoker", numberedNames("hurt", 2)},
+        {MobSound::EvokerDeath, "entities/evoker", numberedNames("death", 2)},
+        {MobSound::EvokerCast, "entities/evoker", numberedNames("cast", 2)},
+        {MobSound::EvokerFangs, "entities/evoker", {"fangs.ogg"}},
+        {MobSound::VexIdle, "entities/vex", numberedNames("idle", 4)},
+        {MobSound::VexHurt, "entities/vex", numberedNames("hurt", 2)},
+        {MobSound::VexDeath, "entities/vex", numberedNames("death", 2)},
+        {MobSound::VexCharge, "entities/vex", numberedNames("charge", 3)},
+        {MobSound::TotemUse, "items", {"use_totem.ogg"}},
+        {MobSound::RavagerIdle, "entities/ravager", numberedNames("idle", 8)}, // RAID
+        {MobSound::RavagerHurt, "entities/ravager", numberedNames("hurt", 4)},
+        {MobSound::RavagerDeath, "entities/ravager", numberedNames("death", 3)},
+        {MobSound::RavagerBite, "entities/ravager", numberedNames("bite", 3)},
         {MobSound::PillagerIdle, "entities/pillager", numberedNames("idle", 4)},
         {MobSound::PillagerHurt, "entities/pillager", numberedNames("hurt", 3)},
         {MobSound::PillagerDeath, "entities/pillager", numberedNames("death", 2)},

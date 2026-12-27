@@ -63,6 +63,9 @@ add_executable(mini_voxel
     src/InventorySave.cpp
     src/InventoryUI.cpp
     src/main.cpp
+    src/entities/mobs/hostile/vex/Vex.cpp
+    src/IllagerMagic.cpp
+    src/entities/mobs/hostile/ravager/Ravager.cpp
     src/Raid.cpp src/RaidHud.cpp
     src/VillageStructure.cpp ${VILLAGE_DATA}
     src/Chunk.cpp
@@ -82,8 +85,6 @@ add_executable(mini_voxel
     src/WorldSave.cpp
     src/Furnace.cpp
     src/Chest.cpp
-src/Raid.cpp 
-src/RaidHud.cpp
 )
 
 target_include_directories(mini_voxel PRIVATE src)
