@@ -84,7 +84,8 @@ class WorldSave {
     static constexpr std::uint32_t WindsweptVariantsGeneratorVersion = 74;  // WINDSWEPT_VARIANTS
     static constexpr std::uint32_t WoodedBadlandsGeneratorVersion = 75;     // WOODED_BADLANDS
     static constexpr std::uint32_t StructuresGeneratorVersion = 76; // STRUCTURES_V1
-    static constexpr std::uint32_t GeneratorVersion = StructuresGeneratorVersion;
+    static constexpr std::uint32_t MoreStructuresGeneratorVersion = 77; // igloo, portal, ships
+    static constexpr std::uint32_t GeneratorVersion = MoreStructuresGeneratorVersion;
 
     struct BlockEdit {
         std::uint32_t index;

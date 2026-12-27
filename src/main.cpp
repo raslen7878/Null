@@ -1767,6 +1767,8 @@ int main() {
     bool structureOutpostKeyWasDown = false;
     bool structureVillageKeyWasDown = false;
     std::vector<std::pair<int, int>> structureVillageVisited;
+    std::array<bool, 3> structureMoreKeyWasDown{};
+    std::array<std::vector<std::pair<int, int>>, 3> structureMoreVisited;
     std::vector<std::pair<int, int>> structureWellVisited;
     std::vector<std::pair<int, int>> structureOutpostVisited;
     struct StructureTeleportTarget {
@@ -3165,6 +3167,12 @@ int main() {
                  "pillager_outpost", "pillager outpost", 24},
                 {GLFW_KEY_F10, &structureVillageKeyWasDown, &structureVillageVisited,
                  "village", "village", 26}, // VILLAGE_V1: Shift+F10
+                {GLFW_KEY_F6, &structureMoreKeyWasDown[0], &structureMoreVisited[0], "igloo",
+                 "igloo", 10},
+                {GLFW_KEY_F9, &structureMoreKeyWasDown[1], &structureMoreVisited[1], "shipwreck",
+                 "shipwreck", 20},
+                {GLFW_KEY_F7, &structureMoreKeyWasDown[2], &structureMoreVisited[2],
+                 "ruined_portal", "ruined portal", 14},
             };
             for (const StructureKey& entry : structureKeys) {
                 const bool keyDown = structureShiftDown && glfwGetKey(window, entry.key) == GLFW_PRESS;

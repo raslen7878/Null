@@ -216,6 +216,7 @@ bool WorldSave::initialize(const std::filesystem::path& directory, std::uint64_t
              && generator != WorldSave::WindsweptVariantsGeneratorVersion // WOODED_BADLANDS: older
                                                                           // worlds keep loading
              && generator != WorldSave::WoodedBadlandsGeneratorVersion // STRUCTURES_V1: older worlds keep loading
+             && generator != WorldSave::StructuresGeneratorVersion // MORE_STRUCTURES
              && generator != GeneratorVersion) ||
             storedSize != static_cast<std::uint32_t>(chunkSize) ||
             storedHeight != static_cast<std::uint32_t>(chunkHeight)) {

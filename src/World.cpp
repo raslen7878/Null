@@ -8536,6 +8536,8 @@ namespace {
 const structures::Kind* lookupStructure(const char* name) { // VILLAGE_V1
     return std::strcmp(name, "village") == 0 ? village::kind() : structures::findKind(name);
 }
+// where the structure stands
+enum class StructureGround { Land, Beach, SeaFloor };
 
 struct StructureRule {
     const char* kind;
@@ -8546,12 +8548,20 @@ struct StructureRule {
     int spawnDistance;  // no site this close to the spawn
     int maxSpread;      // highest minus lowest ground under the footprint
     int reach;          // how far (blocks) from the site centre a structure may reach
+    std::uint32_t since{WorldSave::StructuresGeneratorVersion}; // first generator with it
+    StructureGround ground{StructureGround::Land};
 };
 
 constexpr StructureRule StructureRules[] = {
     {"desert_well", 6101, 64, 12, 0.14f, 48, 2, 12},
     {"pillager_outpost", 6201, 512, 48, 0.5f, 160, 7, 48}, // OUTPOSTS_WIKI: one per 512 x 512, 50%
     {"village", 6301, 384, 64, 0.7f, 96, 4, 48}, // VILLAGE_V1
+    {"igloo", 6701, 384, 32, 0.6f, 48, 3, 16, WorldSave::MoreStructuresGeneratorVersion},
+    {"ruined_portal", 6401, 320, 32, 0.6f, 48, 4, 20, WorldSave::MoreStructuresGeneratorVersion},
+    {"shipwreck", 6501, 256, 32, 0.6f, 48, 6, 24, WorldSave::MoreStructuresGeneratorVersion,
+     StructureGround::SeaFloor},
+    {"shipwreck_beached", 6601, 192, 24, 1.0f, 48, 4, 24, WorldSave::MoreStructuresGeneratorVersion,
+     StructureGround::Beach},
 };
 
 bool isMountainBiome(BiomeType biome) { // OUTPOSTS_WIKI
@@ -8567,6 +8577,19 @@ bool structureBiomeAllowed(const char* kind, BiomeType biome) {
         return biome == BiomeType::Plains || biome == BiomeType::Meadow ||
                biome == BiomeType::Savanna || biome == BiomeType::Desert ||
                biome == BiomeType::Taiga || biome == BiomeType::SnowyPlains;
+    if (std::strcmp(kind, "igloo") == 0)
+        return biome == BiomeType::SnowyPlains || biome == BiomeType::SnowyTaiga ||
+               biome == BiomeType::SnowySlopes;
+    if (std::strcmp(kind, "ruined_portal") == 0)
+        return true; // any dry land
+    if (std::strcmp(kind, "shipwreck_beached") == 0)
+        return biome == BiomeType::Beach || biome == BiomeType::SnowyBeach;
+    if (std::strcmp(kind, "shipwreck") == 0)
+        return biome == BiomeType::Ocean || biome == BiomeType::ColdOcean ||
+               biome == BiomeType::LukewarmOcean || biome == BiomeType::WarmOcean ||
+               biome == BiomeType::DeepOcean || biome == BiomeType::DeepColdOcean ||
+               biome == BiomeType::DeepLukewarmOcean || biome == BiomeType::FrozenOcean ||
+               biome == BiomeType::DeepFrozenOcean;
     switch (biome) { // pillager outpost: the Java Edition list of the wiki (OUTPOSTS_WIKI)
     case BiomeType::Plains:
     case BiomeType::Desert:
@@ -8595,10 +8618,13 @@ struct StructureSite {
     int anchorX{0}; // OUTPOSTS_WIKI: the middle of the watchtower, at its top floor (the chest)
     int anchorY{0};
     int anchorZ{0};
+    bool fillBelow{true}; // land only: carry the lowest blocks down to the ground
 };
 
 bool findStructureSite(std::uint64_t seed, std::uint32_t generatorVersion, const StructureRule& rule,
                        const structures::Kind& kind, int cellX, int cellZ, StructureSite& site) {
+    if (generatorVersion < rule.since)
+        return false;
     const std::uint64_t base = fieldSeed(seed, rule.salt);
     const std::uint32_t h = seededHash(base, cellX, 0, cellZ);
     if (static_cast<float>(h & 0xFFFFU) / 65536.0f >= rule.chance)
@@ -8632,10 +8658,22 @@ bool findStructureSite(std::uint64_t seed, std::uint32_t generatorVersion, const
     BiomeType centerBiome = BiomeType::Plains;
     for (int i = 0; i < 5; ++i) {
         const Column column = sampleColumn(seed, sampleX[i], sampleZ[i], generatorVersion);
-        if (!structureBiomeAllowed(rule.kind, column.biome) || column.river >= 0.05f ||
-            column.height <= SeaLevel + 1) {
-            return false;
+        bool suitable = false;
+        if (rule.ground == StructureGround::Land) {
+            suitable = structureBiomeAllowed(rule.kind, column.biome) && column.river < 0.05f &&
+                       // the two first rules keep their old test so that version 76 worlds do not change
+                       column.height >
+                           (rule.since >= WorldSave::MoreStructuresGeneratorVersion ? SeaY
+                                                                                    : SeaLevel + 1);
+        } else if (rule.ground == StructureGround::SeaFloor) {
+            suitable = structureBiomeAllowed(rule.kind, column.biome) &&
+                       column.height <= SeaY - 6;
+        } else { // a beach is narrow: only the middle has to be in the beach biome
+            suitable = (i != 4 || structureBiomeAllowed(rule.kind, column.biome)) &&
+                       column.height >= SeaY - 1 && column.height <= SeaY + 3;
         }
+        if (!suitable)
+            return false;
         lowest = std::min(lowest, column.height);
         highest = std::max(highest, column.height);
         if (i == 4) {
@@ -8648,6 +8686,7 @@ bool findStructureSite(std::uint64_t seed, std::uint32_t generatorVersion, const
         return false;
 
     site.variant = &variant;
+    site.fillBelow = rule.ground == StructureGround::Land;
     site.turn = turn;
     site.minX = minX;
     site.minZ = minZ;
@@ -8693,7 +8732,7 @@ void stampStructure(Chunk& chunk, const ColumnGrid& grid, const StructureSite& s
                     chunk.set(localX, y, localZ, block);
             }
             // Ground lower than the structure: its lowest block goes down to the terrain.
-            if (bottomLayer >= 0) {
+            if (site.fillBelow && bottomLayer >= 0) {
                 const int top = site.y0 + bottomLayer - 1;
                 const int ground = grid.at(localX, localZ).height;
                 const Block fill = shapedBaseBlock(bottom);
