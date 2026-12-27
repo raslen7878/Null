@@ -302,7 +302,7 @@ static bool quickMoveIntoSlots(ChestState& chest, Inventory& inventory, std::siz
                 break;
             if (target.empty() || !stacksMerge(target, stack))
                 continue;
-            const int moved = std::min(stack.count, Inventory::MaximumStackSize - target.count);
+            const int moved = std::min(stack.count, itemStackLimit(stack) - target.count);
             if (moved <= 0)
                 continue;
             target.count += moved;
@@ -340,7 +340,7 @@ static int hopperStackLimit(const ItemStack& item) {
         return 1;
     if (item.isCraftItem())
         return craftItemStackLimit(item.craftItem);
-    return Inventory::MaximumStackSize;
+    return itemStackLimit(item);
 }
 
 bool chestInsertOne(ChestState& chest, std::size_t usableSlots, const ItemStack& one) {
@@ -405,7 +405,7 @@ bool crafterQuickMoveIn(ChestState& chest, Inventory& inventory, std::size_t slo
             ItemStack& target = chest.slots[i];
             if (!enabled(i) || target.empty() || !stacksMerge(target, stack))
                 continue;
-            const int moved = std::min(stack.count, Inventory::MaximumStackSize - target.count);
+            const int moved = std::min(stack.count, itemStackLimit(stack) - target.count);
             if (moved <= 0)
                 continue;
             target.count += moved;

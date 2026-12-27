@@ -4723,6 +4723,17 @@ const ShapedRecipeTable& shapedRecipeTable() {
                          {itemIngredient(CraftItem::Chest), itemIngredient(type.boat)}, 1, 2,
                          {{1, 2, 0, 0, 0, 0, 0, 0, 0}}, type.chestBoat, 1, true);
         }
+        // BANNER_PATTERN_ITEMS: paper and one thing. The other items' ingredients do not exist
+        // here, or Minecraft gives them only as trades and loot.
+        addExtraItem("Flower Banner Pattern",
+                     {itemIngredient(CraftItem::Paper), blockIngredient(Block::OxeyeDaisy)}, 2, 1,
+                     {{1, 2, 0, 0, 0, 0, 0, 0, 0}}, bannerPatternItem(2), 1, true);
+        addExtraItem("Field Masoned Banner Pattern",
+                     {itemIngredient(CraftItem::Paper), blockIngredient(Block::BrickBlock)}, 2, 1,
+                     {{1, 2, 0, 0, 0, 0, 0, 0, 0}}, bannerPatternItem(8), 1, true);
+        addExtraItem("Bordure Indented Banner Pattern",
+                     {itemIngredient(CraftItem::Paper), blockIngredient(Block::Vine)}, 2, 1,
+                     {{1, 2, 0, 0, 0, 0, 0, 0, 0}}, bannerPatternItem(9), 1, true);
         addExtraItem("Sugar from Honey", {itemIngredient(CraftItem::HoneyBottle)}, 1, 1,
                      {{1, 0, 0, 0, 0, 0, 0, 0, 0}}, CraftItem::Sugar, 3, true);
         addExtraItem("Melon Seeds", {itemIngredient(CraftItem::MelonSlice)}, 1, 1, // MELON_STEMS

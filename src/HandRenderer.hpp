@@ -1478,7 +1478,7 @@ private:
         if (isBannerBlock(block)) { // BANNER
             const float plain[4] = {1.0f, 1.0f, 1.0f, 0.0f};
             emitBannerModel(bannerBlock(bannerColor(block)),
-                            [&](float x, float y, float z, float u, float v, int face) {
+                            [&](float x, float y, float z, float u, float v, int face, float) {
                                 const float position[3] = {(x - 0.5f) * 0.54f,
                                                            (y - 0.917f) * 0.54f,
                                                            (z - 0.5f) * 0.54f};

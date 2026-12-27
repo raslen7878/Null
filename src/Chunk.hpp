@@ -1277,7 +1277,10 @@ enum class Block : std::uint16_t {
     SmithingTable,   // SMITHING_TABLE
     // BANNER_DESIGNS: items only, one per painted design of this world
     BannerDesign0,
-    BannerDesignLast = BannerDesign0 + 255
+    BannerDesignLast = BannerDesign0 + 255,
+    WaterCauldron1, // WATER_CAULDRON: 1 to 3 washes left
+    WaterCauldron2,
+    WaterCauldron3
 };
 #include "ShapedBlocks.hpp" // SHAPED_BLOCKS: ids after the last block of the enum
 // COCOA: a pod on the side of a jungle log. 3 growth stages x 4 facings. facing = the way the
@@ -1363,8 +1366,25 @@ static_assert(ShapedFamilyCount ==
                   ShapedFamilyCountForBlockIds + ShapedAppendedFamilyCountForBlockIds +
                       ShapedExtraFamilyCountForBlockIds,
               "Append shaped block states without shifting saved block IDs");
+// WATER_CAULDRON
+inline bool isWaterCauldron(Block block) {
+    return block >= Block::WaterCauldron1 && block <= Block::WaterCauldron3;
+}
+inline bool isCauldron(Block block) {
+    return block == Block::Cauldron || isWaterCauldron(block);
+}
+inline int cauldronWater(Block block) {
+    return isWaterCauldron(block)
+               ? static_cast<int>(block) - static_cast<int>(Block::WaterCauldron1) + 1
+               : 0;
+}
+inline Block cauldronWithWater(int level) {
+    return level <= 0 ? Block::Cauldron
+                      : static_cast<Block>(static_cast<int>(Block::WaterCauldron1) + level - 1);
+}
+
 inline constexpr std::size_t BlockCount =
-    static_cast<std::size_t>(Block::BannerDesignLast) + 1; // RAILS   // CRAFTER   // BEE_NEST_HONEY   // HONEY_BLOCK   // COPPER_BULB   // TRIPWIRE //
+    static_cast<std::size_t>(Block::WaterCauldron3) + 1; // RAILS   // CRAFTER   // BEE_NEST_HONEY   // HONEY_BLOCK   // COPPER_BULB   // TRIPWIRE //
        // ENCHANTING
 enum class RailKind : unsigned char { Normal, Powered, Detector, Activator };
 inline bool isRailBlock(Block block) {
@@ -3442,7 +3462,7 @@ inline bool isMangroveRootsBlock(Block block) {
 
 inline float skyLightAfterBlock(Block block, float incomingLight) {
     if (block == Block::Air || isPlantBlock(block) || isThinGroundCover(block) ||
-        isBedBlock(block) || isTurtleEgg(block) || isBellBlock(block) || isBannerBlock(block) || isAnvilBlock(block)) { // TURTLE_EGGS
+        isBedBlock(block) || isTurtleEgg(block) || isBellBlock(block) || isCauldron(block) || isBannerBlock(block) || isAnvilBlock(block)) { // TURTLE_EGGS
         return incomingLight;
     }
     // DOOR_LIGHT: a door (or an open trapdoor) is a thin board; the light goes past it.
@@ -3515,7 +3535,7 @@ class Chunk {
         {{1, 0, 0}, {1, 1, 0}, {0, 1, 0}, {0, 0, 0}}, {{0, 0, 1}, {0, 1, 1}, {1, 1, 1}, {1, 0, 1}}};
 
 static bool occludesAmbientLight(Block block) {
-return block != Block::Air && !isBellBlock(block) && !isAnvilBlock(block) && !isBannerBlock(block) && block != Block::Glass && !isStainedGlassBlock(block) && block != Block::IronBars && !isGlassPaneBlock(block) &&block != Block::BrewingStand // BREWING_STAND
+return block != Block::Air && !isBellBlock(block) && !isCauldron(block) && !isAnvilBlock(block) && !isBannerBlock(block) && block != Block::Glass && !isStainedGlassBlock(block) && block != Block::IronBars && !isGlassPaneBlock(block) &&block != Block::BrewingStand // BREWING_STAND
                && !redstone::isHopper(block)                             // HOPPER_BLOCK
                && !redstone::isPistonHead(block)                         // REDSTONE_PISTON_SHAPE
                && !(redstone::isPiston(block) && redstone::pistonExtended(block)) &&
@@ -3903,6 +3923,7 @@ return block != Block::Air && !isBellBlock(block) && !isAnvilBlock(block) && !is
                       || isBedBlock(other) || isFenceBlock(other) || isFenceGateBlock(other) ||
                       isSignBlock(other) /* WOOD_SIGNS */ // WOOD_FENCES
                       || isBellBlock(other) // BELL
+                      || isCauldron(other)
                       || isAnvilBlock(other) // ANVIL
                       || isBannerBlock(other)
                       || isShapedPartial(
@@ -4309,6 +4330,13 @@ return block != Block::Air && !isBellBlock(block) && !isAnvilBlock(block) && !is
                         continue;
                     }
 
+                    if (isCauldron(block)) { // CAULDRON_SHAPE
+                        addCauldron(vertices, worldX, y, worldZ, block,
+                                    blockFaceLight(BlockFace::Top,
+                                                   columnSkyLight[static_cast<std::size_t>(y)]));
+                        continue;
+                    }
+
                     if (isBellBlock(block)) { // BELL
                         addBell(vertices, worldX, y, worldZ, block,
                                 blockFaceLight(BlockFace::Top,
@@ -4434,6 +4462,7 @@ return block != Block::Air && !isBellBlock(block) && !isAnvilBlock(block) && !is
                                    isFenceGateBlock(other) ||
                                    isSignBlock(other) /* WOOD_SIGNS */ // WOOD_FENCES
                       || isBellBlock(other) // BELL
+                      || isCauldron(other)
                       || isAnvilBlock(other) // ANVIL
                       || isBannerBlock(other)
                                    || isShapedPartial(other);          // SHAPED_BLOCKS
@@ -4486,6 +4515,7 @@ return block != Block::Air && !isBellBlock(block) && !isAnvilBlock(block) && !is
                             || isSignBlock(neighbor)     // WOOD_SIGNS
                             || isShapedPartial(neighbor) // SHAPED_BLOCKS
                             || isBellBlock(neighbor)     // BELL
+                            || isCauldron(neighbor)
                             || isBannerBlock(neighbor)
                             // FANCY_LEAVES: draw one quad on each plane shared by two
                             // leaf blocks (the one facing -X, -Y or -Z).
@@ -4934,6 +4964,8 @@ return block != Block::Air && !isBellBlock(block) && !isAnvilBlock(block) && !is
     // COMPOSTER: open wooden frame with a compost surface that rises by fill level.
     static void addBanner(std::vector<float>& vertices, int worldX, int y, int worldZ,
                           Block block, float light);
+    static void addCauldron(std::vector<float>& vertices, int worldX, int y, int worldZ,
+                            Block block, float light);
     static void addBell(std::vector<float>& vertices, int worldX, int y, int worldZ, Block block,
                         float light);
     static void addComposter(std::vector<float>& vertices, int worldX, int y, int worldZ, int level,

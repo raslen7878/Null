@@ -1643,6 +1643,7 @@ bool breakTargetedBlock(World& world, DroppedItems& droppedItems, BlockBreakPart
         : isFurnaceLikeBlock(actual)           ? unlitFurnaceBlock(actual)
         : isAnvilBlock(actual) ? Block::AnvilState0 // ANVIL
         : isBellBlock(actual)                  ? Block::BellState0 // BELL
+        : isWaterCauldron(actual)              ? Block::Cauldron   // WATER_CAULDRON
         : isBannerBlock(actual)                ? bannerDrop(hit.block.x, hit.block.y, hit.block.z, actual)
         : isComposterBlock(actual)             ? Block::Composter // COMPOSTER
         : isBarrelBlock(actual)                ? Block::Barrel    // BARREL
@@ -3384,6 +3385,22 @@ bool useBucket(World& world, Inventory& inventory, Vec3 origin, Vec3 direction, 
         }
         return target.remove(slot, 1) && target.add(result, 1) == 0;
     };
+
+    // WATER_CAULDRON: a water bucket fills it, an empty one takes a full cauldron back
+    if (solidHit != nullptr && isCauldron(solidHit->blockType) &&
+        (held.craftItem == CraftItem::WaterBucket || held.craftItem == CraftItem::Bucket)) {
+        const bool filling = held.craftItem == CraftItem::WaterBucket;
+        const int water = cauldronWater(solidHit->blockType);
+        if (filling ? water == 3 : water != 3)
+            return false;
+        Inventory candidate = inventory;
+        if (!swapHeld(candidate, filling ? CraftItem::Bucket : CraftItem::WaterBucket) ||
+            !world.setBlockAtWorld(solidHit->block.x, solidHit->block.y, solidHit->block.z,
+                                   cauldronWithWater(filling ? 3 : 0)))
+            return false;
+        inventory = candidate;
+        return true;
+    }
 
     if (held.craftItem == CraftItem::Bucket) {
         const Vec3 look = normalize(direction);

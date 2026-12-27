@@ -1,0 +1,43 @@
+diff --git a/tests/InventoryTests.cpp b/tests/InventoryTests.cpp
+index 48cb05e..e3034aa 100644
+--- a/tests/InventoryTests.cpp
++++ b/tests/InventoryTests.cpp
+@@ -1377,7 +1377,7 @@ int main() {
+     passed &= expect(sizeBounds.first->targetSize < sizeBounds.second->targetSize,
+                      "fragment sizes retain subtle deterministic variation");
+     const float initialVerticalVelocity = firstParticle.velocity.y;
+-    lifecycleParticles.update(0.05f);
++    lifecycleParticles.update(0.05f, [](Vec3, float) { return false; });
+     passed &= expect(lifecycleParticles.particleView().front().velocity.y
+                          < initialVerticalVelocity
+                      && lifecycleParticles.particleView().front().rotationX
+@@ -1386,12 +1386,12 @@ int main() {
+                      && lifecycleParticles.particleView().front().size
+                          < firstParticle.targetSize,
+                      "gravity, rotation, and smooth early size growth are applied");
+-    lifecycleParticles.update(0.05f);
+-    lifecycleParticles.update(0.05f);
++    lifecycleParticles.update(0.05f, [](Vec3, float) { return false; });
++    lifecycleParticles.update(0.05f, [](Vec3, float) { return false; });
+     const float grownSize = lifecycleParticles.particleView().front().size;
+     passed &= expect(grownSize == lifecycleParticles.particleView().front().targetSize,
+                      "fragments reach their stable size after the short growth interval");
+-    lifecycleParticles.update(0.05f);
++    lifecycleParticles.update(0.05f, [](Vec3, float) { return false; });
+     passed &= expect(lifecycleParticles.particleView().front().size == grownSize,
+                      "particle size remains stable after its initial growth");
+     for (int i = 0; i < 30; ++i) {
+@@ -1400,11 +1400,11 @@ int main() {
+     passed &= expect(lifecycleParticles.particleCount()
+                          == BlockBreakParticles::MaximumParticles,
+                      "particle system never exceeds its fixed maximum");
+-    lifecycleParticles.update(0.05f);
++    lifecycleParticles.update(0.05f, [](Vec3, float) { return false; });
+     passed &= expect(lifecycleParticles.particleCount()
+                          == BlockBreakParticles::MaximumParticles,
+                      "new particles remain alive during their short lifetime");
+-    for (int i = 0; i < 20; ++i) lifecycleParticles.update(0.05f);
++    for (int i = 0; i < 20; ++i) lifecycleParticles.update(0.05f, [](Vec3, float) { return false; });
+     passed &= expect(lifecycleParticles.particleCount() == 0,
+                      "expired particles are removed after their lifetime");
+     passed &= expect(!lifecycleParticles.spawnBurst(Block::Air, {0.0f, 0.0f, 0.0f})

@@ -329,7 +329,7 @@ bool soundCategoryForBlock(Block block, SoundCategory& category) {
     }
     block = unlitFurnaceBlock(block);
     if (block == Block::BlastFurnace || block == Block::Smoker || block == Block::Grindstone || isBellBlock(block) || isAnvilBlock(block) ||
-        block == Block::Cauldron || block == Block::SmoothStone ||
+        isCauldron(block) || block == Block::SmoothStone ||
         block == Block::SmoothStoneSlab) {
         category = SoundCategory::Stone;
         return true;
@@ -1141,6 +1141,16 @@ void SoundManager::loadInteractiveBlockSounds(const std::filesystem::path& audio
             anvilLandSamples.variants.push_back(std::move(land));
     }
     loadFlatGroup(bellUseSamples, "bell/bell_use", "bell_use"); // BELL
+    { // RAID: every horn in audio/event/raid, whatever its name
+        raidHornSamples.variants.clear();
+        std::error_code missing;
+        for (const auto& entry :
+             std::filesystem::directory_iterator(audioDirectory / "event" / "raid", missing)) {
+            Sample horn;
+            if (entry.path().extension() == ".ogg" && loadOgg(entry.path(), horn))
+                raidHornSamples.variants.push_back(std::move(horn));
+        }
+    }
     loadFlatGroup(blastFurnaceSamples, "blastfurnace", "blastfurnace");
     loadFlatGroup(smokerSamples, "smoker/smoker", "smoker");
     loadFlatGroup(pumpkinCarveSamples, "pumpkin/carve", "carve");
@@ -1241,6 +1251,10 @@ void SoundManager::playAnvil(bool broke) {
 }
 void SoundManager::playAnvilLand() {
     playSampleSet(anvilLandSamples, 0.9f);
+}
+
+void SoundManager::playRaidHorn() {
+    playSampleSet(raidHornSamples, 1.0f);
 }
 
 void SoundManager::playBellRing() {

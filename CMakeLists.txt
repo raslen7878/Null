@@ -56,6 +56,8 @@ add_executable(mini_voxel
     src/InventorySave.cpp
     src/InventoryUI.cpp
     src/main.cpp
+    src/Raid.cpp src/RaidHud.cpp
+    src/VillageStructure.cpp
     src/Chunk.cpp
     src/Player.cpp
     src/PlayerModel.cpp
@@ -67,12 +69,14 @@ add_executable(mini_voxel
     src/WaterAnimation.cpp
     src/Tools.cpp
     src/TextureAtlas.cpp
-    src/World.cpp src/StructureData.cpp
+    src/World.cpp src/StructureData.cpp src/VillageStructure.cpp
     src/redstone/Redstone.cpp
     src/MapSystem.cpp
     src/WorldSave.cpp
     src/Furnace.cpp
     src/Chest.cpp
+src/Raid.cpp 
+src/RaidHud.cpp
 )
 
 target_include_directories(mini_voxel PRIVATE src)
@@ -162,7 +166,7 @@ add_executable(world_persistence_tests
     tests/WorldPersistenceTests.cpp
     src/biomes/Biome.cpp
     src/Chunk.cpp
-    src/World.cpp src/StructureData.cpp
+    src/World.cpp src/StructureData.cpp src/VillageStructure.cpp
     src/WorldSave.cpp
 )
 
@@ -238,7 +242,7 @@ add_executable(inventory_tests
     src/SurvivalStats.cpp
     src/Furnace.cpp
     src/Tools.cpp
-    src/World.cpp src/StructureData.cpp
+    src/World.cpp src/StructureData.cpp src/VillageStructure.cpp
     src/WorldSave.cpp
 )
 

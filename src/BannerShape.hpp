@@ -20,7 +20,8 @@ inline int bannerLocalBoxes(bool wall, BlockBox (&out)[3]) {
     return 3;
 }
 
-// emit(x, y, z, u, v, face): triangles of the banner, x/y/z inside the cell.
+// emit(x, y, z, u, v, face, sway): triangles of the banner, x/y/z inside the cell.
+// sway is 0 for wood and grows from the top of the cloth (0) to its bottom (1).
 template <typename Emit>
 inline void emitBannerModel(Block block, const Emit& emit,
                             const std::vector<BannerLayer>& layers = {}) {
@@ -35,7 +36,7 @@ inline void emitBannerModel(Block block, const Emit& emit,
         TextureAtlasLayout::blockTileUv(static_cast<int>(TextureTile::BirchPlanks));
     const AtlasUvRect cloth = TextureAtlasLayout::blockTileUv(
         static_cast<int>(TextureTile::WhiteWoolTexture) + bannerColor(block));
-    const auto box = [&](const BlockBox& b, const AtlasUvRect& uv) {
+    const auto box = [&](const BlockBox& b, const AtlasUvRect& uv, bool cloth_) {
         for (int face = 0; face < 6; ++face) {
             for (int corner : order) {
                 const float* c = offsets[face][corner];
@@ -47,13 +48,17 @@ inline void emitBannerModel(Block block, const Emit& emit,
                 float x = 0.0f, z = 0.0f;
                 signRotatePoint(bannerRotation(block), c[0] > 0.5f ? b.maxX : b.minX,
                                 c[2] > 0.5f ? b.maxZ : b.minZ, x, z);
-                emit(x, c[1] > 0.5f ? b.maxY : b.minY, z, uv.u0 + (uv.u1 - uv.u0) * tu,
-                     uv.vBottom + (uv.vTop - uv.vBottom) * tv, face);
+                const float y = c[1] > 0.5f ? b.maxY : b.minY;
+                const BlockBox& whole = boxes[count - 1];
+                const float sway =
+                    cloth_ ? (whole.maxY - y) / (whole.maxY - whole.minY) : 0.0f;
+                emit(x, y, z, uv.u0 + (uv.u1 - uv.u0) * tu,
+                     uv.vBottom + (uv.vTop - uv.vBottom) * tv, face, sway);
             }
         }
     };
     for (int i = 0; i < count; ++i)
-        box(boxes[i], i == count - 1 ? cloth : wood);
+        box(boxes[i], i == count - 1 ? cloth : wood, i == count - 1);
     // the patterns: thin slabs a hair thicker than the cloth, each layer over the one before
     const BlockBox& c = boxes[count - 1];
     const float w = c.maxX - c.minX, h = c.maxY - c.minY;
@@ -70,7 +75,7 @@ inline void emitBannerModel(Block block, const Emit& emit,
             part.vTop = dye.vBottom + (dye.vTop - dye.vBottom) * r.y1;
             box({c.minX + w * r.x0, c.minY + h * r.y0, c.minZ - e, c.minX + w * r.x1,
                  c.minY + h * r.y1, c.maxZ + e},
-                part);
+                part, true);
         }
     }
 }

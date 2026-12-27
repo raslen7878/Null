@@ -154,6 +154,8 @@ template <class Animal> bool animalIsBaby(const Animal&, long) {
 #include "entities/mobs/passive/villager/VillagerModel.hpp"
 #include "entities/mobs/passive/villager/VillagerSave.hpp"   // VILLAGER-SAVE
 #include "TimeSave.hpp"   // TIME-SAVE
+#include "Raid.hpp"       // RAID
+#include "RaidHud.hpp"    // RAID
 #include "entities/mobs/passive/wolf/Wolf.hpp"
 #include "entities/mobs/passive/wolf/WolfModel.hpp"
 #include "entities/vehicles/Minecart.hpp" // RAILS
@@ -387,10 +389,19 @@ void main() {
         bentPosition.x += gust * 0.05 * windAmount;
         bentPosition.z += cos(phase * 0.9 + wp.x * 0.3) * 0.035 * windAmount;
     }
+    vec4 tint = vertexTint;
+    if (tint.a < -0.5) {   // BANNER_WAVE: banner cloth
+        float sway = -tint.a - 1.0;
+        vec3 wp = (model * vec4(position, 1.0)).xyz;
+        float phase = windTime * 2.2 + wp.x * 0.7 + wp.z * 0.6 - sway * 2.5;
+        float swing = 0.5 + 0.5 * sin(phase);
+        bentPosition.xz += tint.rg * swing * sway * 0.14;
+        tint = vec4(1.0, 1.0, 1.0, 0.0);
+    }
     vec4 worldPosition = model * vec4(bentPosition, 1.0);
     fragmentTextureCoordinates = textureCoordinates;
     fragmentSurfaceLight = lightValue;
-    fragmentTint = vertexTint;
+    fragmentTint = tint;
     fragmentLightSpacePosition = lightSpaceMatrix * worldPosition;
     fragmentViewDistance = length((view * worldPosition).xyz);
     gl_Position = projection * view * worldPosition;
@@ -2713,6 +2724,12 @@ int main() {
         }
     }
     float villagerAutosaveSeconds = 0.0f;
+    Raid raid; // RAID
+    RaidHud raidHud;
+    if (!raidHud.initialize()) {
+        std::cerr << "Raid bar unavailable\n";
+    }
+    bool raidTestKeyWasDown = false;
     loadTime(worldDirectory, dayNight); // TIME-SAVE
     bool vehiclesLoaded = false; // a damaged file is kept, never overwritten
     {
@@ -2917,6 +2934,8 @@ int main() {
             (void)inventory.selectHotbar(0);
             (void)inventory.add(Block::BellState0, 16); // BELL: to test it
             (void)inventory.add(Block::Loom, 1);        // LOOM
+            (void)inventory.add(Block::Cauldron, 1);    // BANNER_WASH: to test it
+            (void)inventory.add(CraftItem::WaterBucket, 1);
             for (int color : {0, 14, 15}) // BANNER: white, red and black, to test them
                 (void)inventory.add(bannerBlock(color), 16);
             for (int item = 0; item < BannerPatternItemCount; ++item)
@@ -4649,7 +4668,7 @@ int main() {
                             furnace.cookProgress = 0.0f;
                         return true;
                     }
-                    if (stacksMerge(slot, one) && slot.count < Inventory::MaximumStackSize) {
+                    if (stacksMerge(slot, one) && slot.count < itemStackLimit(slot)) {
                         slot.count += 1;
                         return true;
                     }
@@ -5075,6 +5094,21 @@ int main() {
                                    deltaTime);
         }
         villagerStore.spawnReady(world, entityManager); // VILLAGER-SAVE
+        { // RAID
+            const bool testKey = glfwGetKey(window, GLFW_KEY_HOME) == GLFW_PRESS;
+            if (testKey && !raidTestKeyWasDown) {
+                raid.giveBadOmen(); // HOME: to test it
+            }
+            raidTestKeyWasDown = testKey;
+            const Raid::Events raidEvents =
+                raid.update(deltaTime, world, entityManager, player.position());
+            if (raidEvents.bell) {
+                soundManager.playBellRing();
+            }
+            if (raidEvents.horn) {
+                soundManager.playRaidHorn();
+            }
+        }
         entityManager.update(world, player.position(), deltaTime);
         if ((villagerAutosaveSeconds += deltaTime) >= 300.0f) {
             villagerAutosaveSeconds = 0.0f;
@@ -5374,9 +5408,11 @@ int main() {
                             }
                             if (standY < 0)
                                 continue;
-                            entityManager.spawn(std::make_unique<Pillager>(
+                            auto guard = std::make_unique<Pillager>(
                                 Vec3{static_cast<float>(wx) + 0.5f, static_cast<float>(standY + 1),
-                                     static_cast<float>(wz) + 0.5f}));
+                                     static_cast<float>(wz) + 0.5f});
+                            guard->captain = toSpawn > 1 && spawned == 0; // RAID
+                            entityManager.spawn(std::move(guard));
                             ++spawned;
                             break;
                         }
@@ -7797,7 +7833,7 @@ int main() {
                                     slot.unbreakingLevel == piece.unbreakingLevel &&
                                     slot.mending == piece.mending &&
                                     slot.efficiencyLevel == piece.efficiencyLevel &&
-                                    slot.count < Inventory::MaximumStackSize) {
+                                    slot.count < itemStackLimit(slot)) {
                                     ++slot.count;
                                     inserted = true;
                                 }
@@ -9171,7 +9207,7 @@ int main() {
                                     shapeBoxes[shapeCount++] = {wall, floor, wall, 1.0f - wall,
                                                                 fillTop, 1.0f - wall};
                                 }
-                            } else if (block == Block::Cauldron) {
+                            } else if (isCauldron(block)) {
                                 constexpr float wall = 2.0f / 16.0f;
                                 constexpr float floor = 5.0f / 16.0f;
                                 shapeBoxes[0] = {0.0f, 0.0f, 0.0f, 1.0f, floor, 1.0f};
@@ -10430,7 +10466,7 @@ int main() {
             return leftClicked && !carriedWasEmpty && carried.count > 1 && !carried.isTool() &&
                    !carried.isArmor() &&
                    (target.empty() ||
-                    (stacksMerge(target, carried) && target.count < Inventory::MaximumStackSize));
+                    (stacksMerge(target, carried) && target.count < itemStackLimit(target)));
         };
         if ((inventoryOpen || craftingOpen) && (leftClicked || rightClicked)) {
             double cursorX = 0.0;
@@ -10562,7 +10598,7 @@ int main() {
                              ? furnaceCanSmelt(carried, furnaceScreenBlock)
                              : furnaceFuelSeconds(carried) > 0.0f) &&
                         (target->empty() || (stacksMerge(*target, carried) &&
-                                             target->count < Inventory::MaximumStackSize));
+                                             target->count < itemStackLimit(*target)));
                     if (target != nullptr && !shiftDown &&
                         (carriedWasEmpty || (acceptsDrag && canStartStackDrag(*target)))) {
                         clickedDragSlot = {DragSlotKind::Furnace, furnaceSlot};
@@ -10617,7 +10653,7 @@ int main() {
                     const bool accepts =
                         brewingSlotAccepts(standSlot, carried) &&
                         (target.empty() || (standSlot == 3 && stacksMerge(target, carried) &&
-                                            target.count < Inventory::MaximumStackSize));
+                                            target.count < itemStackLimit(target)));
                     if (!shiftDown && (carriedWasEmpty || (accepts && canStartStackDrag(target)))) {
                         clickedDragSlot = {DragSlotKind::BrewingStand, standSlot};
                     }
@@ -10718,7 +10754,7 @@ int main() {
                                     one.count = 1;
                                     if (target.empty())
                                         target = one;
-                                    else if (target.count < Inventory::MaximumStackSize)
+                                    else if (target.count < itemStackLimit(target))
                                         ++target.count;
                                     if (--carried.count <= 0)
                                         carried = {};
@@ -11378,7 +11414,7 @@ int main() {
                 return false;
             }
             return slot->empty() ||
-                   (stacksMerge(*slot, moving) && slot->count < Inventory::MaximumStackSize);
+                   (stacksMerge(*slot, moving) && slot->count < itemStackLimit(*slot));
         };
         const auto getDragTargetStack = [&](const DragSlot& target) {
             switch (target.kind) {
@@ -11481,8 +11517,8 @@ int main() {
                 const int maxCount = target.slot.kind == DragSlotKind::BrewingStand &&
                                              (target.slot.index < 3 || target.slot.index == 4)
                                          ? 1
-                                         : Inventory::MaximumStackSize;
-                const int capacity = maxCount - initialCount;
+                                         : itemStackLimit(carried);
+                const int capacity = std::max(0, maxCount - initialCount);
                 const int desired = perTarget + (static_cast<int>(index) < remainder ? 1 : 0);
                 const int amount = std::min(desired, capacity);
                 if (amount > 0) {
@@ -11850,7 +11886,7 @@ int main() {
                 && !tradeVillager->dead) {
                 merchantVillager = tradeVillager;
                 merchantVillager->setTrading(true);   // it stops and looks at the player
-                tradeMenu.open(tradeVillager->trader());
+                tradeMenu.open(tradeVillager->trader(), raid.tradeBonus()); // RAID: hero
                 merchantOpen = true;
                 merchantWheelRows = 0;
                 craftingOpen = true;
@@ -12151,6 +12187,7 @@ int main() {
                                                       0.07f); // POTION_FX
                         } else if (heldPotion.craftItem == CraftItem::MilkBucket) {
                             statusEffects.clear(); // MILK_BUCKET: milk cures every effect
+                            raid.clearBadOmen(); // RAID
                         } else {
                             (void)survival.heal(8.0f); // Healing is instant, not a timed effect
                             spawnDescribedPotionBurst(player.position(), 0.97f, 0.14f,
@@ -12712,6 +12749,33 @@ int main() {
                 // CANDLES: an empty hand toggles state; flint is handled by its item action below.
                 if (toggleInteractiveBlock(world, target))
                     soundManager.playGlobalSound(MobSound::FireIgnite, 0.55f);
+            } else if (isWaterCauldron(target.blockType) &&
+                       !inventory.selectedStack().isCraftItem() &&
+                       isBannerDesign(inventory.selectedStack().type)) { // BANNER_WASH
+                // the last layer comes off and one level of water is used
+                const std::size_t held = Inventory::MainSlotCount + inventory.selectedHotbar();
+                const Block design = inventory.selectedStack().type;
+                std::vector<BannerLayer> layers = bannerItemLayers(design);
+                if (!layers.empty())
+                    layers.pop_back();
+                const int color = bannerColor(design);
+                const int washed =
+                    layers.empty() ? -1 : BannerPatterns::instance().design(color, layers);
+                const Block result =
+                    washed >= 0 ? static_cast<Block>(
+                                      static_cast<int>(Block::BannerDesign0) + washed)
+                                : bannerBlock(color);
+                Inventory candidate = inventory;
+                const bool swapped =
+                    candidate.selectedStack().count == 1
+                        ? candidate.setSlot(held, {result, 1})
+                        : (candidate.remove(held, 1) && candidate.add(result, 1) == 0);
+                if (swapped && (layers.empty() || washed >= 0) &&
+                    world.setBlockAtWorld(
+                        target.block.x, target.block.y, target.block.z,
+                        cauldronWithWater(cauldronWater(target.blockType) - 1))) {
+                    inventory = candidate;
+                }
             } else if (isBellBlock(target.blockType)) { // BELL
                 if (bellAnimation.ring(world, target.block.x, target.block.y, target.block.z))
                     soundManager.playBellRing();
@@ -14437,6 +14501,12 @@ int main() {
                 debugOverlay.draw(width, height, debugLeft, debugRight);
                 debugOverlay.passMark("f3 text");
             }
+            if (!inventoryOpen) { // RAID
+                int raidWidth = 0;
+                int raidHeight = 0;
+                glfwGetFramebufferSize(window, &raidWidth, &raidHeight);
+                raidHud.draw(raidWidth, raidHeight, raid);
+            }
             glfwSwapBuffers(window);
             debugOverlay.passMark("swap/vsync");
         }
@@ -14517,6 +14587,7 @@ int main() {
         }
     }
     entityManager.clear();
+    raidHud.shutdown(); // RAID
     ZombieModel::shutdown();
     VillagerModel::shutdown();
     CreakingModel::shutdown(); // CREAKING

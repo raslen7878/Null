@@ -1,0 +1,310 @@
+diff --git a/src/DayNightCycle.cpp b/src/DayNightCycle.cpp
+index aae086f..308621c 100644
+--- a/src/DayNightCycle.cpp
++++ b/src/DayNightCycle.cpp
+@@ -47,6 +47,13 @@ void DayNightCycle::update(float deltaTime) {
+     villager_clock::day = static_cast<unsigned long>(completedCycles);
+ }
+ 
++void DayNightCycle::restore(float phase, unsigned long long days) { // TIME-SAVE
++    currentPhase = phase;
++    completedCycles = days;
++    villager_clock::phase = phase;
++    villager_clock::day = static_cast<unsigned long>(days);
++}
++
+ void DayNightCycle::skipToMorning() {
+     constexpr float Morning = 0.30f;
+     if (currentPhase > Morning)
+diff --git a/src/DayNightCycle.hpp b/src/DayNightCycle.hpp
+index f0b5a78..e0f09cd 100644
+--- a/src/DayNightCycle.hpp
++++ b/src/DayNightCycle.hpp
+@@ -16,6 +16,11 @@ class DayNightCycle {
+     // Jumps to the morning (used when the player sleeps).
+     void skipToMorning();
+     void setNight();
++    // TIME-SAVE
++    void restore(float phase, unsigned long long days);
++    unsigned long long days() const {
++        return completedCycles;
++    }
+     float phase() const {
+         return currentPhase;
+     }
+diff --git a/src/TimeSave.hpp b/src/TimeSave.hpp
+new file mode 100644
+index 0000000..45f62e6
+--- /dev/null
++++ b/src/TimeSave.hpp
+@@ -0,0 +1,24 @@
++// TIME-SAVE: the time of day and the day count in <world>/time.txt
++#pragma once
++
++#include "DayNightCycle.hpp"
++
++#include <filesystem>
++#include <fstream>
++
++inline void loadTime(const std::filesystem::path& directory, DayNightCycle& cycle) {
++    std::ifstream file(directory / "time.txt");
++    float phase = 0.0f;
++    unsigned long long days = 0;
++    if (file >> phase >> days && phase >= 0.0f && phase < 1.0f)
++        cycle.restore(phase, days);
++}
++
++inline bool saveTime(const std::filesystem::path& directory, const DayNightCycle& cycle) {
++    std::error_code code;
++    std::filesystem::create_directories(directory, code);
++    std::ofstream file(directory / "time.txt", std::ios::trunc);
++    file.precision(9);
++    file << cycle.phase() << ' ' << cycle.days() << '\n';
++    return static_cast<bool>(file.flush());
++}
+diff --git a/src/entities/mobs/passive/nautilus/Nautilus.hpp b/src/entities/mobs/passive/nautilus/Nautilus.hpp
+index a540d79..2e5e032 100644
+--- a/src/entities/mobs/passive/nautilus/Nautilus.hpp
++++ b/src/entities/mobs/passive/nautilus/Nautilus.hpp
+@@ -43,6 +43,10 @@ class Nautilus : public Entity {
+     bool isTamed() const {
+         return tamed;
+     }
++    void restoreTamed() { // PET-SAVE
++        tamed = true;
++        persistent = true;
++    }
+     bool isSaddled() const {
+         return saddled;
+     }
+diff --git a/src/entities/mobs/passive/parrot/Parrot.hpp b/src/entities/mobs/passive/parrot/Parrot.hpp
+index 54b09ec..d02c82e 100644
+--- a/src/entities/mobs/passive/parrot/Parrot.hpp
++++ b/src/entities/mobs/passive/parrot/Parrot.hpp
+@@ -33,6 +33,12 @@ class Parrot final : public Entity {
+     bool isTamed() const {
+         return tamed;
+     }
++    Variant coat() const { // PET-SAVE
++        return variant;
++    }
++    void restoreTamed() {
++        tamed = true;
++    }
+     bool isPerched() const {
+         return perched;
+     }
+diff --git a/src/entities/mobs/passive/villager/PetSave.inl b/src/entities/mobs/passive/villager/PetSave.inl
+new file mode 100644
+index 0000000..c65ff84
+--- /dev/null
++++ b/src/entities/mobs/passive/villager/PetSave.inl
+@@ -0,0 +1,97 @@
++// PET-SAVE: tamed animals in mobs.dat (included by VillagerSave.cpp).
++// Wild animals are not kept: the world spawns them again.
++
++constexpr std::uint16_t WolfType = 2;
++constexpr std::uint16_t CatType = 3;
++constexpr std::uint16_t ParrotType = 4;
++constexpr std::uint16_t NautilusType = 5;
++
++// position, yaw, health, baby, growth left, sitting, collar, variant, saddled
++bool writePet(const Entity& entity, std::uint16_t& type, std::vector<std::uint8_t>& data) {
++    bool sitting = false;
++    bool saddled = false;
++    int collar = 0;
++    int variant = 0;
++    if (const auto* wolf = dynamic_cast<const Wolf*>(&entity); wolf && wolf->isTamed()) {
++        type = WolfType;
++        sitting = wolf->isSitting();
++        collar = wolf->collarColor();
++    } else if (const auto* cat = dynamic_cast<const Cat*>(&entity); cat && cat->isTamed()) {
++        type = CatType;
++        sitting = cat->isSitting();
++        collar = cat->collarColor();
++        variant = static_cast<int>(cat->coat());
++    } else if (const auto* parrot = dynamic_cast<const Parrot*>(&entity);
++               parrot && parrot->isTamed()) {
++        type = ParrotType;
++        variant = static_cast<int>(parrot->coat());
++    } else if (const auto* nautilus = dynamic_cast<const Nautilus*>(&entity);
++               nautilus && nautilus->isTamed()) {
++        type = NautilusType;
++        saddled = nautilus->isSaddled();
++    } else {
++        return false;
++    }
++    Writer out;
++    out.f(entity.position.x);
++    out.f(entity.position.y);
++    out.f(entity.position.z);
++    out.f(entity.yaw);
++    out.f(entity.health);
++    out.u(entity.isBaby() ? 1 : 0, 1);
++    out.f(entity.growthRemaining());
++    out.u(sitting ? 1 : 0, 1);
++    out.u(static_cast<std::uint32_t>(collar), 1);
++    out.u(static_cast<std::uint32_t>(variant), 1);
++    out.u(saddled ? 1 : 0, 1);
++    data = std::move(out.bytes);
++    return true;
++}
++
++std::unique_ptr<Entity> readPet(std::uint16_t type, const std::vector<std::uint8_t>& data) {
++    Reader in{data};
++    Vec3 position{};
++    position.x = in.f();
++    position.y = in.f();
++    position.z = in.f();
++    const float yaw = in.f();
++    const float health = in.f();
++    const bool baby = in.upTo(1, 1) != 0;
++    const float growth = std::max(0.0f, in.f());
++    const bool sitting = in.upTo(1, 1) != 0;
++    const int collar = static_cast<int>(in.upTo(1, 15));
++    const std::uint32_t variant = in.u(1);
++    const bool saddled = in.upTo(1, 1) != 0;
++
++    std::unique_ptr<Entity> entity;
++    if (type == WolfType) {
++        auto wolf = std::make_unique<Wolf>(position, baby);
++        wolf->tame(sitting);
++        wolf->setCollarColor(collar);
++        entity = std::move(wolf);
++    } else if (type == CatType) {
++        if (variant >= static_cast<std::uint32_t>(CatModel::Variant::Count))
++            throw std::runtime_error("unknown cat");
++        auto cat = std::make_unique<Cat>(position, baby, static_cast<CatModel::Variant>(variant));
++        cat->tame(sitting);
++        cat->setCollarColor(collar);
++        cat->heartBurst = 0;
++        entity = std::move(cat);
++    } else if (type == ParrotType) {
++        if (variant >= static_cast<std::uint32_t>(Parrot::Variant::Count))
++            throw std::runtime_error("unknown parrot");
++        auto parrot = std::make_unique<Parrot>(position, static_cast<Parrot::Variant>(variant));
++        parrot->restoreTamed();
++        entity = std::move(parrot);
++    } else {
++        auto nautilus = std::make_unique<Nautilus>(position, baby);
++        nautilus->restoreTamed();
++        nautilus->setSaddled(saddled);
++        entity = std::move(nautilus);
++    }
++    entity->yaw = yaw;
++    entity->health = std::max(1.0f, health);
++    if (entity->isBaby())
++        entity->advanceGrowth(std::max(0.0f, entity->growthRemaining() - growth));
++    return entity;
++}
+diff --git a/src/entities/mobs/passive/villager/VillagerSave.cpp b/src/entities/mobs/passive/villager/VillagerSave.cpp
+index 62ab9af..a710402 100644
+--- a/src/entities/mobs/passive/villager/VillagerSave.cpp
++++ b/src/entities/mobs/passive/villager/VillagerSave.cpp
+@@ -2,6 +2,11 @@
+ 
+ #include "World.hpp"
+ #include "entities/mobs/passive/villager/Villager.hpp"
++#include "entities/mobs/passive/villager/VillagerClock.hpp"
++#include "entities/mobs/passive/cat/Cat.hpp"
++#include "entities/mobs/passive/nautilus/Nautilus.hpp"
++#include "entities/mobs/passive/parrot/Parrot.hpp"
++#include "entities/mobs/passive/wolf/Wolf.hpp"
+ 
+ #include <algorithm>
+ #include <cmath>
+@@ -164,7 +169,7 @@ std::unique_ptr<Villager> readVillager(const std::vector<std::uint8_t>& data) {
+     trader.xp = static_cast<int>(in.u(2));
+     trader.reputation = static_cast<std::int16_t>(in.u(2));
+     trader.restocksToday = static_cast<int>(in.upTo(1, 2));
+-    trader.lastRestockDay = 0;
++    trader.lastRestockDay = villager_clock::day;
+     const bool hasSite = in.upTo(1, 1) != 0;
+     villager_jobs::Cell site;
+     site.x = static_cast<std::int32_t>(in.u(4));
+@@ -191,6 +196,8 @@ std::unique_ptr<Villager> readVillager(const std::vector<std::uint8_t>& data) {
+     return villager;
+ }
+ 
++#include "entities/mobs/passive/villager/PetSave.inl"
++
+ } // namespace
+ 
+ bool VillagerStore::load(const std::filesystem::path& directory, std::string& error) {
+@@ -234,7 +241,7 @@ bool VillagerStore::load(const std::filesystem::path& directory, std::string& er
+ 
+ void VillagerStore::spawnReady(World& world, EntityManager& entities) {
+     for (auto record = pending.begin(); record != pending.end();) {
+-        if (record->type != VillagerType || record->data.size() < 12) {
++        if (record->type < VillagerType || record->type > NautilusType || record->data.size() < 12) {
+             ++record;
+             continue;
+         }
+@@ -248,7 +255,10 @@ void VillagerStore::spawnReady(World& world, EntityManager& entities) {
+                 ++record;
+                 continue;
+             }
+-            entities.spawn(readVillager(record->data));
++            if (record->type == VillagerType)
++                entities.spawn(readVillager(record->data));
++            else
++                entities.spawn(readPet(record->type, record->data));
+             record = pending.erase(record);
+         } catch (const std::exception&) {
+             record->type = 0xFFFF; // unreadable: kept in the file, not tried again
+@@ -265,9 +275,13 @@ bool VillagerStore::save(const std::filesystem::path& directory, const EntityMan
+     }
+     std::vector<Record> records = pending;
+     for (const auto& entity : entities.entities()) {
+-        if (entity->mobType() != MobType::Villager || entity->dying || entity->dead)
++        if (entity->dying || entity->dead)
+             continue;
+-        records.push_back({VillagerType, writeVillager(static_cast<const Villager&>(*entity))});
++        Record pet;
++        if (entity->mobType() == MobType::Villager)
++            records.push_back({VillagerType, writeVillager(static_cast<const Villager&>(*entity))});
++        else if (writePet(*entity, pet.type, pet.data))
++            records.push_back(std::move(pet));
+     }
+     Writer out;
+     out.u(0x53424F4Du, 4);
+diff --git a/src/main.cpp b/src/main.cpp
+index 359b969..0e0a3e3 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -151,6 +151,7 @@ template <class Animal> bool animalIsBaby(const Animal&, long) {
+ #include "entities/mobs/passive/villager/VillagerTradeMenu.hpp"   // VILLAGER_TRADES
+ #include "entities/mobs/passive/villager/VillagerModel.hpp"
+ #include "entities/mobs/passive/villager/VillagerSave.hpp"   // VILLAGER-SAVE
++#include "TimeSave.hpp"   // TIME-SAVE
+ #include "entities/mobs/passive/wolf/Wolf.hpp"
+ #include "entities/mobs/passive/wolf/WolfModel.hpp"
+ #include "entities/vehicles/Minecart.hpp" // RAILS
+@@ -2682,6 +2683,7 @@ int main() {
+         }
+     }
+     float villagerAutosaveSeconds = 0.0f;
++    loadTime(worldDirectory, dayNight); // TIME-SAVE
+ 
+     while (!glfwWindowShouldClose(window)) {
+         const double now = glfwGetTime();
+@@ -4976,6 +4978,9 @@ int main() {
+         entityManager.update(world, player.position(), deltaTime);
+         if ((villagerAutosaveSeconds += deltaTime) >= 300.0f) {
+             villagerAutosaveSeconds = 0.0f;
++            if (!saveTime(worldDirectory, dayNight)) {
++                std::cerr << "Could not save the time of day\n";
++            }
+             std::string villagerError;
+             if (!villagerStore.save(worldDirectory, entityManager, villagerError)) {
+                 std::cerr << "Could not save villagers: " << villagerError << '\n';
+@@ -14194,6 +14199,9 @@ int main() {
+     }
+     outline.clear();
+     signRenderer.clear(); // WOOD_SIGN_TEXT
++    if (!saveTime(worldDirectory, dayNight)) { // TIME-SAVE
++        std::cerr << "Could not save the time of day\n";
++    }
+     { // VILLAGER-SAVE
+         std::string villagerError;
+         if (!villagerStore.save(worldDirectory, entityManager, villagerError)) {

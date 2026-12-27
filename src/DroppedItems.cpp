@@ -1277,7 +1277,7 @@ void DroppedItems::refreshBannerModel(Block item) { // BANNER_DESIGNS
         return;
     std::vector<float> vertices;
     emitBannerModel(bannerBlock(bannerColor(item)),
-                    [&](float x, float y, float z, float u, float v, int) {
+                    [&](float x, float y, float z, float u, float v, int, float) {
                         vertices.insert(vertices.end(), {(x - 0.5f) * 0.54f, (y - 0.917f) * 0.54f,
                                                          (z - 0.5f) * 0.54f, u, v});
                     },
@@ -1374,7 +1374,7 @@ bool DroppedItems::initializeRenderer() {
         }
         if (isBannerBlock(block)) { // BANNER: the standing model, made to fit
             emitBannerModel(bannerBlock(bannerColor(block)),
-                            [&](float x, float y, float z, float u, float v, int) {
+                            [&](float x, float y, float z, float u, float v, int, float) {
                                 vertices.insert(vertices.end(),
                                                 {(x - 0.5f) * 0.54f, (y - 0.917f) * 0.54f,
                                                  (z - 0.5f) * 0.54f, u, v});

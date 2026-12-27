@@ -34,6 +34,9 @@ inline VillagerModel::Profession professionForJobSite(Block block) {
         return Profession::Cleric;
     case Block::FletchingTable:
         return Profession::Fletcher;
+    case Block::WaterCauldron1:
+    case Block::WaterCauldron2:
+    case Block::WaterCauldron3:
     case Block::Cauldron:
         return Profession::Leatherworker;
     case Block::Lectern:

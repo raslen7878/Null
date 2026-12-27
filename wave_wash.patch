@@ -1,0 +1,331 @@
+diff --git a/src/BannerShape.hpp b/src/BannerShape.hpp
+index 467c0bd..4f2a0c3 100644
+--- a/src/BannerShape.hpp
++++ b/src/BannerShape.hpp
+@@ -20,7 +20,8 @@ inline int bannerLocalBoxes(bool wall, BlockBox (&out)[3]) {
+     return 3;
+ }
+ 
+-// emit(x, y, z, u, v, face): triangles of the banner, x/y/z inside the cell.
++// emit(x, y, z, u, v, face, sway): triangles of the banner, x/y/z inside the cell.
++// sway is 0 for wood and grows from the top of the cloth (0) to its bottom (1).
+ template <typename Emit>
+ inline void emitBannerModel(Block block, const Emit& emit,
+                             const std::vector<BannerLayer>& layers = {}) {
+@@ -35,7 +36,7 @@ inline void emitBannerModel(Block block, const Emit& emit,
+         TextureAtlasLayout::blockTileUv(static_cast<int>(TextureTile::BirchPlanks));
+     const AtlasUvRect cloth = TextureAtlasLayout::blockTileUv(
+         static_cast<int>(TextureTile::WhiteWoolTexture) + bannerColor(block));
+-    const auto box = [&](const BlockBox& b, const AtlasUvRect& uv) {
++    const auto box = [&](const BlockBox& b, const AtlasUvRect& uv, bool cloth_) {
+         for (int face = 0; face < 6; ++face) {
+             for (int corner : order) {
+                 const float* c = offsets[face][corner];
+@@ -47,13 +48,17 @@ inline void emitBannerModel(Block block, const Emit& emit,
+                 float x = 0.0f, z = 0.0f;
+                 signRotatePoint(bannerRotation(block), c[0] > 0.5f ? b.maxX : b.minX,
+                                 c[2] > 0.5f ? b.maxZ : b.minZ, x, z);
+-                emit(x, c[1] > 0.5f ? b.maxY : b.minY, z, uv.u0 + (uv.u1 - uv.u0) * tu,
+-                     uv.vBottom + (uv.vTop - uv.vBottom) * tv, face);
++                const float y = c[1] > 0.5f ? b.maxY : b.minY;
++                const BlockBox& whole = boxes[count - 1];
++                const float sway =
++                    cloth_ ? (whole.maxY - y) / (whole.maxY - whole.minY) : 0.0f;
++                emit(x, y, z, uv.u0 + (uv.u1 - uv.u0) * tu,
++                     uv.vBottom + (uv.vTop - uv.vBottom) * tv, face, sway);
+             }
+         }
+     };
+     for (int i = 0; i < count; ++i)
+-        box(boxes[i], i == count - 1 ? cloth : wood);
++        box(boxes[i], i == count - 1 ? cloth : wood, i == count - 1);
+     // the patterns: thin slabs a hair thicker than the cloth, each layer over the one before
+     const BlockBox& c = boxes[count - 1];
+     const float w = c.maxX - c.minX, h = c.maxY - c.minY;
+@@ -70,7 +75,7 @@ inline void emitBannerModel(Block block, const Emit& emit,
+             part.vTop = dye.vBottom + (dye.vTop - dye.vBottom) * r.y1;
+             box({c.minX + w * r.x0, c.minY + h * r.y0, c.minZ - e, c.minX + w * r.x1,
+                  c.minY + h * r.y1, c.maxZ + e},
+-                part);
++                part, true);
+         }
+     }
+ }
+diff --git a/src/BlockInteraction.cpp b/src/BlockInteraction.cpp
+index f65adaa..cd111c8 100644
+--- a/src/BlockInteraction.cpp
++++ b/src/BlockInteraction.cpp
+@@ -1643,6 +1643,7 @@ bool breakTargetedBlock(World& world, DroppedItems& droppedItems, BlockBreakPart
+         : isFurnaceLikeBlock(actual)           ? unlitFurnaceBlock(actual)
+         : isAnvilBlock(actual) ? Block::AnvilState0 // ANVIL
+         : isBellBlock(actual)                  ? Block::BellState0 // BELL
++        : isWaterCauldron(actual)              ? Block::Cauldron   // WATER_CAULDRON
+         : isBannerBlock(actual)                ? bannerDrop(hit.block.x, hit.block.y, hit.block.z, actual)
+         : isComposterBlock(actual)             ? Block::Composter // COMPOSTER
+         : isBarrelBlock(actual)                ? Block::Barrel    // BARREL
+@@ -3385,6 +3386,22 @@ bool useBucket(World& world, Inventory& inventory, Vec3 origin, Vec3 direction,
+         return target.remove(slot, 1) && target.add(result, 1) == 0;
+     };
+ 
++    // WATER_CAULDRON: a water bucket fills it, an empty one takes a full cauldron back
++    if (solidHit != nullptr && isCauldron(solidHit->blockType) &&
++        (held.craftItem == CraftItem::WaterBucket || held.craftItem == CraftItem::Bucket)) {
++        const bool filling = held.craftItem == CraftItem::WaterBucket;
++        const int water = cauldronWater(solidHit->blockType);
++        if (filling ? water == 3 : water != 3)
++            return false;
++        Inventory candidate = inventory;
++        if (!swapHeld(candidate, filling ? CraftItem::Bucket : CraftItem::WaterBucket) ||
++            !world.setBlockAtWorld(solidHit->block.x, solidHit->block.y, solidHit->block.z,
++                                   cauldronWithWater(filling ? 3 : 0)))
++            return false;
++        inventory = candidate;
++        return true;
++    }
++
+     if (held.craftItem == CraftItem::Bucket) {
+         const Vec3 look = normalize(direction);
+         const float limit = solidHit != nullptr ? std::min(reach, solidHit->distance) : reach;
+diff --git a/src/Chunk.cpp b/src/Chunk.cpp
+index e4c3ddf..3dd3c53 100644
+--- a/src/Chunk.cpp
++++ b/src/Chunk.cpp
+@@ -415,7 +415,9 @@ TextureTile Chunk::textureForBlock(Block block, int face) {
+                : face == static_cast<int>(BlockFace::Bottom) ? TextureTile::LecternBase
+                : face == static_cast<int>(BlockFace::Front)  ? TextureTile::LecternFront
+                                                              : TextureTile::LecternSides;
+-    if (block == Block::Cauldron)
++    if (isWaterCauldron(block) && face == static_cast<int>(BlockFace::Top))
++        return textureForBlock(Block::Water, face); // WATER_CAULDRON
++    if (isCauldron(block))
+         return face == static_cast<int>(BlockFace::Top)      ? TextureTile::CauldronInner
+                : face == static_cast<int>(BlockFace::Bottom) ? TextureTile::CauldronBottom
+                                                              : TextureTile::CauldronSide;
+@@ -2846,8 +2848,16 @@ void Chunk::addPiston(std::vector<float>& vertices, int worldX, int y, int world
+ void Chunk::addBanner(std::vector<float>& vertices, int worldX, int y, int worldZ, Block block,
+                       float light) {
+     int corner = 0;
+-    emitBannerModel(block, [&](float x, float py, float z, float u, float v, int) {
+-        const auto& tint = WhiteTint[corner++ % 4];
++    // the way the cloth faces: it swings out that way, away from the pole and the wall
++    float ax = 0.0f, az = 0.0f, bx = 0.0f, bz = 0.0f;
++    signRotatePoint(bannerRotation(block), 0.5f, 0.5f, ax, az);
++    signRotatePoint(bannerRotation(block), 0.5f, 1.5f, bx, bz);
++    emitBannerModel(block, [&](float x, float py, float z, float u, float v, int, float sway) {
++        const auto& plain = WhiteTint[corner++ % 4];
++        // BANNER_WAVE: a tint alpha below -0.5 means cloth: -(1 + sway), rg = its direction
++        const bool waves = sway > 0.0f;
++        const float tint[4] = {waves ? bx - ax : plain[0], waves ? bz - az : plain[1], plain[2],
++                               waves ? -1.0f - sway : plain[3]};
+         vertices.insert(vertices.end(),
+                         {static_cast<float>(worldX) + x, static_cast<float>(y) + py,
+                          static_cast<float>(worldZ) + z, u, v, light, tint[0], tint[1], tint[2],
+diff --git a/src/Chunk.hpp b/src/Chunk.hpp
+index 6bb7f6f..9f5c3d4 100644
+--- a/src/Chunk.hpp
++++ b/src/Chunk.hpp
+@@ -1277,7 +1277,10 @@ enum class Block : std::uint16_t {
+     SmithingTable,   // SMITHING_TABLE
+     // BANNER_DESIGNS: items only, one per painted design of this world
+     BannerDesign0,
+-    BannerDesignLast = BannerDesign0 + 255
++    BannerDesignLast = BannerDesign0 + 255,
++    WaterCauldron1, // WATER_CAULDRON: 1 to 3 washes left
++    WaterCauldron2,
++    WaterCauldron3
+ };
+ #include "ShapedBlocks.hpp" // SHAPED_BLOCKS: ids after the last block of the enum
+ // COCOA: a pod on the side of a jungle log. 3 growth stages x 4 facings. facing = the way the
+@@ -1363,8 +1366,25 @@ static_assert(ShapedFamilyCount ==
+                   ShapedFamilyCountForBlockIds + ShapedAppendedFamilyCountForBlockIds +
+                       ShapedExtraFamilyCountForBlockIds,
+               "Append shaped block states without shifting saved block IDs");
++// WATER_CAULDRON
++inline bool isWaterCauldron(Block block) {
++    return block >= Block::WaterCauldron1 && block <= Block::WaterCauldron3;
++}
++inline bool isCauldron(Block block) {
++    return block == Block::Cauldron || isWaterCauldron(block);
++}
++inline int cauldronWater(Block block) {
++    return isWaterCauldron(block)
++               ? static_cast<int>(block) - static_cast<int>(Block::WaterCauldron1) + 1
++               : 0;
++}
++inline Block cauldronWithWater(int level) {
++    return level <= 0 ? Block::Cauldron
++                      : static_cast<Block>(static_cast<int>(Block::WaterCauldron1) + level - 1);
++}
++
+ inline constexpr std::size_t BlockCount =
+-    static_cast<std::size_t>(Block::BannerDesignLast) + 1; // RAILS   // CRAFTER   // BEE_NEST_HONEY   // HONEY_BLOCK   // COPPER_BULB   // TRIPWIRE //
++    static_cast<std::size_t>(Block::WaterCauldron3) + 1; // RAILS   // CRAFTER   // BEE_NEST_HONEY   // HONEY_BLOCK   // COPPER_BULB   // TRIPWIRE //
+        // ENCHANTING
+ enum class RailKind : unsigned char { Normal, Powered, Detector, Activator };
+ inline bool isRailBlock(Block block) {
+diff --git a/src/DroppedItems.cpp b/src/DroppedItems.cpp
+index d836697..ec0bd8c 100644
+--- a/src/DroppedItems.cpp
++++ b/src/DroppedItems.cpp
+@@ -1277,7 +1277,7 @@ void DroppedItems::refreshBannerModel(Block item) { // BANNER_DESIGNS
+         return;
+     std::vector<float> vertices;
+     emitBannerModel(bannerBlock(bannerColor(item)),
+-                    [&](float x, float y, float z, float u, float v, int) {
++                    [&](float x, float y, float z, float u, float v, int, float) {
+                         vertices.insert(vertices.end(), {(x - 0.5f) * 0.54f, (y - 0.917f) * 0.54f,
+                                                          (z - 0.5f) * 0.54f, u, v});
+                     },
+@@ -1374,7 +1374,7 @@ bool DroppedItems::initializeRenderer() {
+         }
+         if (isBannerBlock(block)) { // BANNER: the standing model, made to fit
+             emitBannerModel(bannerBlock(bannerColor(block)),
+-                            [&](float x, float y, float z, float u, float v, int) {
++                            [&](float x, float y, float z, float u, float v, int, float) {
+                                 vertices.insert(vertices.end(),
+                                                 {(x - 0.5f) * 0.54f, (y - 0.917f) * 0.54f,
+                                                  (z - 0.5f) * 0.54f, u, v});
+diff --git a/src/HandRenderer.hpp b/src/HandRenderer.hpp
+index 83f6ce8..99904a5 100644
+--- a/src/HandRenderer.hpp
++++ b/src/HandRenderer.hpp
+@@ -1478,7 +1478,7 @@ private:
+         if (isBannerBlock(block)) { // BANNER
+             const float plain[4] = {1.0f, 1.0f, 1.0f, 0.0f};
+             emitBannerModel(bannerBlock(bannerColor(block)),
+-                            [&](float x, float y, float z, float u, float v, int face) {
++                            [&](float x, float y, float z, float u, float v, int face, float) {
+                                 const float position[3] = {(x - 0.5f) * 0.54f,
+                                                            (y - 0.917f) * 0.54f,
+                                                            (z - 0.5f) * 0.54f};
+diff --git a/src/Inventory.cpp b/src/Inventory.cpp
+index eae0da4..2ac8e7b 100644
+--- a/src/Inventory.cpp
++++ b/src/Inventory.cpp
+@@ -503,6 +503,9 @@ const char* blockDisplayName(Block block) {
+         return "Loom";
+     case Block::Lectern:
+         return "Lectern";
++    case Block::WaterCauldron1:
++    case Block::WaterCauldron2:
++    case Block::WaterCauldron3:
+     case Block::Cauldron:
+         return "Cauldron";
+     case Block::Lantern:
+diff --git a/src/SoundManager.cpp b/src/SoundManager.cpp
+index 5238a73..9710aed 100644
+--- a/src/SoundManager.cpp
++++ b/src/SoundManager.cpp
+@@ -329,7 +329,7 @@ bool soundCategoryForBlock(Block block, SoundCategory& category) {
+     }
+     block = unlitFurnaceBlock(block);
+     if (block == Block::BlastFurnace || block == Block::Smoker || block == Block::Grindstone || isBellBlock(block) || isAnvilBlock(block) ||
+-        block == Block::Cauldron || block == Block::SmoothStone ||
++        isCauldron(block) || block == Block::SmoothStone ||
+         block == Block::SmoothStoneSlab) {
+         category = SoundCategory::Stone;
+         return true;
+diff --git a/src/Tools.cpp b/src/Tools.cpp
+index 534907d..fd0e58d 100644
+--- a/src/Tools.cpp
++++ b/src/Tools.cpp
+@@ -84,7 +84,7 @@ BlockCategory blockCategory(Block block) {
+         return BlockCategory::Stone; // PRISMARINE
+     block = unlitFurnaceBlock(block);
+     if (block == Block::BlastFurnace || block == Block::Smoker || block == Block::Grindstone ||
+-        block == Block::Cauldron || block == Block::Lantern)
++        isCauldron(block) || block == Block::Lantern)
+         return BlockCategory::Stone;
+     if (block == Block::FletchingTable || block == Block::Loom || block == Block::Lectern ||
+         block == Block::Bookshelf || block == Block::Pumpkin || block == Block::CarvedPumpkin ||
+diff --git a/src/entities/mobs/passive/villager/VillagerGoals.hpp b/src/entities/mobs/passive/villager/VillagerGoals.hpp
+index 704cd6f..b820d1e 100644
+--- a/src/entities/mobs/passive/villager/VillagerGoals.hpp
++++ b/src/entities/mobs/passive/villager/VillagerGoals.hpp
+@@ -34,6 +34,9 @@ inline VillagerModel::Profession professionForJobSite(Block block) {
+         return Profession::Cleric;
+     case Block::FletchingTable:
+         return Profession::Fletcher;
++    case Block::WaterCauldron1:
++    case Block::WaterCauldron2:
++    case Block::WaterCauldron3:
+     case Block::Cauldron:
+         return Profession::Leatherworker;
+     case Block::Lectern:
+diff --git a/src/main.cpp b/src/main.cpp
+index 4ef7269..de357ac 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -387,10 +387,19 @@ void main() {
+         bentPosition.x += gust * 0.05 * windAmount;
+         bentPosition.z += cos(phase * 0.9 + wp.x * 0.3) * 0.035 * windAmount;
+     }
++    vec4 tint = vertexTint;
++    if (tint.a < -0.5) {   // BANNER_WAVE: banner cloth
++        float sway = -tint.a - 1.0;
++        vec3 wp = (model * vec4(position, 1.0)).xyz;
++        float phase = windTime * 2.2 + wp.x * 0.7 + wp.z * 0.6 - sway * 2.5;
++        float swing = 0.5 + 0.5 * sin(phase);
++        bentPosition.xz += tint.rg * swing * sway * 0.14;
++        tint = vec4(1.0, 1.0, 1.0, 0.0);
++    }
+     vec4 worldPosition = model * vec4(bentPosition, 1.0);
+     fragmentTextureCoordinates = textureCoordinates;
+     fragmentSurfaceLight = lightValue;
+-    fragmentTint = vertexTint;
++    fragmentTint = tint;
+     fragmentLightSpacePosition = lightSpaceMatrix * worldPosition;
+     fragmentViewDistance = length((view * worldPosition).xyz);
+     gl_Position = projection * view * worldPosition;
+@@ -2917,6 +2926,8 @@ int main() {
+             (void)inventory.selectHotbar(0);
+             (void)inventory.add(Block::BellState0, 16); // BELL: to test it
+             (void)inventory.add(Block::Loom, 1);        // LOOM
++            (void)inventory.add(Block::Cauldron, 1);    // BANNER_WASH: to test it
++            (void)inventory.add(CraftItem::WaterBucket, 1);
+             for (int color : {0, 14, 15}) // BANNER: white, red and black, to test them
+                 (void)inventory.add(bannerBlock(color), 16);
+             for (int item = 0; item < BannerPatternItemCount; ++item)
+@@ -9171,7 +9182,7 @@ int main() {
+                                     shapeBoxes[shapeCount++] = {wall, floor, wall, 1.0f - wall,
+                                                                 fillTop, 1.0f - wall};
+                                 }
+-                            } else if (block == Block::Cauldron) {
++                            } else if (isCauldron(block)) {
+                                 constexpr float wall = 2.0f / 16.0f;
+                                 constexpr float floor = 5.0f / 16.0f;
+                                 shapeBoxes[0] = {0.0f, 0.0f, 0.0f, 1.0f, floor, 1.0f};
+@@ -12712,6 +12723,33 @@ int main() {
+                 // CANDLES: an empty hand toggles state; flint is handled by its item action below.
+                 if (toggleInteractiveBlock(world, target))
+                     soundManager.playGlobalSound(MobSound::FireIgnite, 0.55f);
++            } else if (isWaterCauldron(target.blockType) &&
++                       !inventory.selectedStack().isCraftItem() &&
++                       isBannerDesign(inventory.selectedStack().type)) { // BANNER_WASH
++                // the last layer comes off and one level of water is used
++                const std::size_t held = Inventory::MainSlotCount + inventory.selectedHotbar();
++                const Block design = inventory.selectedStack().type;
++                std::vector<BannerLayer> layers = bannerItemLayers(design);
++                if (!layers.empty())
++                    layers.pop_back();
++                const int color = bannerColor(design);
++                const int washed =
++                    layers.empty() ? -1 : BannerPatterns::instance().design(color, layers);
++                const Block result =
++                    washed >= 0 ? static_cast<Block>(
++                                      static_cast<int>(Block::BannerDesign0) + washed)
++                                : bannerBlock(color);
++                Inventory candidate = inventory;
++                const bool swapped =
++                    candidate.selectedStack().count == 1
++                        ? candidate.setSlot(held, {result, 1})
++                        : (candidate.remove(held, 1) && candidate.add(result, 1) == 0);
++                if (swapped && (layers.empty() || washed >= 0) &&
++                    world.setBlockAtWorld(
++                        target.block.x, target.block.y, target.block.z,
++                        cauldronWithWater(cauldronWater(target.blockType) - 1))) {
++                    inventory = candidate;
++                }
+             } else if (isBellBlock(target.blockType)) { // BELL
+                 if (bellAnimation.ring(world, target.block.x, target.block.y, target.block.z))
+                     soundManager.playBellRing();

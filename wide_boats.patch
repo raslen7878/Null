@@ -1,0 +1,838 @@
+diff --git a/src/BoatTypes.hpp b/src/BoatTypes.hpp
+new file mode 100644
+index 0000000..9c753cc
+--- /dev/null
++++ b/src/BoatTypes.hpp
+@@ -0,0 +1,51 @@
++#pragma once
++
++#include "Inventory.hpp"
++
++#include <array>
++
++// BOAT: one row per wood. Bamboo is a raft with its own shape and is not here.
++struct BoatType {
++    const char* file; // texture file stem
++    const char* boatName;
++    const char* chestBoatName;
++    CraftItem boat;
++    CraftItem chestBoat;
++    CraftItem planks;
++};
++
++inline constexpr std::array<BoatType, 10> BoatTypes{{
++    {"oak", "Oak Boat", "Oak Boat with Chest", CraftItem::OakBoat, CraftItem::OakChestBoat, CraftItem::WoodenPlanks},
++    {"spruce", "Spruce Boat", "Spruce Boat with Chest", CraftItem::SpruceBoat, CraftItem::SpruceChestBoat, CraftItem::SprucePlanks},
++    {"birch", "Birch Boat", "Birch Boat with Chest", CraftItem::BirchBoat, CraftItem::BirchChestBoat, CraftItem::BirchPlanks},
++    {"jungle", "Jungle Boat", "Jungle Boat with Chest", CraftItem::JungleBoat, CraftItem::JungleChestBoat, CraftItem::JunglePlanks},
++    {"acacia", "Acacia Boat", "Acacia Boat with Chest", CraftItem::AcaciaBoat, CraftItem::AcaciaChestBoat, CraftItem::AcaciaPlanks},
++    {"dark_oak", "Dark Oak Boat", "Dark Oak Boat with Chest", CraftItem::DarkOakBoat, CraftItem::DarkOakChestBoat, CraftItem::DarkOakPlanks},
++    {"mangrove", "Mangrove Boat", "Mangrove Boat with Chest", CraftItem::MangroveBoat, CraftItem::MangroveChestBoat, CraftItem::MangrovePlanks},
++    {"cherry", "Cherry Boat", "Cherry Boat with Chest", CraftItem::CherryBoat, CraftItem::CherryChestBoat, CraftItem::CherryPlanks},
++    {"pale_oak", "Pale Oak Boat", "Pale Oak Boat with Chest", CraftItem::PaleOakBoat, CraftItem::PaleOakChestBoat, CraftItem::PaleOakPlanks},
++    {"poplar", "Poplar Boat", "Poplar Boat with Chest", CraftItem::PoplarBoat, CraftItem::PoplarChestBoat, CraftItem::PoplarPlanks},
++}};
++
++// Index into BoatTypes, or -1 when the item is not a boat.
++inline int boatTypeOf(CraftItem item) {
++    if (item == CraftItem::None)
++        return -1;
++    for (int i = 0; i < static_cast<int>(BoatTypes.size()); ++i) {
++        const BoatType& type = BoatTypes[static_cast<std::size_t>(i)];
++        if (item == type.boat || item == type.chestBoat)
++            return i;
++    }
++    return -1;
++}
++inline bool isBoatItem(CraftItem item) {
++    return boatTypeOf(item) >= 0;
++}
++inline bool isChestBoatItem(CraftItem item) {
++    const int type = boatTypeOf(item);
++    return type >= 0 && item == BoatTypes[static_cast<std::size_t>(type)].chestBoat;
++}
++// UI atlas tile: the last 20 slots (1342..1361), a boat / chest boat pair per wood.
++inline int boatUiTile(CraftItem item) {
++    return 1361 - 2 * boatTypeOf(item) - (isChestBoatItem(item) ? 1 : 0);
++}
+diff --git a/src/Chest.cpp b/src/Chest.cpp
+index 0102fe1..cbb1a14 100644
+--- a/src/Chest.cpp
++++ b/src/Chest.cpp
+@@ -19,13 +19,14 @@ constexpr std::uint32_t PreviousFileVersion = 3;
+ constexpr std::uint32_t BlockIdFileVersion = 4;
+ constexpr std::uint32_t ItemFileVersion = 5;
+ constexpr std::uint32_t PreviousEnchantFileVersion = 6;   // REDSTONE_TRIDENT_RIPTIDE
+-constexpr std::uint32_t FileVersion = 7;
++constexpr std::uint32_t ByteItemFileVersion = 7; // CraftItem saved in one byte
++constexpr std::uint32_t FileVersion = 8;
+ constexpr std::size_t HeaderSize = 8 + 4 + 4;
+ constexpr std::size_t LegacyItemBytes = 12;
+ constexpr std::size_t EnchantItemBytes = 14;
+ constexpr std::size_t PreviousItemBytes = 15;
+ constexpr std::size_t BlockIdItemBytes = 16;
+-constexpr std::size_t ItemBytes = BlockIdItemBytes + SavedEnchantmentSlots; /* REDSTONE_TRIDENT_RIPTIDE */
++constexpr std::size_t ItemBytes = BlockIdItemBytes + SavedEnchantmentSlots + 1; // two-byte CraftItem
+ constexpr std::size_t EntryPrefixBytes = 12;
+ constexpr std::size_t LegacyEntryBytes = EntryPrefixBytes + ChestSlotCount * LegacyItemBytes;
+ constexpr std::size_t EntryBytes = EntryPrefixBytes + ChestSlotCount * ItemBytes;
+@@ -90,7 +91,7 @@ void appendItem(std::vector<unsigned char>& data, const ItemStack& item) {
+     append32(data, static_cast<std::uint32_t>(item.count));
+     data.push_back(static_cast<unsigned char>(item.tool));
+     append32(data, static_cast<std::uint32_t>(item.durability));
+-    data.push_back(static_cast<unsigned char>(item.craftItem));
++    append16(data, static_cast<std::uint16_t>(item.craftItem));
+     data.push_back(static_cast<unsigned char>(item.armor));
+     data.push_back(item.unbreakingLevel);
+     data.push_back(item.mending ? 1U : 0U);
+@@ -122,7 +123,16 @@ bool readItem(const std::vector<unsigned char>& data, std::size_t& offset, std::
+         return false;
+     }
+     item.durability = static_cast<int>(durability);
+-    item.craftItem = static_cast<CraftItem>(data[offset++]);
++    if (version >= FileVersion) {
++        std::uint16_t id = 0;
++        if (!read16(data, offset, id))
++            return false;
++        item.craftItem = static_cast<CraftItem>(id);
++    } else {
++        if (offset >= data.size())
++            return false;
++        item.craftItem = static_cast<CraftItem>(data[offset++]);
++    }
+     item.armor = static_cast<ArmorType>(data[offset++]);
+     if (version >= EnchantFileVersion) {
+         if (offset + 2 > data.size() || data[offset + 1] > 1U)
+@@ -497,7 +507,7 @@ bool loadChests(const std::filesystem::path& worldDirectory, ChestManager& chest
+         (version != LegacyFileVersion && version != EnchantFileVersion &&
+          version != PreviousFileVersion && version != BlockIdFileVersion &&
+          version != ItemFileVersion && version != PreviousEnchantFileVersion &&
+-         version != FileVersion) || /* REDSTONE_TRIDENT_RIPTIDE */
++         version != ByteItemFileVersion && version != FileVersion) ||
+         count > MaximumChests ||
+         (version == ItemFileVersion || version == PreviousEnchantFileVersion
+              ? legacyEnchantBytes(version, bytes.size(), count) == NoEnchantBytes
+@@ -506,7 +516,8 @@ bool loadChests(const std::filesystem::path& worldDirectory, ChestManager& chest
+                                     : version == EnchantFileVersion  ? EnchantEntryBytes
+                                     : version == PreviousFileVersion ? PreviousEntryBytes
+                                     : version == BlockIdFileVersion  ? BlockIdEntryBytes
+-                                                                     : CrafterEntryBytes))) { /* REDSTONE_TRIDENT_RIPTIDE */
++                                                                     : version == ByteItemFileVersion ? CrafterEntryBytes - ChestSlotCount
++                                                                     : CrafterEntryBytes))) {
+         error = "Unsupported or damaged chest file";
+         return false;
+     }
+diff --git a/src/Crafting.cpp b/src/Crafting.cpp
+index 594a29e..2593393 100644
+--- a/src/Crafting.cpp
++++ b/src/Crafting.cpp
+@@ -1,4 +1,5 @@
+ #include "Crafting.hpp"
++#include "BoatTypes.hpp"
+ 
+ #include <algorithm>
+ #include <array>
+@@ -4711,12 +4712,17 @@ const ShapedRecipeTable& shapedRecipeTable() {
+         addExtraItem("Minecart with Chest", // CHEST_MINECART
+                      {itemIngredient(CraftItem::Minecart), itemIngredient(CraftItem::Chest)}, 2, 1,
+                      {{1, 2, 0, 0, 0, 0, 0, 0, 0}}, CraftItem::ChestMinecart, 1, true);
+-        addExtraItem("Oak Boat", // BOAT: any planks
+-                     {itemIngredient(CraftItem::WoodenPlanks)}, 3, 2,
+-                     {{1, 0, 1, 1, 1, 1, 0, 0, 0}}, CraftItem::OakBoat, 1);
+-        addExtraItem("Oak Boat with Chest",
+-                     {itemIngredient(CraftItem::Chest), itemIngredient(CraftItem::OakBoat)}, 1, 2,
+-                     {{1, 2, 0, 0, 0, 0, 0, 0, 0}}, CraftItem::OakChestBoat, 1, true);
++        for (const BoatType& type : BoatTypes) { // BOAT: five planks of one wood
++            RecipeIngredient planks = itemIngredient(type.planks);
++            planks.exact = true; // oak must not accept every kind of planks
++            addExtraItem(type.boatName, {planks}, 3, 2, {{1, 0, 1, 1, 1, 1, 0, 0, 0}}, type.boat,
++                         1, false);
++            if (type.chestBoat == CraftItem::None)
++                continue;
++            addExtraItem(type.chestBoatName,
++                         {itemIngredient(CraftItem::Chest), itemIngredient(type.boat)}, 1, 2,
++                         {{1, 2, 0, 0, 0, 0, 0, 0, 0}}, type.chestBoat, 1, true);
++        }
+         addExtraItem("Sugar from Honey", {itemIngredient(CraftItem::HoneyBottle)}, 1, 1,
+                      {{1, 0, 0, 0, 0, 0, 0, 0, 0}}, CraftItem::Sugar, 3, true);
+         addExtraItem("Melon Seeds", {itemIngredient(CraftItem::MelonSlice)}, 1, 1, // MELON_STEMS
+diff --git a/src/DroppedItems.cpp b/src/DroppedItems.cpp
+index f951e8e..d836697 100644
+--- a/src/DroppedItems.cpp
++++ b/src/DroppedItems.cpp
+@@ -1,3 +1,4 @@
++#include "BoatTypes.hpp"
+ #include "BellShape.hpp"
+ #include "BannerShape.hpp"
+ #include "DroppedItems.hpp"
+@@ -28,7 +29,8 @@ constexpr std::uint32_t PreviousVersion = 4;
+ constexpr std::uint32_t DimensionVersion = 5;
+ constexpr std::uint32_t LegacyEnchantVersion = 6;   // REDSTONE_TRIDENT_ENCHANTS: 7 (or 11) enchantment bytes
+ constexpr std::uint32_t PreviousEnchantVersion = 7;   // REDSTONE_TRIDENT_RIPTIDE: 13 enchantment bytes
+-constexpr std::uint32_t Version = 8;   // REDSTONE_TRIDENT_RIPTIDE: SavedEnchantmentSlots bytes
++constexpr std::uint32_t ByteItemVersion = 8; // CraftItem saved in one byte
++constexpr std::uint32_t Version = 9;   // REDSTONE_TRIDENT_RIPTIDE: SavedEnchantmentSlots bytes
+ constexpr std::uint32_t MaximumSavedItems = 100000;
+ constexpr float ItemHalfSize = 0.16f;
+ constexpr float ItemHalfHeight = 0.16f;
+@@ -178,10 +180,46 @@ int craftItemTile(CraftItem item) {
+         return static_cast<int>(UiTextureTile::EnderPearl); // REDSTONE_ENDER_PEARL
+     case CraftItem::ChestMinecart:                          // CHEST_MINECART
+         return 320;
+-    case CraftItem::OakChestBoat:
+-            return static_cast<int>(UiTextureTile::ChestBoat);
+-        case CraftItem::OakBoat: // BOAT
+-            return static_cast<int>(UiTextureTile::Boat);
++    case CraftItem::OakBoat:
++            return boatUiTile(CraftItem::OakBoat);
++        case CraftItem::OakChestBoat:
++            return boatUiTile(CraftItem::OakChestBoat);
++        case CraftItem::SpruceBoat:
++            return boatUiTile(CraftItem::SpruceBoat);
++        case CraftItem::SpruceChestBoat:
++            return boatUiTile(CraftItem::SpruceChestBoat);
++        case CraftItem::BirchBoat:
++            return boatUiTile(CraftItem::BirchBoat);
++        case CraftItem::BirchChestBoat:
++            return boatUiTile(CraftItem::BirchChestBoat);
++        case CraftItem::JungleBoat:
++            return boatUiTile(CraftItem::JungleBoat);
++        case CraftItem::JungleChestBoat:
++            return boatUiTile(CraftItem::JungleChestBoat);
++        case CraftItem::AcaciaBoat:
++            return boatUiTile(CraftItem::AcaciaBoat);
++        case CraftItem::AcaciaChestBoat:
++            return boatUiTile(CraftItem::AcaciaChestBoat);
++        case CraftItem::DarkOakBoat:
++            return boatUiTile(CraftItem::DarkOakBoat);
++        case CraftItem::DarkOakChestBoat:
++            return boatUiTile(CraftItem::DarkOakChestBoat);
++        case CraftItem::MangroveBoat:
++            return boatUiTile(CraftItem::MangroveBoat);
++        case CraftItem::MangroveChestBoat:
++            return boatUiTile(CraftItem::MangroveChestBoat);
++        case CraftItem::CherryBoat:
++            return boatUiTile(CraftItem::CherryBoat);
++        case CraftItem::CherryChestBoat:
++            return boatUiTile(CraftItem::CherryChestBoat);
++        case CraftItem::PaleOakBoat:
++            return boatUiTile(CraftItem::PaleOakBoat);
++        case CraftItem::PaleOakChestBoat:
++            return boatUiTile(CraftItem::PaleOakChestBoat);
++        case CraftItem::PoplarBoat:
++            return boatUiTile(CraftItem::PoplarBoat);
++        case CraftItem::PoplarChestBoat:
++            return boatUiTile(CraftItem::PoplarChestBoat);
+         case CraftItem::Minecart:
+         return static_cast<int>(UiTextureTile::MinecartIcon); // RAILS
+     case CraftItem::DriedKelp:
+@@ -2907,7 +2945,7 @@ bool saveDroppedItems(const std::filesystem::path& worldDirectory,
+             return false;
+         }
+         append16(bytes, static_cast<std::uint16_t>(item.type));
+-        bytes.push_back(static_cast<std::uint8_t>(item.craftItem));
++        append16(bytes, static_cast<std::uint16_t>(item.craftItem));
+         bytes.push_back(static_cast<std::uint8_t>(item.tool));
+         bytes.push_back(static_cast<std::uint8_t>(item.armor));
+         append32(bytes, static_cast<std::uint32_t>(item.count));
+@@ -2995,7 +3033,7 @@ bool loadDroppedItems(const std::filesystem::path& worldDirectory, std::vector<D
+     std::uint32_t count = 0;
+     if (!read32(bytes, offset, version) || !read32(bytes, offset, count) ||
+         (version != 1U && version != 2U && version != 3U && version != PreviousVersion &&
+-         version != DimensionVersion && version != LegacyEnchantVersion && version != PreviousEnchantVersion && version != Version) /* REDSTONE_TRIDENT_ENCHANTS */ ||
++         version != DimensionVersion && version != LegacyEnchantVersion && version != PreviousEnchantVersion && version != ByteItemVersion && version != Version) /* REDSTONE_TRIDENT_ENCHANTS */ ||
+         count > MaximumSavedItems ||
+         bytes.size() != 16U + static_cast<std::size_t>(count) * (version == 1U                ? 34U
+                                                                  : version == 2U              ? 35U
+@@ -3006,7 +3044,8 @@ bool loadDroppedItems(const std::filesystem::path& worldDirectory, std::vector<D
+                                                                      : version == LegacyEnchantVersion
+                                                                            ? (bytes.size() == 16U + static_cast<std::size_t>(count) * 57U ? 57U : 53U)
+                                                                            : version == PreviousEnchantVersion ? 46U + 13U
+-                                                                           : 46U + static_cast<unsigned>(SavedEnchantmentSlots))) /* REDSTONE_TRIDENT_RIPTIDE */ { /* REDSTONE_TRIDENT_ENCHANTS */
++                                                                           : version == ByteItemVersion ? 46U + static_cast<unsigned>(SavedEnchantmentSlots)
++                                                                           : 47U + static_cast<unsigned>(SavedEnchantmentSlots))) /* REDSTONE_TRIDENT_RIPTIDE */ { /* REDSTONE_TRIDENT_ENCHANTS */
+         error = "Unsupported dropped-item save version or count";
+         return false;
+     }
+@@ -3031,7 +3070,16 @@ bool loadDroppedItems(const std::filesystem::path& worldDirectory, std::vector<D
+                 error = "Truncated dropped-item craft type";
+                 return false;
+             }
+-            item.craftItem = static_cast<CraftItem>(bytes[offset++]);
++            if (version >= Version) {
++                std::uint16_t id = 0;
++                if (!read16(bytes, offset, id)) {
++                    error = "Truncated dropped-item craft type";
++                    return false;
++                }
++                item.craftItem = static_cast<CraftItem>(id);
++            } else {
++                item.craftItem = static_cast<CraftItem>(bytes[offset++]);
++            }
+         }
+         std::uint32_t itemCount = 0;
+         if (version >= 3U) {
+@@ -3086,7 +3134,7 @@ bool loadDroppedItems(const std::filesystem::path& worldDirectory, std::vector<D
+         }
+         if (version >= LegacyEnchantVersion) { // REDSTONE_TRIDENT_ENCHANTS
+             const std::size_t savedEnchantments =
+-                version == Version ? SavedEnchantmentSlots
++                version >= ByteItemVersion ? SavedEnchantmentSlots
+                                    : version == PreviousEnchantVersion ? 13U
+                                    : (bytes.size() == 16U + static_cast<std::size_t>(count) * 57U ? 11U : 7U);
+             if (offset + savedEnchantments > bytes.size()) {
+diff --git a/src/Furnace.cpp b/src/Furnace.cpp
+index 8c1325f..afd7a56 100644
+--- a/src/Furnace.cpp
++++ b/src/Furnace.cpp
+@@ -16,11 +16,14 @@ namespace {
+ 
+ constexpr std::array<unsigned char, 8> Magic{{'M', 'V', 'F', 'U', 'R', 'N', '0', '1'}};
+ constexpr std::uint32_t LegacyFileVersion = 1;
+-constexpr std::uint32_t FileVersion = 2;
++constexpr std::uint32_t ByteItemFileVersion = 2; // CraftItem saved in one byte
++constexpr std::uint32_t FileVersion = 3;
+ constexpr std::size_t HeaderSize = 8 + 4 + 4;
+ constexpr std::size_t LegacyItemBytes = 12;
+-constexpr std::size_t ItemBytes = 13;
++constexpr std::size_t ByteItemBytes = 13;
++constexpr std::size_t ItemBytes = 14;
+ constexpr std::size_t LegacyEntryBytes = 12 + 3 * LegacyItemBytes + 3 * 4;
++constexpr std::size_t ByteEntryBytes = 12 + 3 * ByteItemBytes + 3 * 4;
+ constexpr std::size_t EntryBytes = 12 + 3 * ItemBytes + 3 * 4;
+ constexpr std::uint32_t MaximumFurnaces = 100000;
+ constexpr float MaximumSeconds = 1.0e6f;
+@@ -74,14 +77,14 @@ void appendItem(std::vector<unsigned char>& data, const ItemStack& item) {
+     append32(data, static_cast<std::uint32_t>(item.count));
+     data.push_back(static_cast<unsigned char>(item.tool));
+     append32(data, static_cast<std::uint32_t>(item.durability));
+-    data.push_back(static_cast<unsigned char>(item.craftItem));
++    append16(data, static_cast<std::uint16_t>(item.craftItem));
+     data.push_back(static_cast<unsigned char>(item.armor));
+ }
+ 
+ bool readItem(const std::vector<unsigned char>& data, std::size_t& offset, std::uint32_t version,
+               ItemStack& item) {
+     item = {};
+-    if (version >= FileVersion) {
++    if (version >= ByteItemFileVersion) {
+         std::uint16_t block = 0;
+         if (!read16(data, offset, block))
+             return false;
+@@ -101,7 +104,16 @@ bool readItem(const std::vector<unsigned char>& data, std::size_t& offset, std::
+         return false;
+     }
+     item.durability = 0;
+-    item.craftItem = static_cast<CraftItem>(data[offset++]);
++    if (version >= FileVersion) {
++        std::uint16_t id = 0;
++        if (!read16(data, offset, id))
++            return false;
++        item.craftItem = static_cast<CraftItem>(id);
++    } else {
++        if (offset >= data.size())
++            return false;
++        item.craftItem = static_cast<CraftItem>(data[offset++]);
++    }
+     item.armor = static_cast<ArmorType>(data[offset++]);
+     return true;
+ }
+@@ -573,10 +585,13 @@ bool loadFurnaces(const std::filesystem::path& worldDirectory, FurnaceManager& f
+     std::uint32_t version = 0;
+     std::uint32_t count = 0;
+     if (!read32(bytes, offset, version) || !read32(bytes, offset, count) ||
+-        (version != LegacyFileVersion && version != FileVersion) || count > MaximumFurnaces ||
++        (version != LegacyFileVersion && version != ByteItemFileVersion &&
++         version != FileVersion) || count > MaximumFurnaces ||
+         bytes.size() !=
+             HeaderSize + static_cast<std::size_t>(count) *
+-                             (version == LegacyFileVersion ? LegacyEntryBytes : EntryBytes)) {
++                             (version == LegacyFileVersion     ? LegacyEntryBytes
++                              : version == ByteItemFileVersion ? ByteEntryBytes
++                                                               : EntryBytes)) {
+         error = "Unsupported or damaged furnace file";
+         return false;
+     }
+diff --git a/src/HandRenderer.hpp b/src/HandRenderer.hpp
+index dfa5aaf..83f6ce8 100644
+--- a/src/HandRenderer.hpp
++++ b/src/HandRenderer.hpp
+@@ -6,6 +6,7 @@
+ //
+ // Header only. All the tunable numbers are in HandRenderer::Pose below.
+ 
++#include "BoatTypes.hpp"
+ #include "BannerShape.hpp" // BANNER
+ #include "BlockIconMap.hpp" // BELL
+ #include "Chunk.hpp"
+@@ -919,10 +920,46 @@ class HandRenderer {
+                 return static_cast<int>(UiTextureTile::FilledMap); // MAPS
+             case CraftItem::ChestMinecart:                         // CHEST_MINECART
+                 return 320;
+-            case CraftItem::OakChestBoat:
+-            return static_cast<int>(UiTextureTile::ChestBoat);
+-        case CraftItem::OakBoat: // BOAT
+-            return static_cast<int>(UiTextureTile::Boat);
++            case CraftItem::OakBoat:
++            return boatUiTile(CraftItem::OakBoat);
++        case CraftItem::OakChestBoat:
++            return boatUiTile(CraftItem::OakChestBoat);
++        case CraftItem::SpruceBoat:
++            return boatUiTile(CraftItem::SpruceBoat);
++        case CraftItem::SpruceChestBoat:
++            return boatUiTile(CraftItem::SpruceChestBoat);
++        case CraftItem::BirchBoat:
++            return boatUiTile(CraftItem::BirchBoat);
++        case CraftItem::BirchChestBoat:
++            return boatUiTile(CraftItem::BirchChestBoat);
++        case CraftItem::JungleBoat:
++            return boatUiTile(CraftItem::JungleBoat);
++        case CraftItem::JungleChestBoat:
++            return boatUiTile(CraftItem::JungleChestBoat);
++        case CraftItem::AcaciaBoat:
++            return boatUiTile(CraftItem::AcaciaBoat);
++        case CraftItem::AcaciaChestBoat:
++            return boatUiTile(CraftItem::AcaciaChestBoat);
++        case CraftItem::DarkOakBoat:
++            return boatUiTile(CraftItem::DarkOakBoat);
++        case CraftItem::DarkOakChestBoat:
++            return boatUiTile(CraftItem::DarkOakChestBoat);
++        case CraftItem::MangroveBoat:
++            return boatUiTile(CraftItem::MangroveBoat);
++        case CraftItem::MangroveChestBoat:
++            return boatUiTile(CraftItem::MangroveChestBoat);
++        case CraftItem::CherryBoat:
++            return boatUiTile(CraftItem::CherryBoat);
++        case CraftItem::CherryChestBoat:
++            return boatUiTile(CraftItem::CherryChestBoat);
++        case CraftItem::PaleOakBoat:
++            return boatUiTile(CraftItem::PaleOakBoat);
++        case CraftItem::PaleOakChestBoat:
++            return boatUiTile(CraftItem::PaleOakChestBoat);
++        case CraftItem::PoplarBoat:
++            return boatUiTile(CraftItem::PoplarBoat);
++        case CraftItem::PoplarChestBoat:
++            return boatUiTile(CraftItem::PoplarChestBoat);
+         case CraftItem::Minecart:
+                 return static_cast<int>(UiTextureTile::MinecartIcon); // RAILS
+             case CraftItem::TurtleScute:
+diff --git a/src/Inventory.cpp b/src/Inventory.cpp
+index 3df7bf9..c26d22a 100644
+--- a/src/Inventory.cpp
++++ b/src/Inventory.cpp
+@@ -2464,10 +2464,46 @@ const char* craftItemDisplayName(CraftItem item) {
+         return "Minecart with Chest";
+     case CraftItem::Minecart:
+         return "Minecart"; // RAILS
++    case CraftItem::OakBoat:
++        return "Oak Boat";
+     case CraftItem::OakChestBoat:
+         return "Oak Boat with Chest";
+-    case CraftItem::OakBoat:
+-        return "Oak Boat"; // BOAT
++    case CraftItem::SpruceBoat:
++        return "Spruce Boat";
++    case CraftItem::SpruceChestBoat:
++        return "Spruce Boat with Chest";
++    case CraftItem::BirchBoat:
++        return "Birch Boat";
++    case CraftItem::BirchChestBoat:
++        return "Birch Boat with Chest";
++    case CraftItem::JungleBoat:
++        return "Jungle Boat";
++    case CraftItem::JungleChestBoat:
++        return "Jungle Boat with Chest";
++    case CraftItem::AcaciaBoat:
++        return "Acacia Boat";
++    case CraftItem::AcaciaChestBoat:
++        return "Acacia Boat with Chest";
++    case CraftItem::DarkOakBoat:
++        return "Dark Oak Boat";
++    case CraftItem::DarkOakChestBoat:
++        return "Dark Oak Boat with Chest";
++    case CraftItem::MangroveBoat:
++        return "Mangrove Boat";
++    case CraftItem::MangroveChestBoat:
++        return "Mangrove Boat with Chest";
++    case CraftItem::CherryBoat:
++        return "Cherry Boat";
++    case CraftItem::CherryChestBoat:
++        return "Cherry Boat with Chest";
++    case CraftItem::PaleOakBoat:
++        return "Pale Oak Boat";
++    case CraftItem::PaleOakChestBoat:
++        return "Pale Oak Boat with Chest";
++    case CraftItem::PoplarBoat:
++        return "Poplar Boat";
++    case CraftItem::PoplarChestBoat:
++        return "Poplar Boat with Chest";
+     case CraftItem::Beetroot:
+         return "Beetroot"; // VILLAGER_TRADES
+     case CraftItem::DriedKelp:
+diff --git a/src/Inventory.hpp b/src/Inventory.hpp
+index 355eb8a..759ffb8 100644
+--- a/src/Inventory.hpp
++++ b/src/Inventory.hpp
+@@ -102,7 +102,7 @@ inline ArmorSlot armorSlotFor(ArmorType type) {
+         return ArmorSlot::Leggings;
+     return ArmorSlot::Boots;
+ }
+-enum class CraftItem : unsigned char {
++enum class CraftItem : std::uint16_t {
+     None = 0,
+     WoodenPlanks = 1,
+     Stick = 2,
+@@ -355,7 +355,25 @@ enum class CraftItem : unsigned char {
+     // BANNER_PATTERN_ITEMS: ten items, the order of BannerPatternItemFiles
+     BannerPatternFirst = 239,
+     BannerPatternLast = 248,
+-    Count = 249
++    SpruceBoat = 249,
++    BirchBoat = 250,
++    JungleBoat = 251,
++    AcaciaBoat = 252,
++    DarkOakBoat = 253,
++    MangroveBoat = 254,
++    CherryBoat = 255,
++    PaleOakBoat = 256,
++    PoplarBoat = 257,
++    SpruceChestBoat = 258,
++    BirchChestBoat = 259,
++    JungleChestBoat = 260,
++    AcaciaChestBoat = 261,
++    DarkOakChestBoat = 262,
++    MangroveChestBoat = 263,
++    CherryChestBoat = 264,
++    PaleOakChestBoat = 265,
++    PoplarChestBoat = 266,
++    Count = 267
+ };
+ 
+ inline bool isValidCraftItem(CraftItem item) {
+diff --git a/src/InventorySave.cpp b/src/InventorySave.cpp
+index 2bedc2a..e096bb4 100644
+--- a/src/InventorySave.cpp
++++ b/src/InventorySave.cpp
+@@ -23,7 +23,8 @@ constexpr std::uint32_t EnchantVersion = 6;
+ constexpr std::uint32_t PreviousCurrentVersion = 7;
+ constexpr std::uint32_t BlockIdVersion = 8;
+ constexpr std::uint32_t PreviousEnchantVersion = 9;   // REDSTONE_TRIDENT_RIPTIDE: 7 / 11 / 13 enchantment bytes per item
+-constexpr std::uint32_t CurrentVersion = 10;   // REDSTONE_TRIDENT_RIPTIDE: SavedEnchantmentSlots bytes
++constexpr std::uint32_t ByteItemVersion = 10; // CraftItem saved in one byte
++constexpr std::uint32_t CurrentVersion = 11;    // CraftItem saved in two bytes   // REDSTONE_TRIDENT_RIPTIDE: SavedEnchantmentSlots bytes
+ 
+ constexpr std::size_t HeaderSize = 8 + 4 + 4;
+ constexpr std::size_t LegacyItemSize = 5;
+@@ -33,7 +34,7 @@ constexpr std::size_t LegacyCurrentItemSize = 12;
+ constexpr std::size_t EnchantItemSize = 14;
+ constexpr std::size_t PreviousCurrentItemSize = 15;
+ constexpr std::size_t BlockIdItemSize = 16;
+-constexpr std::size_t CurrentItemSize = BlockIdItemSize + SavedEnchantmentSlots; /* REDSTONE_TRIDENT_RIPTIDE */
++constexpr std::size_t CurrentItemSize = BlockIdItemSize + SavedEnchantmentSlots + 1; // two-byte CraftItem
+ 
+ constexpr std::size_t LegacySize =
+     HeaderSize + Inventory::SlotCount * LegacyItemSize + LegacyItemSize;
+@@ -107,7 +108,7 @@ void appendItem(std::vector<unsigned char>& data, const ItemStack& item) {
+     append32(data, static_cast<std::uint32_t>(item.count));
+     data.push_back(static_cast<unsigned char>(item.tool));
+     append32(data, static_cast<std::uint32_t>(item.durability));
+-    data.push_back(static_cast<unsigned char>(item.craftItem));
++    append16(data, static_cast<std::uint16_t>(item.craftItem));
+     data.push_back(static_cast<unsigned char>(item.armor));
+     data.push_back(item.unbreakingLevel);
+     data.push_back(item.mending ? 1U : 0U);
+@@ -165,7 +166,16 @@ bool readItem(const std::vector<unsigned char>& data, std::size_t& offset, std::
+             return false;
+         }
+ 
+-        item.craftItem = static_cast<CraftItem>(data[offset++]);
++        if (version >= CurrentVersion) {
++            std::uint16_t id = 0;
++            if (!read16(data, offset, id))
++                return false;
++            item.craftItem = static_cast<CraftItem>(id);
++        } else {
++            if (offset >= data.size())
++                return false;
++            item.craftItem = static_cast<CraftItem>(data[offset++]);
++        }
+     }
+ 
+     if (version >= ArmorVersion) {
+@@ -293,6 +303,8 @@ bool validFileSizeForVersion(std::uint32_t version, std::size_t size) {
+         return size == BlockIdSize;
+     case PreviousEnchantVersion:   // REDSTONE_TRIDENT_RIPTIDE
+         return previousEnchantBytes(size) != NoEnchantBytes;
++    case ByteItemVersion: // one byte less in each of the slots, the cursor and the armour
++        return size == CurrentSize - (Inventory::SlotCount + 1 + ArmorSlotCount);
+     case CurrentVersion:
+         return size == CurrentSize;
+     default:
+@@ -423,8 +435,8 @@ bool loadInventory(const std::filesystem::path& worldDirectory, Inventory& inven
+ 
+     const auto size = static_cast<std::size_t>(fileSize);
+ 
+-    if (size != LegacySize && size != ToolSize && size != V3Size && size != LegacyCurrentSize &&
+-        size != EnchantSize && size != CurrentSize) {
++    // Coarse bound only: validFileSizeForVersion checks the exact size after reading the version.
++    if (size < LegacySize || size > CurrentSize) {
+         error = "Invalid inventory file size";
+         return false;
+     }
+diff --git a/src/InventoryUI.cpp b/src/InventoryUI.cpp
+index 16eec28..556dbaa 100644
+--- a/src/InventoryUI.cpp
++++ b/src/InventoryUI.cpp
+@@ -1,5 +1,6 @@
+ #include "BannerShape.hpp" // BANNER
+ #include "InventoryUI.hpp"
++#include "BoatTypes.hpp"
+ #include <filesystem>
+ #include "AnvilMenu.hpp"
+ #include "LoomMenu.hpp" // LOOM
+@@ -1356,9 +1357,8 @@ void InventoryUI::addCraftItemIcon(float x, float y, float size, CraftItem item,
+         addQuad(x, y, size, size, 1.0f, 1.0f, 1.0f, iconAlpha, true, r.u0, r.vTop, r.u1, r.vBottom);
+         return;
+     }
+-    if (item == CraftItem::OakBoat || item == CraftItem::OakChestBoat) { // BOAT
+-        const AtlasUvRect uv = TextureAtlasLayout::uiTileUv(static_cast<int>(
+-            item == CraftItem::OakBoat ? UiTextureTile::Boat : UiTextureTile::ChestBoat));
++    if (isBoatItem(item)) { // BOAT
++        const AtlasUvRect uv = TextureAtlasLayout::uiTileUv(boatUiTile(item));
+         addQuad(x, y, size, size, 1.0f, 1.0f, 1.0f, iconAlpha, true, uv.u0, uv.vTop, uv.u1,
+                 uv.vBottom);
+         return;
+@@ -1717,8 +1717,7 @@ void InventoryUI::addCraftItemIcon(float x, float y, float size, CraftItem item,
+             : item == CraftItem::Compass      ? static_cast<UiTextureTile>(compassUiTile()) // MAPS
+             : item == CraftItem::EmptyMap     ? UiTextureTile::EmptyMap                     // MAPS
+             : item == CraftItem::FilledMap    ? UiTextureTile::FilledMap                    // MAPS
+-            : item == CraftItem::OakChestBoat ? UiTextureTile::ChestBoat
+-            : item == CraftItem::OakBoat      ? UiTextureTile::Boat // BOAT
++            : isBoatItem(item) ? static_cast<UiTextureTile>(boatUiTile(item)) // BOAT
+             : item == CraftItem::Minecart     ? UiTextureTile::MinecartIcon                 // RAILS
+             : item == CraftItem::TurtleScute  ? UiTextureTile::TurtleScute // TURTLE_SCUTE
+             : item == CraftItem::LapisLazuli  ? UiTextureTile::LapisLazuli
+diff --git a/src/SurvivalStats.hpp b/src/SurvivalStats.hpp
+index dc325ad..f662fda 100644
+--- a/src/SurvivalStats.hpp
++++ b/src/SurvivalStats.hpp
+@@ -1,8 +1,10 @@
+ #pragma once
+ 
++#include <cstdint>
++
+ #include "Inventory.hpp"
+ 
+-enum class CraftItem : unsigned char;
++enum class CraftItem : std::uint16_t;
+ 
+ struct SurvivalTickResult {
+     bool healed{false};
+diff --git a/src/TextureAtlas.cpp b/src/TextureAtlas.cpp
+index 82d1856..37bd3e2 100644
+--- a/src/TextureAtlas.cpp
++++ b/src/TextureAtlas.cpp
+@@ -1,5 +1,6 @@
+ #include "Inventory.hpp" // BANNER_PATTERN_ITEMS
+ #include "TextureAtlas.hpp"
++#include "BoatTypes.hpp"
+ #include "Chunk.hpp"
+ #include "CompassIcon.hpp" // COMPASS
+ #include "FenceIcons.hpp"  // WOOD_FENCE_ITEMS
+@@ -1822,23 +1823,19 @@ bool patchUiAtlas(LoadedImage& atlas, const std::filesystem::path& directory) {
+                            TextureAtlasLayout::UiColumns))
+             std::cerr << "Could not add item texture '" << torchPath << "'\n";
+     }
+-    { // BOAT
+-        LoadedImage boatIcon;
+-        const auto boatPath = directory / "items" / "oak_boat.png";
+-        if (!loadPngRgba(boatPath.string(), boatIcon) ||
+-            !copyAtlasTile(atlas, boatIcon, static_cast<int>(UiTextureTile::Boat),
+-                           TextureAtlasLayout::UiTileSize, TextureAtlasLayout::UiPadding,
+-                           TextureAtlasLayout::UiColumns))
+-            std::cerr << "Could not add boat item texture '" << boatPath << "'\n";
+-    }
+-    { // BOAT: with chest
+-        LoadedImage icon;
+-        const auto path = directory / "items" / "oak_chest_boat.png";
+-        if (!loadPngRgba(path.string(), icon) ||
+-            !copyAtlasTile(atlas, icon, static_cast<int>(UiTextureTile::ChestBoat),
+-                           TextureAtlasLayout::UiTileSize, TextureAtlasLayout::UiPadding,
+-                           TextureAtlasLayout::UiColumns))
+-            std::cerr << "Could not add chest boat item texture '" << path << "'\n";
++    for (const BoatType& type : BoatTypes) { // BOAT
++        for (const CraftItem item : {type.boat, type.chestBoat}) {
++            if (item == CraftItem::None)
++                continue;
++            LoadedImage icon;
++            const auto path = directory / "items" /
++                              (std::string(type.file) +
++                               (item == type.boat ? "_boat.png" : "_chest_boat.png"));
++            if (!loadPngRgba(path.string(), icon) ||
++                !copyAtlasTile(atlas, icon, boatUiTile(item), TextureAtlasLayout::UiTileSize,
++                               TextureAtlasLayout::UiPadding, TextureAtlasLayout::UiColumns))
++                std::cerr << "Could not add boat item texture '" << path << "'\n";
++        }
+     }
+     {
+         LoadedImage minecartIcon;
+diff --git a/src/TextureAtlas.hpp b/src/TextureAtlas.hpp
+index 3270293..da6f49b 100644
+--- a/src/TextureAtlas.hpp
++++ b/src/TextureAtlas.hpp
+@@ -352,8 +352,8 @@ enum class UiTextureTile : int {
+     Clock,
+     BannerPatternItem, // BANNER_PATTERN_ITEMS: ten tiles, 346..355
+     BannerPatternItemLast = BannerPatternItem + 9,
+-    ChestBoat = 1360,
+-    Boat = 1361, // BOAT: the last UI slot
++    FirstBoat = 1342, // BOAT: tiles 1342..1361, see BoatTypes.hpp
++    Boat = 1361,
+ };
+ 
+ // BOW_ANIM: which picture the bow in the hand shows: 0 = at rest, 1..3 = being drawn.
+diff --git a/src/entities/vehicles/Boat.cpp b/src/entities/vehicles/Boat.cpp
+index 8567382..05c022d 100644
+--- a/src/entities/vehicles/Boat.cpp
++++ b/src/entities/vehicles/Boat.cpp
+@@ -1,5 +1,6 @@
+ #include "entities/vehicles/Boat.hpp"
+ 
++#include "BoatTypes.hpp"
+ #include "World.hpp"
+ #include "entities/render/SkinModel.hpp"
+ 
+@@ -8,12 +9,13 @@
+ #include <cmath>
+ #include <iostream>
+ #include <memory>
++#include <string>
+ #include <vector>
+ 
+ namespace BoatModel {
+ namespace {
+-std::unique_ptr<SkinModel> model;
+-std::unique_ptr<SkinModel> chestModel; // boat + chest, one 128x128 skin
++std::array<std::unique_ptr<SkinModel>, BoatTypes.size()> models;
++std::array<std::unique_ptr<SkinModel>, BoatTypes.size()> chestModels; // 128x128 skins
+ } // namespace
+ bool initialize() {
+     // Vanilla boat boxes; +Z is the driving direction. Order: floor, front, back, right, left.
+@@ -26,23 +28,29 @@ bool initialize() {
+     std::vector<ModelPart> chestParts = parts;
+     chestParts.push_back(ModelPart{{0, 7, -7}, {-6, -4, -6}, {6, 4, 6}, 0, 76}); // chest
+     chestParts.push_back(ModelPart{{0, 13, -7}, {-6, -2, -6}, {6, 2, 6}, 0, 59}); // lid
+-    chestModel = std::make_unique<SkinModel>("assets/textures/entity/chest_boat/oak.png",
+-                                             std::move(chestParts), 1.0f / 16.0f);
+-    if (!chestModel->isValid()) {
+-        std::cerr << "Could not load chest boat entity texture\n";
+-        chestModel.reset();
+-    }
+-    model = std::make_unique<SkinModel>("assets/textures/entity/boat/oak.png", std::move(parts),
+-                                        1.0f / 16.0f);
+-    if (!model->isValid()) {
+-        std::cerr << "Could not load boat entity texture\n";
+-        model.reset();
++    bool complete = true;
++    const auto load = [&](const std::string& path, const std::vector<ModelPart>& boxes) {
++        auto skin = std::make_unique<SkinModel>(path, boxes, 1.0f / 16.0f);
++        if (!skin->isValid()) {
++            std::cerr << "Could not load boat entity texture '" << path << "'\n";
++            skin.reset();
++            complete = false;
++        }
++        return skin;
++    };
++    for (std::size_t i = 0; i < BoatTypes.size(); ++i) {
++        const std::string file = std::string(BoatTypes[i].file) + ".png";
++        models[i] = load("assets/textures/entity/boat/" + file, parts);
++        if (BoatTypes[i].chestBoat != CraftItem::None)
++            chestModels[i] = load("assets/textures/entity/chest_boat/" + file, chestParts);
+     }
+-    return model != nullptr;
++    return complete;
+ }
+ void shutdown() {
+-    model.reset();
+-    chestModel.reset();
++    for (auto& skin : models)
++        skin.reset();
++    for (auto& skin : chestModels)
++        skin.reset();
+ }
+ } // namespace BoatModel
+ 
+@@ -55,7 +63,8 @@ void Boat::onHurt(bool died) {
+     if (died) {
+         pendingDrops.push_back(
+             ItemStack{Block::Air, 1, ToolType::None, 0,
+-                      hasChest ? CraftItem::OakChestBoat : CraftItem::OakBoat});
++                      hasChest ? BoatTypes[static_cast<std::size_t>(wood)].chestBoat
++                               : BoatTypes[static_cast<std::size_t>(wood)].boat});
+         for (const ItemStack& stack : cargo.slots)
+             if (!stack.empty())
+                 pendingDrops.push_back(stack);
+@@ -122,7 +131,8 @@ void Boat::update(World& world, Vec3, float deltaTime) {
+ }
+ 
+ void Boat::draw(GLuint shaderProgram) const {
+-    const SkinModel* skin = hasChest ? BoatModel::chestModel.get() : BoatModel::model.get();
++    const auto& skins = hasChest ? BoatModel::chestModels : BoatModel::models;
++    const SkinModel* skin = skins[static_cast<std::size_t>(wood)].get();
+     if (!skin)
+         return;
+     constexpr std::array<float, 7> angles{90.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
+diff --git a/src/entities/vehicles/Boat.hpp b/src/entities/vehicles/Boat.hpp
+index 1de74dc..0f4c705 100644
+--- a/src/entities/vehicles/Boat.hpp
++++ b/src/entities/vehicles/Boat.hpp
+@@ -21,6 +21,7 @@ class Boat final : public Entity {
+     }
+     void onHurt(bool died) override;
+     bool hasChest{false};
++    int wood{0}; // index into BoatTypes
+     ChestState cargo{};
+     // throttle: +1 forward, -1 backward. turn: +1 right, -1 left.
+     void setRiderInput(float throttleInput, float turnInput) {
+diff --git a/src/main.cpp b/src/main.cpp
+index 7860f50..d9f70f5 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -156,6 +156,7 @@ template <class Animal> bool animalIsBaby(const Animal&, long) {
+ #include "entities/mobs/passive/wolf/WolfModel.hpp"
+ #include "entities/vehicles/Minecart.hpp" // RAILS
+ #include "entities/vehicles/Boat.hpp" // BOAT
++#include "BoatTypes.hpp"
+ #include <unordered_map>                  // MOB_POOF
+ #include <unordered_set>                  // SPIDER_LOOT
+ 
+@@ -2881,6 +2882,8 @@ int main() {
+                 (void)inventory.add(Block::AnvilState0, 4);
+                 (void)inventory.add(CraftItem::OakBoat, 1); // BOAT
+                 (void)inventory.add(CraftItem::OakChestBoat, 1);
++                (void)inventory.add(CraftItem::SpruceBoat, 1);
++                (void)inventory.add(CraftItem::CherryChestBoat, 1);
+                 (void)inventory.add(CraftItem::IronIngot, 64);
+                 (void)inventory.addTool(ToolType::IronPickaxe, 20); // damaged: repair / merge
+                 (void)inventory.addTool(ToolType::IronPickaxe, 60);
+@@ -11593,8 +11596,7 @@ int main() {
+         else if (rightClicked && !inventoryOpen && !craftingOpen && !signEditorOpen &&
+                  !worldMouseBlockedUntilRelease && !mobInFront &&
+                  inventory.selectedStack().isCraftItem() &&
+-                 (inventory.selectedStack().craftItem == CraftItem::OakBoat ||
+-                  inventory.selectedStack().craftItem == CraftItem::OakChestBoat)) {
++                 isBoatItem(inventory.selectedStack().craftItem)) {
+             const Vec3 look = camera.forward();
+             for (float distance = 0.5f; distance <= 5.0f; distance += 0.1f) {
+                 const int bx = static_cast<int>(std::floor(camera.position.x + look.x * distance));
+@@ -11612,8 +11614,8 @@ int main() {
+                              static_cast<float>(by) + (water ? 0.7f : 1.0f),
+                              static_cast<float>(bz) + 0.5f},
+                         std::atan2(look.x, look.z) * 57.2957795f);
+-                    boat->hasChest =
+-                        inventory.selectedStack().craftItem == CraftItem::OakChestBoat;
++                    boat->hasChest = isChestBoatItem(inventory.selectedStack().craftItem);
++                    boat->wood = boatTypeOf(inventory.selectedStack().craftItem);
+                     entityManager.spawn(std::move(boat));
+                     inventory.remove(Inventory::MainSlotCount + inventory.selectedHotbar(), 1);
+                     shearedSheep = true;

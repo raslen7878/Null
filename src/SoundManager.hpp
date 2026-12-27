@@ -83,6 +83,7 @@ class SoundManager {
     void playAnvil(bool broke); // ANVIL
     void playAnvilLand();
     void playBellRing(); // BELL
+    void playRaidHorn(); // RAID
     // ENCHANT_SOUND: block.enchantment_table.use (enchant1..3.ogg, pitch 0.9 .. 1.0)
     void playEnchantmentTableUse(float gain = 0.8f);
     void playBlastFurnaceActive();
@@ -171,6 +172,7 @@ class SoundManager {
     SampleSet anvilBreakSamples;
     SampleSet anvilLandSamples;
     SampleSet bellUseSamples; // BELL
+    SampleSet raidHornSamples; // RAID
     SampleSet enchantmentTableSamples; // ENCHANT_SOUND
     SampleSet blastFurnaceSamples;
     SampleSet smokerSamples;

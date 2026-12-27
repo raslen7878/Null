@@ -84,7 +84,7 @@ BlockCategory blockCategory(Block block) {
         return BlockCategory::Stone; // PRISMARINE
     block = unlitFurnaceBlock(block);
     if (block == Block::BlastFurnace || block == Block::Smoker || block == Block::Grindstone ||
-        block == Block::Cauldron || block == Block::Lantern)
+        isCauldron(block) || block == Block::Lantern)
         return BlockCategory::Stone;
     if (block == Block::FletchingTable || block == Block::Loom || block == Block::Lectern ||
         block == Block::Bookshelf || block == Block::Pumpkin || block == Block::CarvedPumpkin ||

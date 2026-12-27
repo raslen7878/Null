@@ -1,0 +1,245 @@
+diff --git a/src/Chest.cpp b/src/Chest.cpp
+index cbb1a14..4545258 100644
+--- a/src/Chest.cpp
++++ b/src/Chest.cpp
+@@ -302,7 +302,7 @@ static bool quickMoveIntoSlots(ChestState& chest, Inventory& inventory, std::siz
+                 break;
+             if (target.empty() || !stacksMerge(target, stack))
+                 continue;
+-            const int moved = std::min(stack.count, Inventory::MaximumStackSize - target.count);
++            const int moved = std::min(stack.count, itemStackLimit(stack) - target.count);
+             if (moved <= 0)
+                 continue;
+             target.count += moved;
+@@ -340,7 +340,7 @@ static int hopperStackLimit(const ItemStack& item) {
+         return 1;
+     if (item.isCraftItem())
+         return craftItemStackLimit(item.craftItem);
+-    return Inventory::MaximumStackSize;
++    return itemStackLimit(item);
+ }
+ 
+ bool chestInsertOne(ChestState& chest, std::size_t usableSlots, const ItemStack& one) {
+@@ -405,7 +405,7 @@ bool crafterQuickMoveIn(ChestState& chest, Inventory& inventory, std::size_t slo
+             ItemStack& target = chest.slots[i];
+             if (!enabled(i) || target.empty() || !stacksMerge(target, stack))
+                 continue;
+-            const int moved = std::min(stack.count, Inventory::MaximumStackSize - target.count);
++            const int moved = std::min(stack.count, itemStackLimit(stack) - target.count);
+             if (moved <= 0)
+                 continue;
+             target.count += moved;
+diff --git a/src/Crafting.cpp b/src/Crafting.cpp
+index 2593393..d970bc5 100644
+--- a/src/Crafting.cpp
++++ b/src/Crafting.cpp
+@@ -4723,6 +4723,17 @@ const ShapedRecipeTable& shapedRecipeTable() {
+                          {itemIngredient(CraftItem::Chest), itemIngredient(type.boat)}, 1, 2,
+                          {{1, 2, 0, 0, 0, 0, 0, 0, 0}}, type.chestBoat, 1, true);
+         }
++        // BANNER_PATTERN_ITEMS: paper and one thing. The other items' ingredients do not exist
++        // here, or Minecraft gives them only as trades and loot.
++        addExtraItem("Flower Banner Pattern",
++                     {itemIngredient(CraftItem::Paper), blockIngredient(Block::OxeyeDaisy)}, 2, 1,
++                     {{1, 2, 0, 0, 0, 0, 0, 0, 0}}, bannerPatternItem(2), 1, true);
++        addExtraItem("Field Masoned Banner Pattern",
++                     {itemIngredient(CraftItem::Paper), blockIngredient(Block::BrickBlock)}, 2, 1,
++                     {{1, 2, 0, 0, 0, 0, 0, 0, 0}}, bannerPatternItem(8), 1, true);
++        addExtraItem("Bordure Indented Banner Pattern",
++                     {itemIngredient(CraftItem::Paper), blockIngredient(Block::Vine)}, 2, 1,
++                     {{1, 2, 0, 0, 0, 0, 0, 0, 0}}, bannerPatternItem(9), 1, true);
+         addExtraItem("Sugar from Honey", {itemIngredient(CraftItem::HoneyBottle)}, 1, 1,
+                      {{1, 0, 0, 0, 0, 0, 0, 0, 0}}, CraftItem::Sugar, 3, true);
+         addExtraItem("Melon Seeds", {itemIngredient(CraftItem::MelonSlice)}, 1, 1, // MELON_STEMS
+diff --git a/src/Inventory.cpp b/src/Inventory.cpp
+index c26d22a..eae0da4 100644
+--- a/src/Inventory.cpp
++++ b/src/Inventory.cpp
+@@ -1498,10 +1498,11 @@ int Inventory::add(Block type, int count) {
+     if (redstone::isHopper(type))
+         return add(CraftItem::Hopper, count); // HOPPER_BLOCK
+     int remaining = count;
++    const int limit = isBannerBlock(type) ? 16 : MaximumStackSize; // STACK_LIMIT
+     for (ItemStack& stack : slots) {
+-        if (stack.type != type || stack.count >= MaximumStackSize)
++        if (stack.type != type || stack.count >= limit)
+             continue;
+-        const int moved = std::min(remaining, MaximumStackSize - stack.count);
++        const int moved = std::min(remaining, limit - stack.count);
+         stack.count += moved;
+         remaining -= moved;
+         if (remaining == 0)
+@@ -1510,7 +1511,7 @@ int Inventory::add(Block type, int count) {
+     for (ItemStack& stack : slots) {
+         if (!stack.empty())
+             continue;
+-        const int moved = std::min(remaining, MaximumStackSize);
++        const int moved = std::min(remaining, limit);
+         stack = {type, moved};
+         remaining -= moved;
+         if (remaining == 0)
+@@ -1860,7 +1861,7 @@ bool Inventory::transfer(std::size_t source, std::size_t destination) {
+     const bool sameCraftItem = from.isCraftItem() && to.isCraftItem() &&
+                                from.craftItem == to.craftItem &&
+                                craftItemStackLimit(from.craftItem) > 1;
+-    const int stackLimit = sameBlock       ? MaximumStackSize
++    const int stackLimit = sameBlock       ? itemStackLimit(from)
+                            : sameCraftItem ? craftItemStackLimit(from.craftItem)
+                                            : 0;
+     if ((sameBlock || sameCraftItem) && to.count < stackLimit) {
+@@ -1901,8 +1902,7 @@ bool placeCarried(ItemStack& target, ItemStack& carried) {
+         return true;
+     }
+     if (stacksMerge(target, carried)) {
+-        const int stackLimit = target.isCraftItem() ? craftItemStackLimit(target.craftItem)
+-                                                    : Inventory::MaximumStackSize;
++        const int stackLimit = itemStackLimit(target);
+         const int moved = std::min(carried.count, stackLimit - target.count);
+         if (moved <= 0)
+             return false;
+@@ -1945,7 +1945,7 @@ bool splitCarried(ItemStack& target, ItemStack& carried) {
+         return true;
+     }
+     if (stacksMerge(target, carried)) {
+-        if (target.count >= Inventory::MaximumStackSize)
++        if (target.count >= itemStackLimit(target))
+             return false;
+         ++target.count;
+         if (--carried.count == 0)
+@@ -2014,9 +2014,9 @@ bool Inventory::quickMove(std::size_t source) {
+     bool moved = false;
+     if (!from.isTool()) {
+         for (std::size_t i = first; i < last && !from.empty(); ++i) {
+-            if (!stacksMerge(slots[i], from) || slots[i].count >= MaximumStackSize)
++            if (!stacksMerge(slots[i], from) || slots[i].count >= itemStackLimit(from))
+                 continue;
+-            const int amount = std::min(from.count, MaximumStackSize - slots[i].count);
++            const int amount = std::min(from.count, itemStackLimit(from) - slots[i].count);
+             slots[i].count += amount;
+             from.count -= amount;
+             moved = true;
+@@ -2043,15 +2043,14 @@ bool Inventory::collectToCarried(ItemStack& carried) {
+     for (int pass = 0; pass < 2; ++pass) {
+         for (ItemStack& stack : slots) {
+             if (carried.count >=
+-                (carried.isCraftItem() ? craftItemStackLimit(carried.craftItem) : MaximumStackSize))
++                itemStackLimit(carried))
+                 return collected;
+             if (!stacksMerge(stack, carried))
+                 continue;
+             const bool full = stack.count >= MaximumStackSize;
+             if ((pass == 0) == full)
+                 continue;
+-            const int stackLimit =
+-                carried.isCraftItem() ? craftItemStackLimit(carried.craftItem) : MaximumStackSize;
++            const int stackLimit = itemStackLimit(carried);
+             const int amount = std::min(stack.count, stackLimit - carried.count);
+             carried.count += amount;
+             stack.count -= amount;
+@@ -2115,8 +2114,7 @@ bool moveOneCarried(ItemStack& target, ItemStack& carried) {
+             carried = {};
+         return true;
+     }
+-    const int stackLimit =
+-        target.isCraftItem() ? craftItemStackLimit(target.craftItem) : Inventory::MaximumStackSize;
++    const int stackLimit = itemStackLimit(target);
+     if (compatible && target.count < stackLimit) {
+         ++target.count;
+         --carried.count;
+diff --git a/src/Inventory.hpp b/src/Inventory.hpp
+index 759ffb8..3be01c9 100644
+--- a/src/Inventory.hpp
++++ b/src/Inventory.hpp
+@@ -715,6 +715,14 @@ class Inventory {
+     static bool validStack(ItemStack stack);
+ };
+ 
++// STACK_LIMIT: how many of this item one slot takes (banners stop at 16, as in Minecraft).
++// Saves may still hold bigger old stacks: they are kept, but nothing is added to them.
++inline int itemStackLimit(const ItemStack& stack) {
++    if (stack.isCraftItem())
++        return craftItemStackLimit(stack.craftItem);
++    return isBannerBlock(stack.type) ? 16 : Inventory::MaximumStackSize;
++}
++
+ const char* blockDisplayName(Block block);
+ const char* craftItemDisplayName(CraftItem item);
+ const char* armorDisplayName(ArmorType armor);
+diff --git a/src/main.cpp b/src/main.cpp
+index aeb2854..4ef7269 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -4649,7 +4649,7 @@ int main() {
+                             furnace.cookProgress = 0.0f;
+                         return true;
+                     }
+-                    if (stacksMerge(slot, one) && slot.count < Inventory::MaximumStackSize) {
++                    if (stacksMerge(slot, one) && slot.count < itemStackLimit(slot)) {
+                         slot.count += 1;
+                         return true;
+                     }
+@@ -7797,7 +7797,7 @@ int main() {
+                                     slot.unbreakingLevel == piece.unbreakingLevel &&
+                                     slot.mending == piece.mending &&
+                                     slot.efficiencyLevel == piece.efficiencyLevel &&
+-                                    slot.count < Inventory::MaximumStackSize) {
++                                    slot.count < itemStackLimit(slot)) {
+                                     ++slot.count;
+                                     inserted = true;
+                                 }
+@@ -10430,7 +10430,7 @@ int main() {
+             return leftClicked && !carriedWasEmpty && carried.count > 1 && !carried.isTool() &&
+                    !carried.isArmor() &&
+                    (target.empty() ||
+-                    (stacksMerge(target, carried) && target.count < Inventory::MaximumStackSize));
++                    (stacksMerge(target, carried) && target.count < itemStackLimit(target)));
+         };
+         if ((inventoryOpen || craftingOpen) && (leftClicked || rightClicked)) {
+             double cursorX = 0.0;
+@@ -10562,7 +10562,7 @@ int main() {
+                              ? furnaceCanSmelt(carried, furnaceScreenBlock)
+                              : furnaceFuelSeconds(carried) > 0.0f) &&
+                         (target->empty() || (stacksMerge(*target, carried) &&
+-                                             target->count < Inventory::MaximumStackSize));
++                                             target->count < itemStackLimit(*target)));
+                     if (target != nullptr && !shiftDown &&
+                         (carriedWasEmpty || (acceptsDrag && canStartStackDrag(*target)))) {
+                         clickedDragSlot = {DragSlotKind::Furnace, furnaceSlot};
+@@ -10617,7 +10617,7 @@ int main() {
+                     const bool accepts =
+                         brewingSlotAccepts(standSlot, carried) &&
+                         (target.empty() || (standSlot == 3 && stacksMerge(target, carried) &&
+-                                            target.count < Inventory::MaximumStackSize));
++                                            target.count < itemStackLimit(target)));
+                     if (!shiftDown && (carriedWasEmpty || (accepts && canStartStackDrag(target)))) {
+                         clickedDragSlot = {DragSlotKind::BrewingStand, standSlot};
+                     }
+@@ -10718,7 +10718,7 @@ int main() {
+                                     one.count = 1;
+                                     if (target.empty())
+                                         target = one;
+-                                    else if (target.count < Inventory::MaximumStackSize)
++                                    else if (target.count < itemStackLimit(target))
+                                         ++target.count;
+                                     if (--carried.count <= 0)
+                                         carried = {};
+@@ -11378,7 +11378,7 @@ int main() {
+                 return false;
+             }
+             return slot->empty() ||
+-                   (stacksMerge(*slot, moving) && slot->count < Inventory::MaximumStackSize);
++                   (stacksMerge(*slot, moving) && slot->count < itemStackLimit(*slot));
+         };
+         const auto getDragTargetStack = [&](const DragSlot& target) {
+             switch (target.kind) {
+@@ -11481,8 +11481,8 @@ int main() {
+                 const int maxCount = target.slot.kind == DragSlotKind::BrewingStand &&
+                                              (target.slot.index < 3 || target.slot.index == 4)
+                                          ? 1
+-                                         : Inventory::MaximumStackSize;
+-                const int capacity = maxCount - initialCount;
++                                         : itemStackLimit(carried);
++                const int capacity = std::max(0, maxCount - initialCount);
+                 const int desired = perTarget + (static_cast<int>(index) < remainder ? 1 : 0);
+                 const int amount = std::min(desired, capacity);
+                 if (amount > 0) {

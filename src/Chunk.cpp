@@ -415,7 +415,7 @@ TextureTile Chunk::textureForBlock(Block block, int face) {
                : face == static_cast<int>(BlockFace::Bottom) ? TextureTile::LecternBase
                : face == static_cast<int>(BlockFace::Front)  ? TextureTile::LecternFront
                                                              : TextureTile::LecternSides;
-    if (block == Block::Cauldron)
+    if (isCauldron(block))
         return face == static_cast<int>(BlockFace::Top)      ? TextureTile::CauldronInner
                : face == static_cast<int>(BlockFace::Bottom) ? TextureTile::CauldronBottom
                                                              : TextureTile::CauldronSide;
@@ -2846,13 +2846,65 @@ void Chunk::addPiston(std::vector<float>& vertices, int worldX, int y, int world
 void Chunk::addBanner(std::vector<float>& vertices, int worldX, int y, int worldZ, Block block,
                       float light) {
     int corner = 0;
-    emitBannerModel(block, [&](float x, float py, float z, float u, float v, int) {
-        const auto& tint = WhiteTint[corner++ % 4];
+    // the way the cloth faces: it swings out that way, away from the pole and the wall
+    float ax = 0.0f, az = 0.0f, bx = 0.0f, bz = 0.0f;
+    signRotatePoint(bannerRotation(block), 0.5f, 0.5f, ax, az);
+    signRotatePoint(bannerRotation(block), 0.5f, 1.5f, bx, bz);
+    emitBannerModel(block, [&](float x, float py, float z, float u, float v, int, float sway) {
+        const auto& plain = WhiteTint[corner++ % 4];
+        // BANNER_WAVE: a tint alpha below -0.5 means cloth: -(1 + sway), rg = its direction
+        const bool waves = sway > 0.0f;
+        const float tint[4] = {waves ? bx - ax : plain[0], waves ? bz - az : plain[1], plain[2],
+                               waves ? -1.0f - sway : plain[3]};
         vertices.insert(vertices.end(),
                         {static_cast<float>(worldX) + x, static_cast<float>(y) + py,
                          static_cast<float>(worldZ) + z, u, v, light, tint[0], tint[1], tint[2],
                          tint[3]});
     }, BannerPatterns::instance().get(worldX, y, worldZ));
+}
+
+void Chunk::addCauldron(std::vector<float>& vertices, int worldX, int y, int worldZ, Block block,
+                        float light) {
+    const float u = 1.0f / 16.0f;
+    const auto box = [&](float x0, float y0, float z0, float x1, float y1, float z1,
+                         TextureTile side, TextureTile top) {
+        addTextureBoxTiles(vertices, worldX, y, worldZ, x0 * u, y0 * u, z0 * u, x1 * u, y1 * u,
+                           z1 * u, side, top, TextureTile::CauldronBottom, light);
+    };
+    const TextureTile side = TextureTile::CauldronSide;
+    const TextureTile rim = TextureTile::CauldronTop;
+    // four walls, open at the top
+    box(0, 3, 0, 2, 16, 16, side, rim);
+    box(14, 3, 0, 16, 16, 16, side, rim);
+    box(2, 3, 0, 14, 16, 2, side, rim);
+    box(2, 3, 14, 14, 16, 16, side, rim);
+    box(2, 3, 2, 14, 4, 14, TextureTile::CauldronInner, TextureTile::CauldronInner); // floor
+    // an L-shaped leg in each corner
+    for (float x : {0.0f, 12.0f}) {
+        for (float z : {0.0f, 12.0f}) {
+            const float wx = x < 8.0f ? 0.0f : 14.0f;
+            const float wz = z < 8.0f ? 0.0f : 14.0f;
+            box(x, 0, wz, x + 4, 3, wz + 2, side, side);
+            box(wx, 0, z < 8.0f ? 2.0f : 12.0f, wx + 2, 3, z < 8.0f ? 4.0f : 14.0f, side, side);
+        }
+    }
+    const int level = cauldronWater(block);
+    if (level == 0)
+        return;
+    // the water surface: 9, 12 or 15 pixels high, blue like the world's water
+    const float height = static_cast<float>(6 + 3 * level) * u;
+    const AtlasUvRect uv =
+        TextureAtlasLayout::blockTileUv(static_cast<int>(TextureTile::Water));
+    constexpr float corners[6][2] = {{0, 1}, {0, 0}, {1, 0}, {1, 0}, {1, 1}, {0, 1}};
+    for (const auto& corner : corners) {
+        const float x = (2.0f + 12.0f * corner[0]) * u;
+        const float z = (2.0f + 12.0f * corner[1]) * u;
+        vertices.insert(vertices.end(),
+                        {static_cast<float>(worldX) + x, static_cast<float>(y) + height,
+                         static_cast<float>(worldZ) + z, uv.u0 + (uv.u1 - uv.u0) * x,
+                         uv.vBottom + (uv.vTop - uv.vBottom) * z, light, 0.25f, 0.46f, 0.89f,
+                         1.0f});
+    }
 }
 
 void Chunk::addBell(std::vector<float>& vertices, int worldX, int y, int worldZ, Block block,

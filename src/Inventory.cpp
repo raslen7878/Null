@@ -503,6 +503,9 @@ const char* blockDisplayName(Block block) {
         return "Loom";
     case Block::Lectern:
         return "Lectern";
+    case Block::WaterCauldron1:
+    case Block::WaterCauldron2:
+    case Block::WaterCauldron3:
     case Block::Cauldron:
         return "Cauldron";
     case Block::Lantern:
@@ -1498,10 +1501,11 @@ int Inventory::add(Block type, int count) {
     if (redstone::isHopper(type))
         return add(CraftItem::Hopper, count); // HOPPER_BLOCK
     int remaining = count;
+    const int limit = isBannerBlock(type) ? 16 : MaximumStackSize; // STACK_LIMIT
     for (ItemStack& stack : slots) {
-        if (stack.type != type || stack.count >= MaximumStackSize)
+        if (stack.type != type || stack.count >= limit)
             continue;
-        const int moved = std::min(remaining, MaximumStackSize - stack.count);
+        const int moved = std::min(remaining, limit - stack.count);
         stack.count += moved;
         remaining -= moved;
         if (remaining == 0)
@@ -1510,7 +1514,7 @@ int Inventory::add(Block type, int count) {
     for (ItemStack& stack : slots) {
         if (!stack.empty())
             continue;
-        const int moved = std::min(remaining, MaximumStackSize);
+        const int moved = std::min(remaining, limit);
         stack = {type, moved};
         remaining -= moved;
         if (remaining == 0)
@@ -1860,7 +1864,7 @@ bool Inventory::transfer(std::size_t source, std::size_t destination) {
     const bool sameCraftItem = from.isCraftItem() && to.isCraftItem() &&
                                from.craftItem == to.craftItem &&
                                craftItemStackLimit(from.craftItem) > 1;
-    const int stackLimit = sameBlock       ? MaximumStackSize
+    const int stackLimit = sameBlock       ? itemStackLimit(from)
                            : sameCraftItem ? craftItemStackLimit(from.craftItem)
                                            : 0;
     if ((sameBlock || sameCraftItem) && to.count < stackLimit) {
@@ -1901,8 +1905,7 @@ bool placeCarried(ItemStack& target, ItemStack& carried) {
         return true;
     }
     if (stacksMerge(target, carried)) {
-        const int stackLimit = target.isCraftItem() ? craftItemStackLimit(target.craftItem)
-                                                    : Inventory::MaximumStackSize;
+        const int stackLimit = itemStackLimit(target);
         const int moved = std::min(carried.count, stackLimit - target.count);
         if (moved <= 0)
             return false;
@@ -1945,7 +1948,7 @@ bool splitCarried(ItemStack& target, ItemStack& carried) {
         return true;
     }
     if (stacksMerge(target, carried)) {
-        if (target.count >= Inventory::MaximumStackSize)
+        if (target.count >= itemStackLimit(target))
             return false;
         ++target.count;
         if (--carried.count == 0)
@@ -2014,9 +2017,9 @@ bool Inventory::quickMove(std::size_t source) {
     bool moved = false;
     if (!from.isTool()) {
         for (std::size_t i = first; i < last && !from.empty(); ++i) {
-            if (!stacksMerge(slots[i], from) || slots[i].count >= MaximumStackSize)
+            if (!stacksMerge(slots[i], from) || slots[i].count >= itemStackLimit(from))
                 continue;
-            const int amount = std::min(from.count, MaximumStackSize - slots[i].count);
+            const int amount = std::min(from.count, itemStackLimit(from) - slots[i].count);
             slots[i].count += amount;
             from.count -= amount;
             moved = true;
@@ -2043,15 +2046,14 @@ bool Inventory::collectToCarried(ItemStack& carried) {
     for (int pass = 0; pass < 2; ++pass) {
         for (ItemStack& stack : slots) {
             if (carried.count >=
-                (carried.isCraftItem() ? craftItemStackLimit(carried.craftItem) : MaximumStackSize))
+                itemStackLimit(carried))
                 return collected;
             if (!stacksMerge(stack, carried))
                 continue;
             const bool full = stack.count >= MaximumStackSize;
             if ((pass == 0) == full)
                 continue;
-            const int stackLimit =
-                carried.isCraftItem() ? craftItemStackLimit(carried.craftItem) : MaximumStackSize;
+            const int stackLimit = itemStackLimit(carried);
             const int amount = std::min(stack.count, stackLimit - carried.count);
             carried.count += amount;
             stack.count -= amount;
@@ -2115,8 +2117,7 @@ bool moveOneCarried(ItemStack& target, ItemStack& carried) {
             carried = {};
         return true;
     }
-    const int stackLimit =
-        target.isCraftItem() ? craftItemStackLimit(target.craftItem) : Inventory::MaximumStackSize;
+    const int stackLimit = itemStackLimit(target);
     if (compatible && target.count < stackLimit) {
         ++target.count;
         --carried.count;

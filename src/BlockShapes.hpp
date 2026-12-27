@@ -16,7 +16,7 @@ inline bool isShapedBlock(Block block) {
         return true; // WOOD_SIGNS
     return isOakDoorBlock(block) || isOakTrapdoorBlock(block) || isFenceBlock(block) ||
            isFenceGateBlock(block) || block == Block::Stonecutter ||
-           isBellBlock(block) || isBannerBlock(block) || isShapedPartial(block); // SHAPED_BLOCKS
+           isBellBlock(block) || isBannerBlock(block) || isCauldron(block) || isShapedPartial(block); // SHAPED_BLOCKS
 }
 
 // The arms of the fence at x, y, z (bit mask: 1 north, 2 east, 4 south, 8 west).
@@ -55,6 +55,19 @@ inline int blockShapeBoxes(const World& world, Block block, int x, int y, int z,
     }
     if (isBannerBlock(block)) // BANNER: no collision
         return use == ShapeUse::Select ? bannerSelectBoxes(block, out) : 0;
+    if (isCauldron(block)) { // CAULDRON_SHAPE: picked as a block, walked into as a tub
+        if (use == ShapeUse::Select) {
+            out[0] = {0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f};
+            return 1;
+        }
+        const float u = 1.0f / 16.0f;
+        out[0] = {0.0f, 3 * u, 0.0f, 1.0f, 4 * u, 1.0f};
+        out[1] = {0.0f, 4 * u, 0.0f, 2 * u, 1.0f, 1.0f};
+        out[2] = {14 * u, 4 * u, 0.0f, 1.0f, 1.0f, 1.0f};
+        out[3] = {2 * u, 4 * u, 0.0f, 14 * u, 1.0f, 2 * u};
+        out[4] = {2 * u, 4 * u, 14 * u, 14 * u, 1.0f, 1.0f};
+        return 5;
+    }
     if (isBellBlock(block)) { // BELL: the same boxes ringing or not
         BellBox bell[5];
         const int count = bellBoxes(bellWithRinging(block, false), bell);

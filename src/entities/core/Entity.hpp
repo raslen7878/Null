@@ -74,6 +74,8 @@ class Entity {
 
     void startAsBaby(float growthSeconds = 300.0f, float initialScale = 0.5f);
     void advanceGrowth(float deltaTime);
+    bool raider{false};  // RAID: part of the current wave
+    bool captain{false}; // RAID: killing it gives Bad Omen
     float growthRemaining() const { // VILLAGER-SAVE
         return growthDuration - growthElapsed;
     }

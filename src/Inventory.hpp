@@ -715,6 +715,14 @@ class Inventory {
     static bool validStack(ItemStack stack);
 };
 
+// STACK_LIMIT: how many of this item one slot takes (banners stop at 16, as in Minecraft).
+// Saves may still hold bigger old stacks: they are kept, but nothing is added to them.
+inline int itemStackLimit(const ItemStack& stack) {
+    if (stack.isCraftItem())
+        return craftItemStackLimit(stack.craftItem);
+    return isBannerBlock(stack.type) ? 16 : Inventory::MaximumStackSize;
+}
+
 const char* blockDisplayName(Block block);
 const char* craftItemDisplayName(CraftItem item);
 const char* armorDisplayName(ArmorType armor);
