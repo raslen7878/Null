@@ -9,4 +9,6 @@ const structures::Kind* kind();
 namespace structures {
 // Villages assembled from the .nbt files (src/VillageData.cpp); nullptr when not generated.
 const Kind* villageDataKind(const char* name);
+// VILLAGE_TERRAIN: the column whose ground height moves the column (lx, lz) of a village variant.
+bool villageGroundAnchor(const Variant& v, int lx, int lz, int& anchorX, int& anchorZ);
 }

@@ -22,6 +22,9 @@ public:
 
     std::size_t size() const { return entities.size(); }
 
+    // REDSTONE_NETHER_MOBS: called for every entity just before it is removed (dead).
+    std::function<void(const NetherEntity&)> onRemoved;
+
     NetherEntity* at(std::size_t index);
     const NetherEntity* at(std::size_t index) const;
 

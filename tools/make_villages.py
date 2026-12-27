@@ -82,11 +82,15 @@ def load_piece(path):
     piece = cs.Piece(path)
     key = "village/" + path.relative_to(SOURCE).with_suffix("").as_posix()
     piece.weight = WEIGHTS.get(key, 1)
+    piece.follows_ground = False
     return piece
 
 
 def load(directory):
-    return [load_piece(p) for p in sorted(directory.glob("*.nbt"))]
+    pieces = [load_piece(p) for p in sorted(directory.glob("*.nbt"))]
+    for piece in pieces:
+        piece.follows_ground = directory.name in ("streets", "terminators")
+    return pieces
 
 
 def assemble(style, rng):
@@ -97,6 +101,7 @@ def assemble(style, rng):
     root = cs.Placed(weighted_order(pools["town_centers"], rng)[0], rng.randrange(4), (0, 0, 0))
     lo, hi = box(root)
     root.offset = (-(hi[0] // 2), 0, -(hi[2] // 2))
+    root.anchor = (0, 0)  # the centre of the village
     placed, used = [root], {}
     queue = [(root, 0)]
     inner = {}  # id(parent) -> boxes of the pieces placed inside it
@@ -138,11 +143,53 @@ def assemble(style, rng):
                     taken.append(b)
                 elif any(overlaps(b, box(o)) for o in placed):
                     continue
+                # a house takes the ground height of the street column it is connected to
+                if piece.follows_ground:
+                    child.anchor = None
+                elif parent.piece.follows_ground:
+                    child.anchor = (origin[0], origin[2])
+                else:
+                    child.anchor = parent.anchor
                 placed.append(child)
                 used[piece.name] = used.get(piece.name, 0) + 1
                 queue.append((child, depth + 1))
                 break
     return placed
+
+
+def ground_columns(placed, size, mins):
+    """For every column (x, z): -1 = follows its own ground, else an index into anchors."""
+    columns = [-1] * (size[0] * size[2])
+    anchors = []
+    for item in placed:
+        if item.anchor is None:
+            continue
+        anchor = (item.anchor[0] - mins[0], item.anchor[1] - mins[2])
+        if anchor not in anchors:
+            anchors.append(anchor)
+        lo, hi = box(item)
+        for z in range(max(lo[2] - mins[2], 0), min(hi[2] - mins[2] + 1, size[2])):
+            for x in range(max(lo[0] - mins[0], 0), min(hi[0] - mins[0] + 1, size[0])):
+                columns[z * size[0] + x] = anchors.index(anchor)
+    return columns, anchors
+
+
+def ground_code(tables):
+    """The C++ for villageGroundAnchor()."""
+    lines = ["", "namespace structures {"]
+    for name, _, size, columns, anchors in tables:
+        lines.append(f"static const short {name}Columns[] = {{{','.join(map(str, columns))}}};")
+        flat = ",".join(f"{x},{z}" for x, z in anchors)
+        lines.append(f"static const short {name}Anchors[] = {{{flat}}};")
+    lines.append("bool villageGroundAnchor(const Variant& v, int lx, int lz, int& anchorX, int& anchorZ) {")
+    for name, ref, _, _, _ in tables:
+        lines += [f"    if (&v == &{ref}) {{",
+                  f"        const short group = {name}Columns[lz * v.sizeX + lx];",
+                  f"        anchorX = group < 0 ? lx : {name}Anchors[group * 2];",
+                  f"        anchorZ = group < 0 ? lz : {name}Anchors[group * 2 + 1];",
+                  "        return true;", "    }"]
+    lines += ["    return false;", "}", "}  // namespace structures", ""]
+    return "\n".join(lines)
 
 
 def main():
@@ -151,6 +198,7 @@ def main():
     print(f"piece weights from Decompiled/: {len(WEIGHTS)}" if WEIGHTS
           else "no *VillagePools.java under Decompiled/: every piece has weight 1")
     kinds = []
+    tables = []
     for style in STYLES:
         if not (SOURCE / style / "town_centers").is_dir():
             continue
@@ -169,6 +217,8 @@ def main():
             data = cs.VariantData(f"kVillage{style.title()}{number}", cells, size, mapper,
                                   ground + 1, anchor, "all")
             variants.append(data)
+            columns, anchors = ground_columns(placed, size, mins)
+            tables.append((data.ident, f"village_{style}Variants[{number}]", size, columns, anchors))
             print(f"{style} {number}: {len(placed)} pieces, size {size}")
         kinds.append((f"village_{style}", variants))
     with tempfile.TemporaryDirectory() as tmp:
@@ -176,7 +226,7 @@ def main():
         text = (Path(tmp) / "v.cpp").read_text(encoding="utf-8")
     text = text.replace("const Kind* findKind(const char* name)", "const Kind* villageDataKind(const char* name)")
     text = text.replace('#include "StructureData.hpp"', '#include "VillageStructure.hpp"')
-    (ROOT / "src" / "VillageData.cpp").write_text(text, encoding="utf-8")
+    (ROOT / "src" / "VillageData.cpp").write_text(text + ground_code(tables), encoding="utf-8")
     print("wrote src/VillageData.cpp")
     print("blocks left out:", dict(sorted(mapper.unsupported.items(), key=lambda kv: -kv[1])))
 

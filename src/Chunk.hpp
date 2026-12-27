@@ -3867,6 +3867,30 @@ return block != Block::Air && !isBellBlock(block) && !isCauldron(block) && !isAn
             skyGrid.assign(gridCells, 1.0f); // no light data: everything is lit
         }
 
+        // SHAPED_LIGHT: a stairs / slab / wall cell stores no light, which made the faces next to it
+        // black. It borrows the light beside or below it (not above, so roofs do not light rooms).
+        if (job.skyLight.size() == gridCells && job.blockLight.size() == gridCells) {
+            const std::ptrdiff_t column = static_cast<std::ptrdiff_t>(Height);
+            const std::ptrdiff_t steps[5] = {-1, column, -column,
+                                             static_cast<std::ptrdiff_t>(LightSpan) * column,
+                                             -static_cast<std::ptrdiff_t>(LightSpan) * column};
+            const std::ptrdiff_t cells = static_cast<std::ptrdiff_t>(gridCells);
+            for (std::ptrdiff_t at = 0; at < cells; ++at) {
+                if (!isShapedPartial(job.cache[static_cast<std::size_t>(at)]))
+                    continue;
+                for (const std::ptrdiff_t step : steps) {
+                    const std::ptrdiff_t other = at + step;
+                    if (other < 0 || other >= cells)
+                        continue;
+                    const std::size_t from = static_cast<std::size_t>(other);
+                    const std::size_t to = static_cast<std::size_t>(at);
+                    skyGrid[to] = std::max(skyGrid[to], job.skyLight[from] / 15.0f);
+                    if (hasBlockLight)
+                        blockGrid[to] = std::max(blockGrid[to], job.blockLight[from] / 15.0f);
+                }
+            }
+        }
+
         const auto blockLightCode = [](float emitted) {
             return emitted > 0.0f ? 8.0f * std::floor(emitted * 15.0f + 0.5f) : 0.0f;
         };

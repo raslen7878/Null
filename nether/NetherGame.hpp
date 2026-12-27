@@ -46,6 +46,9 @@ int runGame(GLFWwindow* window,
             // NETHER_LAVA
             const std::function<void(bool, float,
                 const std::function<bool(float, float, float)>&)>& sharedLavaTick = {},   // NETHER_HAND
+            // REDSTONE_NETHER_MOBS: (EntityType, overworld position, killed by the player) / per-frame status tick
+            const std::function<void(int, ::Vec3, bool)>& onMobKilled = {},
+            const std::function<void(float)>& sharedStatusTick = {},
             NetherLink* link = nullptr);   // REDSTONE_NETHER_LINK2
 
 }

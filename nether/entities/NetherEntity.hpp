@@ -102,7 +102,12 @@ public:
         return result;
     }
 
+    // REDSTONE_NETHER_MOBS: set when the player's hit landed; the game gives loot and XP for such mobs.
+    void markHitByPlayer() { hitByPlayerFlag = true; }
+    bool wasHitByPlayer() const { return hitByPlayerFlag; }
+
 protected:
+    bool hitByPlayerFlag{false};   // REDSTONE_NETHER_MOBS
     void queueSound(MobSound sound) { pendingSounds.push_back(sound); }
 
     std::vector<MobSound> pendingSounds;

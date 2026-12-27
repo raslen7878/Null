@@ -21,6 +21,10 @@ NetherEntity& NetherEntityManager::add(
 }
 
 void NetherEntityManager::removeDead() {
+    if (onRemoved) {   // REDSTONE_NETHER_MOBS
+        for (const auto& entity : entities)
+            if (!entity->isAlive()) onRemoved(*entity);
+    }
     entities.erase(
         std::remove_if(entities.begin(), entities.end(),
             [](const std::unique_ptr<NetherEntity>& entity) {

@@ -2,4 +2,5 @@
 #include "VillageStructure.hpp"
 namespace structures {
 const Kind* villageDataKind(const char*) { return nullptr; }
+bool villageGroundAnchor(const Variant&, int, int, int&, int&) { return false; }
 }

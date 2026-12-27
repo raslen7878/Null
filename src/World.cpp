@@ -8556,7 +8556,7 @@ struct StructureRule {
 constexpr StructureRule StructureRules[] = {
     {"desert_well", 6101, 64, 12, 0.14f, 48, 2, 12},
     {"pillager_outpost", 6201, 512, 48, 0.5f, 160, 7, 48}, // OUTPOSTS_WIKI: one per 512 x 512, 50%
-    {"village", 6301, 384, 64, 0.7f, 96, 4, 48}, // VILLAGE_V1
+    {"village", 6301, 384, 64, 0.7f, 96, 8, 48}, // VILLAGE_V1
     {"igloo", 6701, 384, 32, 0.6f, 48, 3, 16, WorldSave::MoreStructuresGeneratorVersion},
     {"ruined_portal", 6401, 320, 32, 0.6f, 48, 4, 20, WorldSave::MoreStructuresGeneratorVersion},
     {"shipwreck", 6501, 256, 32, 0.6f, 48, 6, 24, WorldSave::MoreStructuresGeneratorVersion,
@@ -8620,6 +8620,9 @@ struct StructureSite {
     int anchorY{0};
     int anchorZ{0};
     bool fillBelow{true}; // land only: carry the lowest blocks down to the ground
+    std::uint64_t seed{0}; // VILLAGE_TERRAIN
+    std::uint32_t generatorVersion{0};
+    int centerHeight{0};
 };
 
 const structures::Kind* villageStyle(BiomeType biome, const structures::Kind& fallback) {
@@ -8700,6 +8703,9 @@ bool findStructureSite(std::uint64_t seed, std::uint32_t generatorVersion, const
         return false;
 
     site.variant = &variant;
+    site.seed = seed; // VILLAGE_TERRAIN
+    site.generatorVersion = generatorVersion;
+    site.centerHeight = centerHeight;
     site.fillBelow = rule.ground == StructureGround::Land;
     site.turn = turn;
     site.minX = minX;
@@ -8731,6 +8737,18 @@ void stampStructure(Chunk& chunk, const ColumnGrid& grid, const StructureSite& s
             structures::toLocal(v, site.turn, worldX - site.minX, worldZ - site.minZ, localCellX, localCellZ);
             const int localX = worldX - chunkMinX;
             const int localZ = worldZ - chunkMinZ;
+            // VILLAGE_TERRAIN: how far this column moves up or down with the ground
+            int shift = 0;
+            int anchorX = 0;
+            int anchorZ = 0;
+            if (structures::villageGroundAnchor(v, localCellX, localCellZ, anchorX, anchorZ)) {
+                int turnedX = 0;
+                int turnedZ = 0;
+                structures::toTurned(v, site.turn, anchorX, anchorZ, turnedX, turnedZ);
+                const int surface = sampleColumn(site.seed, site.minX + turnedX, site.minZ + turnedZ,
+                                                 site.generatorVersion).height;
+                shift = std::clamp(std::max(surface, SeaY) - site.centerHeight, -10, 10);
+            }
             int bottomLayer = -1;
             Block bottom = Block::Air;
             for (int layer = 0; layer < v.sizeY; ++layer) {
@@ -8741,13 +8759,13 @@ void stampStructure(Chunk& chunk, const ColumnGrid& grid, const StructureSite& s
                     bottomLayer = layer;
                     bottom = block;
                 }
-                const int y = site.y0 + layer;
+                const int y = site.y0 + shift + layer;
                 if (y >= 1 && y < ChunkHeight)
                     chunk.set(localX, y, localZ, block);
             }
             // Ground lower than the structure: its lowest block goes down to the terrain.
             if (site.fillBelow && bottomLayer >= 0) {
-                const int top = site.y0 + bottomLayer - 1;
+                const int top = site.y0 + shift + bottomLayer - 1;
                 const int ground = grid.at(localX, localZ).height;
                 const Block fill = shapedBaseBlock(bottom);
                 for (int y = std::max(ground + 1, top - 24); y <= top; ++y) {

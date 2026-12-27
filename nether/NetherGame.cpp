@@ -602,6 +602,8 @@ int nether::runGame(GLFWwindow* window,
                     const std::function<int(bool)>& sharedPlaceBlock,
                     const std::function<void(bool, float,
                 const std::function<bool(float, float, float)>&)>& sharedLavaTick,
+                    const std::function<void(int, ::Vec3, bool)>& onMobKilled,   // REDSTONE_NETHER_MOBS
+                    const std::function<void(float)>& sharedStatusTick,
                     NetherLink* link) {   // NETHER_HAND, REDSTONE_NETHER_LINK2
     if (window == nullptr) return 1;
     glfwMakeContextCurrent(window);
@@ -765,6 +767,11 @@ void main() {
     bool hasDisplayedCrackTarget = false;
 
     nether::NetherEntityManager entities;
+    entities.onRemoved = [&](const nether::NetherEntity& gone) {   // REDSTONE_NETHER_MOBS
+        if (!onMobKilled || !gone.wasHitByPlayer()) return;
+        const nether::Vec3 where = gone.position();
+        onMobKilled(static_cast<int>(gone.type()), {where.x, where.y, where.z}, true);
+    };
     bool previousAttackButton = false;
     float meleeCooldown = 0.0f;
     float mobSpawnTimer = 2.0f;
@@ -887,6 +894,7 @@ void main() {
             std::clamp(currentTime - previousTime, 0.0, 0.05));
         previousTime = currentTime;
         meleeCooldown = std::max(0.0f, meleeCooldown - deltaTime);
+        if (sharedStatusTick) sharedStatusTick(deltaTime);   // REDSTONE_NETHER_MOBS
 
         for (std::size_t slot = 0; slot < numberKeyWasDown.size(); ++slot) {
             const bool keyDown = glfwGetKey(
@@ -1419,6 +1427,7 @@ void main() {
                 }
                 const float damage = weapon.damage * (criticalHit ? 1.5f : 1.0f);
                 if (target->hurt(damage, knockback)) {
+                    target->markHitByPlayer();   // REDSTONE_NETHER_MOBS
                     meleeCooldown = std::max(0.05f, weapon.cooldown);
                     if (damageSharedWeapon) damageSharedWeapon();
                     if (weapon.sword && player.grounded() && !criticalHit
@@ -1435,7 +1444,8 @@ void main() {
                                 || std::abs(dy) > 1.0f) continue;
                             const float length = std::sqrt(dx * dx + dz * dz);
                             const float push = length > 0.001f ? 2.0f / length : 0.0f;
-                            nearby->hurt(1.0f, {dx * push, 0.5f, dz * push});
+                            if (nearby->hurt(1.0f, {dx * push, 0.5f, dz * push}))
+                                nearby->markHitByPlayer();   // REDSTONE_NETHER_MOBS
                         }
                     }
                 }
