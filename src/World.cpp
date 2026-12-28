@@ -8741,7 +8741,9 @@ void stampStructure(Chunk& chunk, const ColumnGrid& grid, const StructureSite& s
             int shift = 0;
             int anchorX = 0;
             int anchorZ = 0;
-            if (structures::villageGroundAnchor(v, localCellX, localCellZ, anchorX, anchorZ)) {
+            const bool villageColumn = // VILLAGE_EAVES
+                structures::villageGroundAnchor(v, localCellX, localCellZ, anchorX, anchorZ);
+            if (villageColumn) {
                 int turnedX = 0;
                 int turnedZ = 0;
                 structures::toTurned(v, site.turn, anchorX, anchorZ, turnedX, turnedZ);
@@ -8761,10 +8763,16 @@ void stampStructure(Chunk& chunk, const ColumnGrid& grid, const StructureSite& s
                 }
                 const int y = site.y0 + shift + layer;
                 if (y >= 1 && y < ChunkHeight)
-                    chunk.set(localX, y, localZ, block);
+                    chunk.set(localX, y, localZ, // VILLAGE_BRIDGE
+                              villageColumn && block == Block::DirtPath &&
+                                      grid.at(localX, localZ).height < SeaY
+                                  ? Block::OakPlanks
+                                  : block);
             }
             // Ground lower than the structure: its lowest block goes down to the terrain.
-            if (site.fillBelow && bottomLayer >= 0) {
+            // A village floor is at most one block above the ground layer (embed - 1); anything
+            // that starts higher (eaves, lantern arms) hangs free.
+            if (site.fillBelow && bottomLayer >= 0 && (!villageColumn || bottomLayer <= v.embed)) {
                 const int top = site.y0 + shift + bottomLayer - 1;
                 const int ground = grid.at(localX, localZ).height;
                 const Block fill = shapedBaseBlock(bottom);

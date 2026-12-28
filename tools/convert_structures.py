@@ -229,6 +229,11 @@ class Mapper:
         return IGNORE
 
     def expression(self, name, props):
+        if name == "wall_torch":  # WALL_TORCH
+            side = {"north": "South", "east": "West", "south": "North", "west": "East"}
+            entry = "WallTorch" + side.get(props.get("facing", "north"), "South")
+            if self.game.has(entry):
+                return "Block::" + entry
         """C++ expression for one vanilla block (already turned), or IgnoreBlock."""
         g = self.game
         if name in ("air", "cave_air", "void_air"):

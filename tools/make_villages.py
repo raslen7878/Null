@@ -43,6 +43,33 @@ def weighted_order(pieces, rng):
 
 class VillageMapper(cs.Mapper):
     def expression(self, name, props):
+        facing = props.get("facing", "north")
+        if name == "bell" and self.game.has("BellState0"):
+            attach = {"floor": "BellFloor", "ceiling": "BellCeiling"}.get(
+                props.get("attachment", "floor"), "BellWall")
+            return f"bellBlock({attach}, { {'south': 0, 'west': 1, 'north': 2, 'east': 3}[facing]})"
+        if name.endswith("_pressure_plate") and not name.endswith("weighted_pressure_plate"):
+            wood = cs.camel(name[:-len("_pressure_plate")])
+            return f"redstone::pressurePlateBlock(redstone::PressurePlateVariant::{wood}, 0)"
+        if name.endswith("_button"):
+            wood = cs.camel(name[:-len("_button")])
+            face = props.get("face", "wall")
+            if face == "wall":  # "facing" points away from the wall the button is on
+                mount = "Wall" + {"north": "South", "east": "West",
+                                  "south": "North", "west": "East"}[facing]
+            else:
+                mount = ("Floor" if face == "floor" else "Ceiling") + (
+                    "Z" if facing in ("east", "west") else "X")
+            return (f"redstone::redstoneButtonBlock(redstone::ButtonVariant::{wood}, "
+                    f"redstone::LeverMount::{mount}, false)")
+        if name == "smooth_stone_slab" and self.game.has("SmoothStoneSlab"):
+            return "Block::" + ("SmoothStone" if props.get("type") == "double" else "SmoothStoneSlab")
+        if name.endswith("_trapdoor") and props.get("open") == "true":
+            # the game names an open trapdoor by the side its board is on; Minecraft by the opposite one
+            props = dict(props, facing={"north": "south", "south": "north",
+                                        "east": "west", "west": "east"}[facing])
+        if name.startswith("potted_") and self.game.has("FlowerPot"):
+            return "Block::FlowerPot"
         if name.endswith("_bed"):
             half = "Head" if props.get("part") == "head" else "Foot"
             color = "" if name == "red_bed" and not self.game.has("RedBedFootNorth") else cs.camel(name[:-4])
@@ -157,6 +184,31 @@ def assemble(style, rng):
     return placed
 
 
+def keep_roads(placed, cells, mins):
+    """The dirt and grass around a house must not cut the street it stands next to."""
+    for item in placed:
+        if not item.piece.follows_ground:
+            continue
+        for pos, (name, _) in item.piece.cells.items():
+            if name != "dirt_path":
+                continue
+            world = item.world(pos)
+            target = tuple(world[i] - mins[i] for i in range(3))
+            if cells.get(target, ("air", {}))[0] in ("air", "grass_block", "dirt"):
+                cells[target] = (name, {})
+
+
+def open_road_columns(cells, size, columns):
+    """A column whose highest block is a road follows its own ground, also inside a house's box."""
+    top = {}
+    for (x, y, z), (name, _) in cells.items():
+        if name not in cs.AIR_NAMES and y >= top.get((x, z), (-1, ""))[0]:
+            top[x, z] = (y, name)
+    for (x, z), (_, name) in top.items():
+        if name == "dirt_path":
+            columns[z * size[0] + x] = -1
+
+
 def ground_columns(placed, size, mins):
     """For every column (x, z): -1 = follows its own ground, else an index into anchors."""
     columns = [-1] * (size[0] * size[2])
@@ -206,18 +258,14 @@ def main():
         for number in range(VARIANTS):
             placed = max((assemble(style, random.Random(f"{style}{number}{t}")) for t in range(6)), key=len)
             cells, size, mins = cs.flatten(placed)
-            # headroom above the paths, so a small hill does not bury them
-            for (x, y, z), (name, _) in list(cells.items()):
-                if name == "dirt_path":
-                    for up in range(1, 4):
-                        if y + up < size[1]:
-                            cells.setdefault((x, y + up, z), ("air", {}))
+            keep_roads(placed, cells, mins)
             ground = -mins[1]  # the layer of the town centre's paths
             anchor = (-mins[0], ground + 1, -mins[2])
             data = cs.VariantData(f"kVillage{style.title()}{number}", cells, size, mapper,
-                                  ground + 1, anchor, "all")
+                                  ground + 1, anchor, "covered")
             variants.append(data)
             columns, anchors = ground_columns(placed, size, mins)
+            open_road_columns(cells, size, columns)
             tables.append((data.ident, f"village_{style}Variants[{number}]", size, columns, anchors))
             print(f"{style} {number}: {len(placed)} pieces, size {size}")
         kinds.append((f"village_{style}", variants))

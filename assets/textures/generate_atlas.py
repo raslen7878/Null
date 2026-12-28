@@ -15,7 +15,7 @@ PADDING = 2
 BLOCK_COLUMNS = 6
 BLOCK_ROWS = 136   # NETHER_WART: tiles through 752
 UI_COLUMNS = 8
-UI_ROWS = 172  # REDSTONE_BLAZE_GHAST_ITEMS: was 227  # 342 built-in tiles plus up to 1020 block_icons tiles
+UI_ROWS = 229  # REDSTONE_STRENGTH_POTION: was 172 #  # REDSTONE_BLAZE_GHAST_ITEMS: was 227  # 342 built-in tiles plus up to 1020 block_icons tiles
 BLOCK_ICON_FIRST_UI_TILE = 356
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
@@ -496,6 +496,8 @@ PATCHED_UI_TILES = (
     (1362, "items/blaze_rod.png", "Blaze rod"),   # REDSTONE_BLAZE_GHAST_ITEMS
     (1363, "items/ghast_tear.png", "Ghast tear"),   # REDSTONE_BLAZE_GHAST_ITEMS
     (1364, "items/blaze_powder.png", "Blaze powder"),   # REDSTONE_BLAZE_POWDER
+    (1369, "items/strength_potion.png", "Potion of strength"),   # REDSTONE_STRENGTH_POTION
+    (1370, "items/splash_strength_potion.png", "Splash potion of strength"),   # REDSTONE_STRENGTH_POTION
 )
 
 # Appended after the cave tiles to preserve all existing block atlas indices.

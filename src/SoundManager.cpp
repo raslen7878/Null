@@ -721,6 +721,10 @@ bool soundCategoryForBlock(Block block, SoundCategory& category) {
     case Block::PowderSnow:
         category = SoundCategory::Snow;
         return true;
+    case Block::WallTorchNorth: // WALL_TORCH
+    case Block::WallTorchEast:
+    case Block::WallTorchSouth:
+    case Block::WallTorchWest:
     case Block::Torch:
         category = SoundCategory::Wood;
         return true;

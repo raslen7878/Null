@@ -23,7 +23,7 @@ constexpr int BlockHeight = BlockRows * BlockCellSize;
 constexpr int UiTileSize = 32;
 constexpr int UiPadding = 2;
 constexpr int UiColumns = 8;
-constexpr int UiRows = 229; /* REDSTONE_STRENGTH_POTION: was 172 */ // NETHERITE: tiles through 1368
+constexpr int UiRows = 172; // 1376 tiles; 6192 px, under the 8192 GPU limit
     /* REDSTONE_BLAZE_GHAST_ITEMS: was 227 */ // BLOCK_ICONS: tiles 342..1149   // RAILS: tile 311
                                               // // REDSTONE_COMPARATOR: UI tiles through 307
 constexpr int UiCellSize = UiTileSize + UiPadding * 2;

@@ -1289,8 +1289,16 @@ enum class Block : std::uint16_t {
     CrimsonNylium,
     NetherWartBlock,
     AncientDebris,
-    NetherBricks
+    NetherBricks,
+    WallTorchNorth, // WALL_TORCH
+    WallTorchEast,
+    WallTorchSouth,
+    WallTorchWest,
 };
+
+inline bool isWallTorch(Block block) { // WALL_TORCH
+    return block >= Block::WallTorchNorth && block <= Block::WallTorchWest;
+}
 #include "ShapedBlocks.hpp" // SHAPED_BLOCKS: ids after the last block of the enum
 // COCOA: a pod on the side of a jungle log. 3 growth stages x 4 facings. facing = the way the
 // pod looks away from its log: 0 north (-z), 1 east (+x), 2 south (+z), 3 west (-x).
@@ -1393,7 +1401,7 @@ inline Block cauldronWithWater(int level) {
 }
 
 inline constexpr std::size_t BlockCount =
-    static_cast<std::size_t>(Block::OakPlanks) + 1; // RAILS   // CRAFTER   // BEE_NEST_HONEY   // HONEY_BLOCK   // COPPER_BULB   // TRIPWIRE //
+    static_cast<std::size_t>(Block::WallTorchWest) + 1; // RAILS   // CRAFTER   // BEE_NEST_HONEY   // HONEY_BLOCK   // COPPER_BULB   // TRIPWIRE //
        // ENCHANTING
 enum class RailKind : unsigned char { Normal, Powered, Detector, Activator };
 inline bool isRailBlock(Block block) {
@@ -3094,7 +3102,7 @@ inline float blockLightEmission(Block block) {
     if (block == Block::OchreFroglight || block == Block::PearlescentFroglight ||
         block == Block::VerdantFroglight)
         return 1.0f; // SLIME_LOOT
-    if (block == Block::Torch)
+    if (block == Block::Torch || isWallTorch(block))
         return 0.95f;
     if (block >= Block::Lava && block <= Block::LavaFall)
         return 1.0f; // LAVA: lava glows
@@ -3395,7 +3403,7 @@ inline bool isBambooBlock(Block block) {
 
 inline bool isCandleBlock(Block block);
 inline bool isPlantBlock(Block block) {
-    return isRailBlock(block) // RAILS: thin track surface, passable to players
+    return isWallTorch(block) || isRailBlock(block) // RAILS: thin track surface, passable to players
            || isBambooBlock(block) || redstone::isRedstoneDust(block) ||
            redstone::isRedstoneLever(block) || redstone::isRepeater(block) ||
            redstone::isRedstoneTorch(block) || redstone::isComparator(block) ||
@@ -4119,7 +4127,7 @@ return block != Block::Air && !isBellBlock(block) && !isCauldron(block) && !isAn
                             addRedstoneComparator(vertices, worldX, y, worldZ, block);
                             continue;
                         }
-                        if (redstone::isRedstoneTorch(block)) {
+                        if (redstone::isRedstoneTorch(block) || isWallTorch(block)) {
                             addRedstoneTorch(vertices, worldX, y, worldZ, block);
                             continue;
                         }
@@ -4448,14 +4456,28 @@ return block != Block::Air && !isBellBlock(block) && !isCauldron(block) && !isAn
                             (fenceJoins(woodType, blockAt(worldX + 1, y, worldZ), 1) ? 2 : 0) |
                             (fenceJoins(woodType, blockAt(worldX, y, worldZ + 1), 2) ? 4 : 0) |
                             (fenceJoins(woodType, blockAt(worldX - 1, y, worldZ), 3) ? 8 : 0);
-                        addFence(vertices, worldX, y, worldZ, cachedTexture(block, 0),
+                        { // SHAPE_GLOW: add the torch light of the cell to the new vertices
+                            const std::size_t from = vertices.size();
+                            addFence(vertices, worldX, y, worldZ, cachedTexture(block, 0),
                                  blockFaceLight(BlockFace::Top, columnSkyLight[y]), joins);
+                            if (hasBlockLight)
+                                for (std::size_t at = from + 5; at < vertices.size(); at += 10)
+                                    vertices[at] += blockLightCode(
+                                        blockGrid[columnBase + static_cast<std::size_t>(y)]);
+                        }
                         continue;
                     }
                     if (isFenceGateBlock(block)) { // WOOD_FENCES
-                        addFenceGate(vertices, worldX, y, worldZ, cachedTexture(block, 0),
+                        { // SHAPE_GLOW: add the torch light of the cell to the new vertices
+                            const std::size_t from = vertices.size();
+                            addFenceGate(vertices, worldX, y, worldZ, cachedTexture(block, 0),
                                      blockFaceLight(BlockFace::Top, columnSkyLight[y]),
                                      fenceGateFacing(block), isFenceGateOpen(block));
+                            if (hasBlockLight)
+                                for (std::size_t at = from + 5; at < vertices.size(); at += 10)
+                                    vertices[at] += blockLightCode(
+                                        blockGrid[columnBase + static_cast<std::size_t>(y)]);
+                        }
                         continue;
                     }
                     if (isShapedPartial(block)) { // SHAPED_BLOCKS
@@ -4476,23 +4498,44 @@ return block != Block::Air && !isBellBlock(block) && !isCauldron(block) && !isAn
                                 shapedHidden |= 1u << shapedFace;
                             }
                         }
-                        addShaped(vertices, worldX, y, worldZ, block, shapedCode,
+                        { // SHAPE_GLOW: add the torch light of the cell to the new vertices
+                            const std::size_t from = vertices.size();
+                            addShaped(vertices, worldX, y, worldZ, block, shapedCode,
                                   columnSkyLight[static_cast<std::size_t>(y)], shapedHidden);
+                            if (hasBlockLight)
+                                for (std::size_t at = from + 5; at < vertices.size(); at += 10)
+                                    vertices[at] += blockLightCode(
+                                        blockGrid[columnBase + static_cast<std::size_t>(y)]);
+                        }
                         continue;
                     }
                     if (isOakDoorBlock(block)) {
-                        addOakDoor(vertices, worldX, y, worldZ, cachedTexture(block, 0),
+                        { // SHAPE_GLOW: add the torch light of the cell to the new vertices
+                            const std::size_t from = vertices.size();
+                            addOakDoor(vertices, worldX, y, worldZ, cachedTexture(block, 0),
                                    blockFaceLight(BlockFace::Front,
                                                   columnSkyLight[static_cast<std::size_t>(y)]),
                                    oakDoorFacing(block), isOakDoorOpen(block));
+                            if (hasBlockLight)
+                                for (std::size_t at = from + 5; at < vertices.size(); at += 10)
+                                    vertices[at] += blockLightCode(
+                                        blockGrid[columnBase + static_cast<std::size_t>(y)]);
+                        }
                         continue;
                     }
 
                     if (isOakTrapdoorBlock(block)) {
-                        addOakTrapdoor(vertices, worldX, y, worldZ, cachedTexture(block, 0),
+                        { // SHAPE_GLOW: add the torch light of the cell to the new vertices
+                            const std::size_t from = vertices.size();
+                            addOakTrapdoor(vertices, worldX, y, worldZ, cachedTexture(block, 0),
                                        blockFaceLight(BlockFace::Top,
                                                       columnSkyLight[static_cast<std::size_t>(y)]),
                                        oakTrapdoorFacing(block), isOakTrapdoorOpen(block));
+                            if (hasBlockLight)
+                                for (std::size_t at = from + 5; at < vertices.size(); at += 10)
+                                    vertices[at] += blockLightCode(
+                                        blockGrid[columnBase + static_cast<std::size_t>(y)]);
+                        }
                         continue;
                     }
 

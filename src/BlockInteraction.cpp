@@ -490,6 +490,8 @@ bool isTallPlantTop(Block block) {
 // Blocks that survive breaking as a placeable item.  The upper half of tall
 // flowers and every berry stage deliberately become the same base item.
 Block plantDrop(Block block) {
+    if (isWallTorch(block)) // WALL_TORCH
+        return Block::Torch;
     switch (block) {
     case Block::Dandelion:
     case Block::Poppy:
@@ -1188,7 +1190,7 @@ void dropUnsupportedSigns(World& world, DroppedItems& droppedItems, int x, int y
     }
 }
 
-bool breakTargetedBlock(World& world, DroppedItems& droppedItems, BlockBreakParticles& particles,
+static bool breakTargetedBlockOnly(World& world, DroppedItems& droppedItems, BlockBreakParticles& particles,
                         Inventory& inventory, std::size_t toolSlot, const BlockRayHit& hit) {
     const auto spawnBreakBurst = [&](Block type, Vec3 position) {
         particles.spawnBurst(type, position,
@@ -1850,7 +1852,10 @@ bool breakTargetedBlock(World& world, DroppedItems& droppedItems, BlockBreakPart
     clearDripstoneColumn(world, hit.block.x, hit.block.y + 1, hit.block.z, 1); // DRIPSTONE
     clearDripstoneColumn(world, hit.block.x, hit.block.y - 1, hit.block.z, -1);
     dropPointedDripstone(droppedItems); // DRIPSTONE_ITEM
-    clearPlantCell(world, hit.block.x, hit.block.y + 1, hit.block.z);
+    Block over = Block::Air; // WALL_TORCH: it hangs on a wall, not on the block below
+    if (!world.tryGetBlockAtWorld(hit.block.x, hit.block.y + 1, hit.block.z, over) ||
+        !isWallTorch(over))
+        clearPlantCell(world, hit.block.x, hit.block.y + 1, hit.block.z);
     clearSnowLayer(world, hit.block.x, hit.block.y + 1, hit.block.z);
     dropUnsupportedSigns(world, droppedItems, hit.block.x, hit.block.y, hit.block.z); // WOOD_SIGNS
 
@@ -2055,6 +2060,25 @@ bool placeSelectedBlock(World& world, Inventory& inventory, const BlockRayHit& h
          destination != Block::SnowLayer && !isAnyWater(destination) &&
          !isAnyLava(destination))) { // WATER_GEN / LAVA
         return false;
+    }
+    if (placementBlock == Block::Torch && hit.face != BlockFace::Top &&
+        hit.face != BlockFace::Bottom) { // WALL_TORCH
+        int sx = 0, sz = 0;
+        Block wall = Block::WallTorchNorth;
+        if (hit.face == BlockFace::Left) {
+            wall = Block::WallTorchEast;
+            sx = 1;
+        } else if (hit.face == BlockFace::Right) {
+            wall = Block::WallTorchWest;
+            sx = -1;
+        } else if (hit.face == BlockFace::Back) {
+            wall = Block::WallTorchSouth;
+            sz = 1;
+        } else {
+            sz = -1;
+        }
+        if (world.isSolidAtBlock(placeAt.x + sx, placeAt.y, placeAt.z + sz))
+            placementBlock = wall;
     }
     if (placementBlock == Block::Torch &&
         !world.isSolidAtBlock(placeAt.x, placeAt.y - 1, placeAt.z))
@@ -3820,4 +3844,30 @@ void LushPlantManager::growBamboo(World& world, int centerX, int centerY, int ce
             }
         }
     }
+}
+
+// WALL_TORCH: after a block is broken, the torches that hung on it drop.
+bool breakTargetedBlock(World& world, DroppedItems& droppedItems, BlockBreakParticles& particles,
+                        Inventory& inventory, std::size_t toolSlot, const BlockRayHit& hit) {
+    if (!breakTargetedBlockOnly(world, droppedItems, particles, inventory, toolSlot, hit))
+        return false;
+    if (world.isSolidAtBlock(hit.block.x, hit.block.y, hit.block.z))
+        return true;
+    // where a torch sits, seen from the wall it hangs on
+    const struct { int x, z; Block torch; } sides[4] = {{0, 1, Block::WallTorchNorth},
+                                                       {-1, 0, Block::WallTorchEast},
+                                                       {0, -1, Block::WallTorchSouth},
+                                                       {1, 0, Block::WallTorchWest}};
+    for (const auto& side : sides) {
+        const int x = hit.block.x + side.x;
+        const int z = hit.block.z + side.z;
+        Block block = Block::Air;
+        if (!world.tryGetBlockAtWorld(x, hit.block.y, z, block) || block != side.torch)
+            continue;
+        if (droppedItems.spawn(Block::Torch, {static_cast<float>(x) + 0.5f,
+                                              static_cast<float>(hit.block.y) + 0.5f,
+                                              static_cast<float>(z) + 0.5f}))
+            world.setBlockAtWorld(x, hit.block.y, z, Block::Air);
+    }
+    return true;
 }

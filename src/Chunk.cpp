@@ -684,7 +684,7 @@ TextureTile Chunk::textureForBlock(Block block, int face) {
         return TextureTile::RedstoneBlockTexture;
     if (block == Block::LapisBlock)
         return TextureTile::LapisBlockTexture;
-    if (block == Block::Torch)
+    if (block == Block::Torch || isWallTorch(block))
         return TextureTile::TorchTexture;
     if (block >= Block::CopperGrate && block <= Block::OxidizedCopperGrate) {
         return static_cast<TextureTile>(static_cast<int>(TextureTile::CopperGrateTexture) +
@@ -1943,14 +1943,23 @@ void Chunk::addRedstoneComparator(std::vector<float>& vertices, int worldX, int 
 
 void Chunk::addRedstoneTorch(std::vector<float>& vertices, int worldX, int y, int worldZ,
                              Block state) { // REDSTONE_SHAPES
-    const TextureTile tile = redstone::redstoneTorchLit(state)
+    const bool plain = isWallTorch(state); // WALL_TORCH: same shape, the normal torch texture
+    const TextureTile tile = plain ? TextureTile::TorchTexture
+                             : redstone::redstoneTorchLit(state)
                                  ? TextureTile::RedstoneTorchLitTexture
                                  : TextureTile::RedstoneTorchOffTexture;
-    const auto mount = redstone::redstoneTorchMount(state);
+    constexpr redstone::TorchMount walls[4] = {
+        redstone::TorchMount::WallNorth, redstone::TorchMount::WallEast,
+        redstone::TorchMount::WallSouth, redstone::TorchMount::WallWest};
+    // WALL_TORCH_GLOW: 8 * block light level + sky light, as the mesher packs it
+    const float glow = plain ? 8.0f * 15.0f + 1.0f : 1.0f;
+    const auto mount =
+        plain ? walls[static_cast<int>(state) - static_cast<int>(Block::WallTorchNorth)]
+              : redstone::redstoneTorchMount(state);
     constexpr float half = 0.0625f; // 2 pixels wide
     if (mount == redstone::TorchMount::Floor) {
         addTextureBox(vertices, worldX, y, worldZ, 0.5f - half, 0.0f, 0.5f - half, 0.5f + half,
-                      0.625f, 0.5f + half, tile, 1.0f);
+                      0.625f, 0.5f + half, tile, glow);
         return;
     }
     // wall torch: the foot touches the wall, the flame leans away from it
@@ -1973,7 +1982,7 @@ void Chunk::addRedstoneTorch(std::vector<float>& vertices, int worldX, int y, in
         const float yy0 = 0.20f + 0.55f * t0;
         const float yy1 = 0.20f + 0.55f * t1;
         addTextureBox(vertices, worldX, y, worldZ, cx - half, yy0, cz - half, cx + half, yy1,
-                      cz + half, tile, 1.0f);
+                      cz + half, tile, glow);
     }
 }
 
