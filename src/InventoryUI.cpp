@@ -3,6 +3,7 @@
 #include "BoatTypes.hpp"
 #include <filesystem>
 #include "AnvilMenu.hpp"
+#include "NetheriteUpgrade.hpp"
 #include "LoomMenu.hpp" // LOOM
 #include "CompassIcon.hpp" // COMPASS
 
@@ -1650,7 +1651,7 @@ void InventoryUI::addCraftItemIcon(float x, float y, float size, CraftItem item,
                || item == CraftItem::GlowstoneDust                               // GLOWSTONE_DUST
                || item == CraftItem::FermentedSpiderEye // FERMENTED_SPIDER_EYE
                || item == CraftItem::SlownessPotion ||
-               isSplashPotion(item) || item == CraftItem::PoisonPotion /* REDSTONE_POISON_POTION */ || item == CraftItem::Trident /* REDSTONE_TRIDENT_ITEM */ // REDSTONE_SPLASH_POTIONS
+               isSplashPotion(item) || item == CraftItem::PoisonPotion /* REDSTONE_POISON_POTION */ || item == CraftItem::StrengthPotion /* REDSTONE_STRENGTH_POTION */ || item == CraftItem::Trident /* REDSTONE_TRIDENT_ITEM */ // REDSTONE_SPLASH_POTIONS
                || item == CraftItem::HarmingPotion || item == CraftItem::WeaknessPotion ||
                item == CraftItem::InvisibilityPotion // INVISIBILITY
                || item == CraftItem::PhantomMembrane || item == CraftItem::BlazeRod ||
@@ -1783,6 +1784,8 @@ void InventoryUI::addCraftItemIcon(float x, float y, float size, CraftItem item,
                 ? UiTextureTile::SplashHealingPotion // REDSTONE_SPLASH_ICONS
             : item == CraftItem::PoisonPotion ? UiTextureTile::PoisonPotion   // REDSTONE_POISON_POTION
             : item == CraftItem::SplashPoisonPotion ? UiTextureTile::SplashPoisonPotion   // REDSTONE_POISON_POTION
+            : item == CraftItem::StrengthPotion ? UiTextureTile::StrengthPotion   // REDSTONE_STRENGTH_POTION
+            : item == CraftItem::SplashStrengthPotion ? UiTextureTile::SplashStrengthPotion   // REDSTONE_STRENGTH_POTION
             : item == CraftItem::Trident ? UiTextureTile::Trident   // REDSTONE_TRIDENT_ITEM
             : item == CraftItem::HarmingPotion  ? UiTextureTile::HarmingPotion
             : item == CraftItem::WeaknessPotion ? UiTextureTile::WeaknessPotion
@@ -2731,6 +2734,8 @@ GLuint effectIcon(const UiAssets& assets, EffectType type) {
         return assets.dolphinsGraceEffectIcon;
     case EffectType::SlowFalling:
         return assets.slowFallingEffectIcon; // REDSTONE_SLOW_FALLING
+    case EffectType::Strength:
+        return assets.strengthEffectIcon; // REDSTONE_STRENGTH_POTION
     default:
         return 0;
     }
@@ -4797,9 +4802,11 @@ void InventoryUI::drawLoom(int width, int height, const Inventory& inventory,
 }
 
 // ANVIL: gui/anvil.png. Slots: 0 = item, 1 = sacrifice / material, 2 = result.
-static Rect anvilSlotRect(const Layout& layout, int index) {
-    static const float positions[3] = {26.0f, 75.0f, 133.0f};
-    return guiRect(layout, positions[index], 46.0f, 18.0f, 18.0f);
+static Rect anvilSlotRect(const Layout& layout, int index, bool smithing) {
+    static const float anvil[3] = {26.0f, 75.0f, 133.0f};
+    static const float table[3] = {25.0f, 43.0f, 97.0f}; // SMITHING
+    return guiRect(layout, (smithing ? table : anvil)[index], smithing ? 47.0f : 46.0f, 18.0f,
+                   18.0f);
 }
 
 int InventoryUI::anvilSlotAt(int width, int height, double cursorX, double cursorY) const {
@@ -4807,7 +4814,7 @@ int InventoryUI::anvilSlotAt(int width, int height, double cursorX, double curso
         return -1;
     const Layout layout = makeLayout(width, height, false);
     for (int index = 0; index < 3; ++index) {
-        if (anvilSlotRect(layout, index)
+        if (anvilSlotRect(layout, index, smithingMode)
                 .contains(static_cast<float>(cursorX), static_cast<float>(cursorY)))
             return index;
     }
@@ -4829,10 +4836,11 @@ void InventoryUI::drawAnvil(int width, int height, const Inventory& inventory,
 
     if (!anvilTried) {
         anvilTried = true;
-        static const char* const files[3] = {"assets/textures/gui/anvil.png",
+        static const char* const files[4] = {"assets/textures/gui/anvil.png",
                                              "assets/textures/gui/anvil/error.png",
-                                             "assets/textures/gui/anvil/text_field_disabled.png"};
-        for (int index = 0; index < 3; ++index) {
+                                             "assets/textures/gui/anvil/text_field_disabled.png",
+                                             "assets/textures/gui/smithing.png"};
+        for (int index = 0; index < 4; ++index) {
             LoadedImage image;
             if (loadPngRgba(files[index], image)) {
                 while (glGetError() != GL_NO_ERROR) {
@@ -4853,18 +4861,25 @@ void InventoryUI::drawAnvil(int width, int height, const Inventory& inventory,
     const int hoverTable = anvilSlotAt(width, height, cursorX, cursorY);
     const ItemStack& left = state.slots[0];
     const ItemStack& right = state.slots[1];
-    const AnvilOffer offer = makeAnvilOffer(left, right);
+    AnvilOffer offer;
+    if (smithingMode) { // no level cost
+        offer.result = smithingResult(left, right);
+        offer.valid = !offer.result.empty();
+    } else {
+        offer = makeAnvilOffer(left, right);
+    }
+    const int panel = smithingMode ? 3 : 0;
     const ItemStack resultIcon = offer.valid && !offer.tooExpensive ? offer.result : ItemStack{};
 
     addQuad(0.0f, 0.0f, static_cast<float>(width), static_cast<float>(height), 0.06f, 0.06f, 0.06f,
             0.72f, false);
-    if (anvilTextures[0] != 0) {
+    if (anvilTextures[panel] != 0) {
         drawVertices(width, height, uiAtlas);
         addQuad(layout.panel.x, layout.panel.y, layout.panel.width, layout.panel.height, 1.0f, 1.0f,
                 1.0f, 1.0f, true, 0.0f, 0.0f,
-                176.0f / static_cast<float>(std::max(1, anvilSizes[0][0])),
-                166.0f / static_cast<float>(std::max(1, anvilSizes[0][1])));
-        drawVertices(width, height, anvilTextures[0]);
+                176.0f / static_cast<float>(std::max(1, anvilSizes[panel][0])),
+                166.0f / static_cast<float>(std::max(1, anvilSizes[panel][1])));
+        drawVertices(width, height, anvilTextures[panel]);
     } else {
         addPanel(layout.panel.x, layout.panel.y, layout.panel.width, layout.panel.height, s);
         for (int index = 0; index < static_cast<int>(Inventory::MainSlotCount); ++index) {
@@ -4876,7 +4891,7 @@ void InventoryUI::drawAnvil(int width, int height, const Inventory& inventory,
             addInsetSlot(r.x, r.y, slotBox);
         }
         for (int index = 0; index < 3; ++index) {
-            const Rect r = anvilSlotRect(layout, index);
+            const Rect r = anvilSlotRect(layout, index, smithingMode);
             addInsetSlot(r.x, r.y, slotBox);
         }
     }
@@ -4890,17 +4905,18 @@ void InventoryUI::drawAnvil(int width, int height, const Inventory& inventory,
                 0.0f, 1.0f, 1.0f);
         drawVertices(width, height, anvilTextures[texture]);
     };
-    drawSprite(2, 59.0f, 20.0f); // renaming is not available yet
+    if (!smithingMode)
+        drawSprite(2, 59.0f, 20.0f); // renaming is not available yet
     if (!left.empty() && !right.empty() && !offer.valid)
-        drawSprite(1, 99.0f, 45.0f);
+        drawSprite(1, smithingMode ? 65.0f : 99.0f, smithingMode ? 46.0f : 45.0f);
     vertices.clear();
 
     const float titleR = 0.25f;
-    addText(layout.panel.x + 60.0f * s, layout.panel.y + 6.0f * s, "Repair & Name", s, titleR,
+    addText(layout.panel.x + 60.0f * s, layout.panel.y + 6.0f * s, smithingMode ? "Upgrade Gear" : "Repair & Name", s, titleR,
             titleR, titleR, false);
     addText(layout.panel.x + 8.0f * s, layout.panel.y + 73.0f * s, "Inventory", s, titleR, titleR,
             titleR, false);
-    if (offer.valid) {
+    if (offer.valid && !smithingMode) {
         const std::string cost = offer.tooExpensive
                                      ? std::string("Too Expensive!")
                                      : "Enchantment Cost: " + std::to_string(offer.levelCost);
@@ -4917,7 +4933,7 @@ void InventoryUI::drawAnvil(int width, int height, const Inventory& inventory,
         addSlotHover(r.x, r.y, slotBox);
     }
     if (hoverTable >= 0) {
-        const Rect r = anvilSlotRect(layout, hoverTable);
+        const Rect r = anvilSlotRect(layout, hoverTable, smithingMode);
         addSlotHover(r.x, r.y, slotBox);
     }
     drawVertices(width, height, uiAtlas);
@@ -4945,9 +4961,9 @@ void InventoryUI::drawAnvil(int width, int height, const Inventory& inventory,
         drawItem(hotbarSlotRect(layout, column),
                  inventory.slot(Inventory::MainSlotCount + static_cast<std::size_t>(column)));
     }
-    drawItem(anvilSlotRect(layout, 0), left);
-    drawItem(anvilSlotRect(layout, 1), right);
-    drawItem(anvilSlotRect(layout, 2), resultIcon);
+    drawItem(anvilSlotRect(layout, 0, smithingMode), left);
+    drawItem(anvilSlotRect(layout, 1, smithingMode), right);
+    drawItem(anvilSlotRect(layout, 2, smithingMode), resultIcon);
     drawVertices(width, height, uiAtlas);
 
     vertices.clear();
@@ -4963,8 +4979,8 @@ void InventoryUI::drawAnvil(int width, int height, const Inventory& inventory,
         drawCount(hotbarSlotRect(layout, column),
                   inventory.slot(Inventory::MainSlotCount + static_cast<std::size_t>(column)));
     }
-    drawCount(anvilSlotRect(layout, 0), left);
-    drawCount(anvilSlotRect(layout, 1), right);
+    drawCount(anvilSlotRect(layout, 0, smithingMode), left);
+    drawCount(anvilSlotRect(layout, 1, smithingMode), right);
     drawVertices(width, height, uiAtlas);
 
     // Tooltip (only while the cursor is empty).

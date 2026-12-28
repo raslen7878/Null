@@ -133,6 +133,8 @@ int craftItemTile(CraftItem item) {
         return static_cast<int>(UiTextureTile::SplashHealingPotion); // REDSTONE_SPLASH_ICONS
     case CraftItem::PoisonPotion: return static_cast<int>(UiTextureTile::PoisonPotion);   // REDSTONE_POISON_POTION
     case CraftItem::SplashPoisonPotion: return static_cast<int>(UiTextureTile::SplashPoisonPotion);   // REDSTONE_POISON_POTION
+    case CraftItem::StrengthPotion: return static_cast<int>(UiTextureTile::StrengthPotion);   // REDSTONE_STRENGTH_POTION
+    case CraftItem::SplashStrengthPotion: return static_cast<int>(UiTextureTile::SplashStrengthPotion);   // REDSTONE_STRENGTH_POTION
     case CraftItem::Trident: return static_cast<int>(UiTextureTile::Trident);   // REDSTONE_TRIDENT_ITEM
     case CraftItem::HarmingPotion:
         return static_cast<int>(UiTextureTile::HarmingPotion); // FERMENTED_SPIDER_EYE
@@ -1862,6 +1864,8 @@ void DroppedItems::buildVoxelModels() {
              {"splash_healing_potion", "splash_speed_potion"}}, // REDSTONE_SPLASH_ICONS
             {CraftItem::PoisonPotion, {"poison_potion", "speed_potion"}},   // REDSTONE_POISON_POTION
             {CraftItem::SplashPoisonPotion, {"splash_poison_potion", "splash_speed_potion"}},   // REDSTONE_POISON_POTION
+            {CraftItem::StrengthPotion, {"strength_potion", "speed_potion"}},   // REDSTONE_STRENGTH_POTION
+            {CraftItem::SplashStrengthPotion, {"splash_strength_potion", "splash_speed_potion"}},   // REDSTONE_STRENGTH_POTION
         };
         for (const IconModel& entry : overrides) {
             VoxelModel& model = craftVoxels[static_cast<std::size_t>(entry.item)];

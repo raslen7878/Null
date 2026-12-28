@@ -389,6 +389,8 @@ UiAssets loadUiAssets(const std::string& directory) {
         loadFirstTexture("dolphins_grace.png", {directory + "/gui/dolphins_grace.png"});
     assets.slowFallingEffectIcon = // REDSTONE_SLOW_FALLING
         loadFirstTexture("slow_falling.png", {directory + "/gui/slow_falling.png"});
+    assets.strengthEffectIcon = // REDSTONE_STRENGTH_POTION
+        loadFirstTexture("strength.png", {directory + "/gui/strength.png"});
     LoadedImage chest;
     if (loadPngRgba(directory + "/entity/chest/normal.png", chest) && chest.width == 64 &&
         chest.height == 64) {

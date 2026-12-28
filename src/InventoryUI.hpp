@@ -135,6 +135,10 @@ class InventoryUI {
                   int scrollRow, GLuint atlas, GLuint uiAtlas);
     // ANVIL: 0 = item, 1 = sacrifice / material, 2 = result, -1 = none.
     int anvilSlotAt(int width, int height, double cursorX, double cursorY) const;
+    // SMITHING: the anvil screen with the smithing table's slots (0 = gear, 1 = ingot, 2 = result).
+    void setSmithingMode(bool value) {
+        smithingMode = value;
+    }
     void drawAnvil(int width, int height, const Inventory& inventory, const ItemStack& carried,
                    double cursorX, double cursorY, const ChestState& state, int experienceLevel,
                    GLuint atlas, GLuint uiAtlas);
@@ -203,8 +207,9 @@ class InventoryUI {
     GLuint enchantBookTarget{0};
     int enchantBookTargetSize[2]{0, 0};
     bool drawEnchantBook(int width, int height, float left, float top, float scale);
-    GLuint anvilTextures[3]{}; // ANVIL: panel, error arrow, disabled name field
-    int anvilSizes[3][2]{};
+    GLuint anvilTextures[4]{}; // ANVIL: panel, error arrow, disabled name field, smithing panel
+    int anvilSizes[4][2]{};
+    bool smithingMode{false};
     bool anvilTried{false};
     GLuint grindstoneTexture{0}; // REDSTONE_GRINDSTONE
     int grindstoneSize[2]{0, 0};

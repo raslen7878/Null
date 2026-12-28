@@ -668,6 +668,10 @@ class HandRenderer {
             case CraftItem::SplashPoisonPotion:
                 return static_cast<int>(
                     UiTextureTile::SplashPoisonPotion); // REDSTONE_POISON_POTION
+            case CraftItem::StrengthPotion: // REDSTONE_STRENGTH_POTION
+                return static_cast<int>(UiTextureTile::StrengthPotion);
+            case CraftItem::SplashStrengthPotion:
+                return static_cast<int>(UiTextureTile::SplashStrengthPotion);
             case CraftItem::Trident:
                 return static_cast<int>(UiTextureTile::Trident); // REDSTONE_TRIDENT_ITEM
             case CraftItem::HarmingPotion:

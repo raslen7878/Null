@@ -26,6 +26,7 @@ enum class EffectType : std::size_t {
     DolphinsGrace,
     Absorption,
     SlowFalling, // REDSTONE_SLOW_FALLING
+    Strength,    // REDSTONE_STRENGTH_POTION
     Count
 };
 
@@ -66,6 +67,8 @@ constexpr EffectInfo effectInfo(EffectType type) {
         return {"Absorption", true};
     case EffectType::SlowFalling:
         return {"Slow Falling", true};
+    case EffectType::Strength:   // REDSTONE_STRENGTH_POTION
+        return {"Strength", true};
     default:
         return {"", true};
     }
@@ -137,6 +140,12 @@ class StatusEffects {
     float weaknessPenalty() const {
         return active(EffectType::Weakness)
                    ? 4.0f * static_cast<float>(amplifier(EffectType::Weakness) + 1)
+                   : 0.0f;
+    }
+    // Strength (REDSTONE_STRENGTH_POTION): your melee hits do 3 damage more per level.
+    float strengthBonus() const {
+        return active(EffectType::Strength)
+                   ? 3.0f * static_cast<float>(amplifier(EffectType::Strength) + 1)
                    : 0.0f;
     }
     // Invisibility: mobs only notice you from 70% of their range times the share of armor

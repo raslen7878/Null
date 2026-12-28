@@ -380,7 +380,9 @@ enum class CraftItem : std::uint16_t {
     AncientDebris = 271,  // NETHERITE
     NetheriteScrap = 272,
     NetheriteIngot = 273,
-    Count = 274
+    StrengthPotion = 274,       // REDSTONE_STRENGTH_POTION
+    SplashStrengthPotion = 275, // REDSTONE_STRENGTH_POTION
+    Count = 276
 };
 
 inline bool isValidCraftItem(CraftItem item) {
@@ -424,7 +426,8 @@ inline bool isDrinkablePotion(CraftItem item) {
            item == CraftItem::JumpBoostPotion || item == CraftItem::SlownessPotion ||
            item == CraftItem::HarmingPotion || item == CraftItem::WeaknessPotion ||
            item == CraftItem::InvisibilityPotion || item == CraftItem::SlowFallingPotion
-        || item == CraftItem::PoisonPotion;   // REDSTONE_POISON_POTION
+        || item == CraftItem::PoisonPotion   // REDSTONE_POISON_POTION
+        || item == CraftItem::StrengthPotion;   // REDSTONE_STRENGTH_POTION
 }
 // ...and everything that fits in a brewing stand's three bottle slots.
 inline bool isBrewingBottle(CraftItem item) {
@@ -436,6 +439,7 @@ inline bool isBrewingBottle(CraftItem item) {
 inline CraftItem splashFromPotion(CraftItem potion) {
     switch (potion) {
     case CraftItem::PoisonPotion: return CraftItem::SplashPoisonPotion;   // REDSTONE_POISON_POTION
+    case CraftItem::StrengthPotion: return CraftItem::SplashStrengthPotion;   // REDSTONE_STRENGTH_POTION
     case CraftItem::SpeedPotion:
         return CraftItem::SplashSpeedPotion;
     case CraftItem::FireResistancePotion:
@@ -465,6 +469,7 @@ inline CraftItem splashFromPotion(CraftItem potion) {
 inline CraftItem potionFromSplash(CraftItem splash) {
     switch (splash) {
     case CraftItem::SplashPoisonPotion: return CraftItem::PoisonPotion;   // REDSTONE_POISON_POTION
+    case CraftItem::SplashStrengthPotion: return CraftItem::StrengthPotion;   // REDSTONE_STRENGTH_POTION
     case CraftItem::SplashSpeedPotion:
         return CraftItem::SpeedPotion;
     case CraftItem::SplashFireResistancePotion:

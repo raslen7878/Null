@@ -2343,6 +2343,10 @@ const char* craftItemDisplayName(CraftItem item) {
         return "Potion of Poison"; // REDSTONE_POISON_POTION
     case CraftItem::SplashPoisonPotion:
         return "Splash Potion of Poison"; // REDSTONE_POISON_POTION
+    case CraftItem::StrengthPotion:
+        return "Potion of Strength"; // REDSTONE_STRENGTH_POTION
+    case CraftItem::SplashStrengthPotion:
+        return "Splash Potion of Strength"; // REDSTONE_STRENGTH_POTION
     case CraftItem::Trident:
         return "Trident"; // REDSTONE_TRIDENT_ITEM
     case CraftItem::PhantomMembrane:

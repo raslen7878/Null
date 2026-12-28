@@ -1,6 +1,5 @@
 #pragma once
-// NETHERITE: right click on a smithing table with a diamond tool or armor piece in hand and a
-// netherite ingot in the inventory. Enchantments and the damage already taken are kept.
+// NETHERITE: the smithing table screen turns diamond gear into netherite with one ingot.
 #include "Inventory.hpp"
 #include "Tools.hpp"
 
@@ -41,14 +40,10 @@ inline bool toNetherite(ItemStack& stack) {
     return true;
 }
 
-inline bool upgradeHeldToNetherite(Inventory& inventory) {
-    if (inventory.count(CraftItem::NetheriteIngot) < 1)
-        return false;
-    ItemStack stack = inventory.selectedStack();
-    if (!toNetherite(stack))
-        return false;
-    if (!inventory.setSlot(Inventory::MainSlotCount + inventory.selectedHotbar(), stack))
-        return false;
-    inventory.remove(CraftItem::NetheriteIngot, 1);
-    return true;
+// What the smithing table offers for a piece of gear and an ingot (empty = nothing).
+inline ItemStack smithingResult(const ItemStack& gear, const ItemStack& ingot) {
+    ItemStack result = gear;
+    if (gear.empty() || ingot.craftItem != CraftItem::NetheriteIngot || !toNetherite(result))
+        return {};
+    return result;
 }

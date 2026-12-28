@@ -253,6 +253,7 @@ SignEditState signEdit;
 bool brewingStandOpen = false;
 bool stonecutterOpen = false;
 bool anvilScreen = false;       // ANVIL
+bool smithingScreen = false;    // SMITHING
 bool grindstoneScreen = false;  // REDSTONE_GRINDSTONE
 bool loomScreen = false;        // LOOM
 int loomPattern = -1;           // none until one is clicked
@@ -2100,6 +2101,7 @@ int main() {
                 item.craftItem == CraftItem::GoldenCarrot // night vision
                 ||
                 item.craftItem == CraftItem::GhastTear // regeneration (REDSTONE_BLAZE_GHAST_ITEMS)
+                || item.craftItem == CraftItem::BlazePowder // REDSTONE_STRENGTH_POTION: strength
                 || item.craftItem == CraftItem::Pufferfish // water breathing
                 || item.craftItem == CraftItem::RabbitFoot // jump boost (leaping)
                 ||
@@ -2231,6 +2233,10 @@ int main() {
             inputPotion = CraftItem::AwkwardPotion;
             outputPotion = CraftItem::RegenerationPotion;
             break;
+        case CraftItem::BlazePowder: // REDSTONE_STRENGTH_POTION: Strength
+            inputPotion = CraftItem::AwkwardPotion;
+            outputPotion = CraftItem::StrengthPotion;
+            break;
         case CraftItem::Pufferfish:
             inputPotion = CraftItem::AwkwardPotion;
             outputPotion = CraftItem::WaterBreathingPotion;
@@ -2261,6 +2267,8 @@ int main() {
             if (corrupts) {
                 switch (bottleItem) {
                 case CraftItem::WaterBottle:
+                    return CraftItem::WeaknessPotion;
+                case CraftItem::StrengthPotion: // REDSTONE_STRENGTH_POTION: strength + fermented spider eye = weakness
                     return CraftItem::WeaknessPotion;
                 case CraftItem::SpeedPotion:
                 case CraftItem::JumpBoostPotion:
@@ -2305,8 +2313,19 @@ int main() {
             }
         }
         ingredient = {};
-        if (--fuel.count <= 0)
+        if (fuel.isCraftItem() && fuel.craftItem == CraftItem::BlazePowder) {
+            // REDSTONE_STRENGTH_POTION: one Blaze Powder lasts 20 brews; the brews left of the burning one are kept
+            // in the stack's durability (0 = a fresh powder).
+            if (fuel.durability <= 0)
+                fuel.durability = 20;
+            if (--fuel.durability <= 0) {
+                fuel.durability = 0;
+                if (--fuel.count <= 0)
+                    fuel = {};
+            }
+        } else if (--fuel.count <= 0) {
             fuel = {};
+        }
         progress = 0.0f;
         return true;
     };
@@ -2338,7 +2357,7 @@ int main() {
         if (!carried.empty() && !insertStack(inventory, carried) && dropStack(carried)) {
             carried = {};
         }
-        if ((enchantingScreen || anvilScreen || loomScreen || grindstoneScreen) &&
+        if ((enchantingScreen || anvilScreen || loomScreen || grindstoneScreen || smithingScreen) &&
             stonecutterOpen) { // ENCHANT_CLOSE: the table gives its items back
             ChestState& tableState = chests.open(stonecutterX, stonecutterY, stonecutterZ);
             for (std::size_t slot = 0; slot < (loomScreen ? 3u : 2u); ++slot) {
@@ -2414,6 +2433,7 @@ int main() {
         stonecutterOpen = false;
         cartographyScreen = false; // CARTOGRAPHY
         enchantingScreen = false;  // ENCHANTING
+        smithingScreen = false;    // SMITHING
         anvilScreen = false;       // ANVIL
         grindstoneScreen = false;  // REDSTONE_GRINDSTONE
         loomScreen = false;        // LOOM
@@ -2809,9 +2829,9 @@ int main() {
         // POTION_FX: swirls around the player while a potion effect is active (the
         // colour is the average of the active effects, like vanilla).
         {
-            static_assert(StatusEffects::TypeCount == 15,
+            static_assert(StatusEffects::TypeCount == 16,
                           "POTION_FX: add a colour for the new effect to EffectColors");
-            static constexpr float EffectColors[15][3] = {
+            static constexpr float EffectColors[16][3] = {
                 {0.20f, 0.92f, 1.00f}, // Speed
                 {0.89f, 0.60f, 0.23f}, // Fire Resistance
                 {0.12f, 0.12f, 0.63f}, // Night Vision
@@ -2827,6 +2847,7 @@ int main() {
                 {0.53f, 0.64f, 0.75f}, // Dolphin's Grace
                 {0.15f, 0.32f, 0.65f}, // Absorption
                 {0.95f, 0.81f, 0.73f}, // Slow Falling (REDSTONE_SLOW_FALLING)
+                {0.58f, 0.14f, 0.14f}, // Strength (REDSTONE_STRENGTH_POTION)
             };
             float swirlRed = 0.0f;
             float swirlGreen = 0.0f;
@@ -3611,7 +3632,8 @@ int main() {
                             ? held.extraEnchantments[enchantmentIndex(EnchantmentId::Knockback)]
                             : 0;
                     const float damage =
-                        std::max(0.0f, toolAttackDamage(tool) - statusEffects.weaknessPenalty()) +
+                        std::max(0.0f, toolAttackDamage(tool) - statusEffects.weaknessPenalty() +
+                                  statusEffects.strengthBonus() /* REDSTONE_STRENGTH_POTION */) +
                         (sharpness > 0 ? 0.5f * static_cast<float>(sharpness) + 0.5f : 0.0f);
                     return nether::SharedWeaponStats{
                         damage, toolAttackCooldown(tool),
@@ -4425,6 +4447,13 @@ int main() {
                     splashRed = 0.31f;
                     splashGreen = 0.58f;
                     splashBlue = 0.19f;
+                    break;
+                case CraftItem::StrengthPotion: // REDSTONE_STRENGTH_POTION
+                    splashEffect = EffectType::Strength;
+                    splashSeconds = 180.0f;
+                    splashRed = 0.58f;
+                    splashGreen = 0.14f;
+                    splashBlue = 0.14f;
                     break;
                 case CraftItem::HarmingPotion:
                     splashTimed = false;
@@ -10509,7 +10538,8 @@ int main() {
             const float damage =
                 std::max(0.0f,
                          toolAttackDamage(heldTool, meleeTarget->mobType()) -
-                             statusEffects.weaknessPenalty()) // FERMENTED_SPIDER_EYE: Weakness
+                             statusEffects.weaknessPenalty() +
+                             statusEffects.strengthBonus()) // FERMENTED_SPIDER_EYE: Weakness, REDSTONE_STRENGTH_POTION: Strength
                     * (criticalHit ? 1.5f : 1.0f) // CRIT_DAMAGE: vanilla critical = 1.5x
                 + (sharpnessLevel > 0 ? 0.5f * static_cast<float>(sharpnessLevel) + 0.5f : 0.0f);
             const float knockbackPower =
@@ -11108,7 +11138,35 @@ int main() {
                             soundManager.playGrindstoneUse();
                         }
                     }
+                } else if (smithingScreen) { // SMITHING: slots 0 = gear, 1 = ingot, 2 = result
+                    inventoryUI.setSmithingMode(true);
+                    const int smithingSlot = inventoryUI.anvilSlotAt(
+                        framebufferWidth, framebufferHeight, cursorX, cursorY);
+                    stationSlot = smithingSlot >= 0 ? 99 : -1;
+                    if (smithingSlot == 0 || smithingSlot == 1) {
+                        ItemStack& slot = table.slots[smithingSlot];
+                        if (shiftDown && carried.empty()) {
+                            ItemStack moving = slot;
+                            insertStack(inventory, moving);
+                            slot = moving;
+                        } else if (leftClicked) {
+                            placeCarried(slot, carried);
+                        } else {
+                            splitCarried(slot, carried);
+                        }
+                    } else if (smithingSlot == 2 && carried.empty()) {
+                        const ItemStack upgraded =
+                            smithingResult(table.slots[0], table.slots[1]);
+                        if (!upgraded.empty()) {
+                            carried = upgraded;
+                            table.slots[0] = {};
+                            if (--table.slots[1].count <= 0)
+                                table.slots[1] = {};
+                            soundManager.playGlobalSound(MobSound::PlayerEquipNetherite);
+                        }
+                    }
                 } else if (anvilScreen) { // ANVIL: slots 0 = item, 1 = sacrifice, 2 = result
+                    inventoryUI.setSmithingMode(false);
                     const int anvilSlot = inventoryUI.anvilSlotAt(
                         framebufferWidth, framebufferHeight, cursorX, cursorY);
                     stationSlot = anvilSlot >= 0 ? 99 : -1;
@@ -11187,7 +11245,7 @@ int main() {
                         }
                     }
                 }
-                if (!enchantingScreen && !anvilScreen && !loomScreen && !grindstoneScreen &&
+                if (!enchantingScreen && !anvilScreen && !loomScreen && !grindstoneScreen && !smithingScreen &&
                     stationSlot == 0) {
                     if (shiftDown && carried.empty()) {
                         ItemStack moving = input;
@@ -12408,6 +12466,8 @@ int main() {
                         } else if (heldPotion.craftItem ==
                                    CraftItem::PoisonPotion) { // REDSTONE_POISON_POTION
                             statusEffects.add(EffectType::Poison, 45.0f);
+                        } else if (heldPotion.craftItem == CraftItem::StrengthPotion) { // REDSTONE_STRENGTH_POTION
+                            statusEffects.add(EffectType::Strength, 180.0f);
                         } else if (heldPotion.craftItem == CraftItem::WeaknessPotion) {
                             statusEffects.add(EffectType::Weakness, 90.0f);
                         } else if (heldPotion.craftItem == CraftItem::HarmingPotion) {
@@ -13153,8 +13213,23 @@ int main() {
                 glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
                 firstMouse = true;
             } else if (target.blockType == Block::SmithingTable) { // NETHERITE
-                if (upgradeHeldToNetherite(inventory))
-                    soundManager.playGlobalSound(MobSound::PlayerEquipNetherite);
+                stonecutterX = target.block.x; // SMITHING: open the screen
+                stonecutterY = target.block.y;
+                stonecutterZ = target.block.z;
+                chests.open(stonecutterX, stonecutterY, stonecutterZ);
+                selectedStonecutterRecipe = -1;
+                stonecutterOpen = true;
+                cartographyScreen = false;
+                enchantingScreen = false;
+                anvilScreen = false;
+                loomScreen = false;
+                grindstoneScreen = false;
+                smithingScreen = true;
+                craftingOpen = true;
+                craftingGridSize = 3;
+                recipeBook.close();
+                glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
+                firstMouse = true;
             } else if (target.blockType == Block::Loom) { // LOOM
                 stonecutterX = target.block.x;
                 stonecutterY = target.block.y;
@@ -14484,7 +14559,13 @@ int main() {
                     inventoryUI.drawGrindstone(width, height, inventory, carried, cursorX, cursorY,
                                                station != nullptr ? *station : emptyStation,
                                                textureAtlas, uiAtlas);
+                } else if (smithingScreen) { // SMITHING
+                    inventoryUI.setSmithingMode(true);
+                    inventoryUI.drawAnvil(width, height, inventory, carried, cursorX, cursorY,
+                                          station != nullptr ? *station : emptyStation,
+                                          survival.experienceLevel(), textureAtlas, uiAtlas);
                 } else if (anvilScreen) { // ANVIL
+                    inventoryUI.setSmithingMode(false);
                     inventoryUI.drawAnvil(width, height, inventory, carried, cursorX, cursorY,
                                           station != nullptr ? *station : emptyStation,
                                           survival.experienceLevel(), textureAtlas, uiAtlas);

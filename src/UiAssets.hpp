@@ -119,6 +119,7 @@ struct UiAssets {
     GLuint invisibilityEffectIcon{0};   // gui/invisibility.png
     GLuint dolphinsGraceEffectIcon{0};  // gui/dolphins_grace.png
     GLuint slowFallingEffectIcon{0};    // gui/slow_falling.png (REDSTONE_SLOW_FALLING)
+    GLuint strengthEffectIcon{0};       // gui/strength.png (REDSTONE_STRENGTH_POTION)
 
     bool hasFont() const {
         return font != 0;
