@@ -128,7 +128,7 @@ class DroppedItems {
     std::array<VoxelModel, ToolModelCount> toolVoxels{};
     std::array<VoxelModel, ArmorModelCount> armorVoxels{};
     std::array<VoxelModel, static_cast<std::size_t>(CraftItem::Count)> craftVoxels{};
-    std::array<VoxelModel, 3> bowPullingVoxels{}; // BOW_PULLING: the three drawing pictures
+    std::array<VoxelModel, 3> bowPullingVoxels{};       // BOW_PULLING: the three drawing pictures
     VoxelModel pointedDripstoneVoxel;                   // DRIPSTONE_ITEM
     std::array<VoxelModel, SignItemCount> signVoxels{}; // WOOD_SIGN_ITEMS
     void buildVoxelModels();

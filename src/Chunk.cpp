@@ -1414,7 +1414,39 @@ if (isStainedGlassBlock(block)) {
         static_cast<int>(TextureTile::WhiteStainedGlassTexture) +
         stainedGlassColorIndex(block));
 }
+    if (block == Block::SoulSoil)
+        return TextureTile::SoulSoil;
 
+    if (block == Block::WarpedNylium) {
+        if (face == static_cast<int>(BlockFace::Right))
+            return TextureTile::WarpedNyliumSide;
+        return TextureTile::WarpedNylium;
+    }
+
+    if (block == Block::WarpedWartBlock)
+        return TextureTile::WarpedWartBlock;
+
+    if (block == Block::Shroomlight)
+        return TextureTile::Shroomlight;
+
+    if (block == Block::CrimsonNylium) {
+        if (face == static_cast<int>(BlockFace::Right))
+            return TextureTile::CrimsonNyliumSide;
+        return TextureTile::CrimsonNylium;
+    }
+
+    if (block == Block::WarpedWartBlock)
+        return TextureTile::WarpedWartBlock;
+
+    if (block == Block::AncientDebris) {
+        if (face == static_cast<int>(BlockFace::Right))
+            return TextureTile::AncientDebrisSide;
+        return TextureTile::AncientDebrisTop;
+    }
+
+    if (block == Block::NetherBricks)
+        return TextureTile::NetherBricks;
+    
     return TextureTile::Leaves;
 }
 

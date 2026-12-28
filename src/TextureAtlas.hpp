@@ -338,14 +338,14 @@ enum class UiTextureTile : int {
     SplashInvisibilityPotion = 330,   // REDSTONE_SPLASH_ICONS
     SplashWeaknessPotion = 331,       // REDSTONE_SPLASH_ICONS
     SplashHarmingPotion = 332,        // REDSTONE_SPLASH_ICONS
-    SplashHealingPotion = 333,         // REDSTONE_SPLASH_ICONS
-    CocoaBeans = 335, // COCOA
-    PoisonPotion = 336,   // REDSTONE_POISON_POTION
-    SplashPoisonPotion = 337,   // REDSTONE_POISON_POTION
-    Emerald = 338,   // VILLAGER_TRADES: assets/textures/items/emerald.png
-    Beetroot = 339,   // VILLAGER_TRADES: assets/textures/items/beetroot.png
-    Cookie = 340, // COCOA_RECIPES
-    Trident = 341,  // REDSTONE_TRIDENT_ITEM
+    SplashHealingPotion = 333,        // REDSTONE_SPLASH_ICONS
+    CocoaBeans = 335,                 // COCOA
+    PoisonPotion = 336,               // REDSTONE_POISON_POTION
+    SplashPoisonPotion = 337,         // REDSTONE_POISON_POTION
+    Emerald = 338,                    // VILLAGER_TRADES: assets/textures/items/emerald.png
+    Beetroot = 339,                   // VILLAGER_TRADES: assets/textures/items/beetroot.png
+    Cookie = 340,                     // COCOA_RECIPES
+    Trident = 341,                    // REDSTONE_TRIDENT_ITEM
     RabbitHide,
     PumpkinPie,
     RabbitStew,
@@ -358,6 +358,9 @@ enum class UiTextureTile : int {
     GhastTear = 1363,   // REDSTONE_BLAZE_GHAST_ITEMS
     BlazePowder = 1364, // REDSTONE_BLAZE_POWDER
     Totem = 1365,       // RAID
+    AncientDebris = 1366, // NETHERITE
+    NetheriteScrap = 1367,
+    NetheriteIngot = 1368,
 };
 
 // BOW_ANIM: which picture the bow in the hand shows: 0 = at rest, 1..3 = being drawn.

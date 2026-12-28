@@ -34,72 +34,67 @@ ParticleEngine::ParticleEngine() {
             return particle;
         });
     }
-    registerBlockParticleProvider(
-        [](Vec3 position, Vec3 velocity, const BlockParticleOptions& options, float randomSeed) {
-            BlockBreakParticle particle;
-            particle.type = options.block;
-            particle.textureFace = options.face;
-            particle.position = position;
-            particle.velocity = velocity;
-            particle.tintRed = options.tint[0];
-            particle.tintGreen = options.tint[1];
-            particle.tintBlue = options.tint[2];
-            particle.tintMode = options.tint[3];
-            particle.startSize = 0.08f * options.scale;
-            particle.targetSize = 0.08f * options.targetScale;
-            particle.size = particle.startSize;
-            particle.lifetime = options.lifetime;
-            particle.rotationX = options.rotationX;
-            particle.rotationY = options.rotationY;
-            particle.angularVelocityX = options.angularVelocityX;
-            particle.angularVelocityY = options.angularVelocityY;
-            particle.gravityScale = options.gravityScale;
-            particle.airDrag = options.airDrag;
-            particle.floorFriction = options.floorFriction;
-            particle.restitution = options.restitution;
-            particle.sampleU = options.useSampleCoordinates
-                                   ? options.sampleU
-                                   : std::floor(randomSeed * 13.0f) / 16.0f;
-            particle.sampleV = options.useSampleCoordinates
-                                   ? options.sampleV
-                                   : std::floor(std::fmod(randomSeed * 7.31f, 1.0f) * 13.0f) /
-                                         16.0f;
-            return particle;
-        });
-    registerItemParticleProvider(
-        [](Vec3 position, Vec3 velocity, const ItemParticleOptions& options, float randomSeed) {
-            BlockBreakParticle particle;
-            particle.type = Block::Air;
-            particle.itemTile = options.uiTile;
-            particle.position = position;
-            particle.velocity = velocity;
-            particle.startSize = 0.08f * options.scale;
-            particle.targetSize = 0.08f * options.targetScale;
-            particle.size = particle.startSize;
-            particle.lifetime = options.lifetime;
-            particle.rotationX = options.rotationX;
-            particle.rotationY = options.rotationY;
-            particle.angularVelocityX = options.angularVelocityX;
-            particle.angularVelocityY = options.angularVelocityY;
-            particle.gravityScale = options.gravityScale;
-            particle.airDrag = options.airDrag;
-            particle.floorFriction = options.floorFriction;
-            particle.restitution = options.restitution;
-            particle.sampleU = options.useSampleCoordinates
-                                   ? options.sampleU
-                                   : std::floor(randomSeed * 13.0f) / 16.0f;
-            particle.sampleV = options.useSampleCoordinates
-                                   ? options.sampleV
-                                   : std::floor(std::fmod(randomSeed * 7.31f, 1.0f) * 13.0f) /
-                                         16.0f;
-            return particle;
-        });
-    ambient_.setSpawnHandler(
-        [this](AmbientParticleKind kind, Vec3 position, Vec3 velocity, float red, float green,
-               float blue, float size, float lifetime, float startAge) {
-            return createParticle(kind, position, velocity, red, green, blue, size, lifetime,
-                                  startAge);
-        });
+    registerBlockParticleProvider([](Vec3 position, Vec3 velocity,
+                                     const BlockParticleOptions& options, float randomSeed) {
+        BlockBreakParticle particle;
+        particle.type = options.block;
+        particle.textureFace = options.face;
+        particle.position = position;
+        particle.velocity = velocity;
+        particle.tintRed = options.tint[0];
+        particle.tintGreen = options.tint[1];
+        particle.tintBlue = options.tint[2];
+        particle.tintMode = options.tint[3];
+        particle.startSize = 0.08f * options.scale;
+        particle.targetSize = 0.08f * options.targetScale;
+        particle.size = particle.startSize;
+        particle.lifetime = options.lifetime;
+        particle.rotationX = options.rotationX;
+        particle.rotationY = options.rotationY;
+        particle.angularVelocityX = options.angularVelocityX;
+        particle.angularVelocityY = options.angularVelocityY;
+        particle.gravityScale = options.gravityScale;
+        particle.airDrag = options.airDrag;
+        particle.floorFriction = options.floorFriction;
+        particle.restitution = options.restitution;
+        particle.sampleU =
+            options.useSampleCoordinates ? options.sampleU : std::floor(randomSeed * 13.0f) / 16.0f;
+        particle.sampleV = options.useSampleCoordinates
+                               ? options.sampleV
+                               : std::floor(std::fmod(randomSeed * 7.31f, 1.0f) * 13.0f) / 16.0f;
+        return particle;
+    });
+    registerItemParticleProvider([](Vec3 position, Vec3 velocity,
+                                    const ItemParticleOptions& options, float randomSeed) {
+        BlockBreakParticle particle;
+        particle.type = Block::Air;
+        particle.itemTile = options.uiTile;
+        particle.position = position;
+        particle.velocity = velocity;
+        particle.startSize = 0.08f * options.scale;
+        particle.targetSize = 0.08f * options.targetScale;
+        particle.size = particle.startSize;
+        particle.lifetime = options.lifetime;
+        particle.rotationX = options.rotationX;
+        particle.rotationY = options.rotationY;
+        particle.angularVelocityX = options.angularVelocityX;
+        particle.angularVelocityY = options.angularVelocityY;
+        particle.gravityScale = options.gravityScale;
+        particle.airDrag = options.airDrag;
+        particle.floorFriction = options.floorFriction;
+        particle.restitution = options.restitution;
+        particle.sampleU =
+            options.useSampleCoordinates ? options.sampleU : std::floor(randomSeed * 13.0f) / 16.0f;
+        particle.sampleV = options.useSampleCoordinates
+                               ? options.sampleV
+                               : std::floor(std::fmod(randomSeed * 7.31f, 1.0f) * 13.0f) / 16.0f;
+        return particle;
+    });
+    ambient_.setSpawnHandler([this](AmbientParticleKind kind, Vec3 position, Vec3 velocity,
+                                    float red, float green, float blue, float size, float lifetime,
+                                    float startAge) {
+        return createParticle(kind, position, velocity, red, green, blue, size, lifetime, startAge);
+    });
     blockFragments_.setSpawnHandler([this](BlockBreakParticle particle) {
         if (particle.itemTile >= 0) {
             ItemParticleOptions options;
@@ -123,8 +118,7 @@ ParticleEngine::ParticleEngine() {
         options.scale = particle.startSize / 0.08f;
         options.targetScale = particle.targetSize / 0.08f;
         options.lifetime = particle.lifetime;
-        options.tint = {particle.tintRed, particle.tintGreen, particle.tintBlue,
-                        particle.tintMode};
+        options.tint = {particle.tintRed, particle.tintGreen, particle.tintBlue, particle.tintMode};
         options.rotationX = particle.rotationX;
         options.rotationY = particle.rotationY;
         options.angularVelocityX = particle.angularVelocityX;
@@ -151,8 +145,7 @@ bool ParticleEngine::createParticle(AmbientParticleKind kind, Vec3 position, Vec
     const auto index = static_cast<std::size_t>(kind);
     if (index >= providers_.size() || !providers_[index])
         return false;
-    AmbientParticle particle = providers_[index](position, velocity, options,
-                                                  ambient_.random01());
+    AmbientParticle particle = providers_[index](position, velocity, options, ambient_.random01());
     particle.previousPosition = particle.position;
     return ambient_.queueParticle(particle);
 }
@@ -167,8 +160,7 @@ bool ParticleEngine::createDustParticle(Vec3 position, Vec3 velocity,
 }
 
 bool ParticleEngine::createDescribedParticle(const std::string& descriptionName, Vec3 position,
-                                             Vec3 velocity,
-                                             const ParticleSpawnOptions& options) {
+                                             Vec3 velocity, const ParticleSpawnOptions& options) {
     if (descriptionName.empty() || !ambient_.hasDescription(descriptionName) ||
         options.size <= 0.0f || options.lifetime <= 0.0f)
         return false;
@@ -190,8 +182,8 @@ bool ParticleEngine::createBlockParticle(Vec3 position, Vec3 velocity,
     if (!blockParticleProvider_ || options.block == Block::Air || options.scale <= 0.0f ||
         options.lifetime <= 0.0f)
         return false;
-    BlockBreakParticle particle = blockParticleProvider_(position, velocity, options,
-                                                          ambient_.random01());
+    BlockBreakParticle particle =
+        blockParticleProvider_(position, velocity, options, ambient_.random01());
     return blockFragments_.spawnParticle(std::move(particle));
 }
 
@@ -200,14 +192,14 @@ bool ParticleEngine::createItemParticle(Vec3 position, Vec3 velocity,
     if (!itemParticleProvider_ || options.uiTile < 0 || options.scale <= 0.0f ||
         options.lifetime <= 0.0f)
         return false;
-    BlockBreakParticle particle = itemParticleProvider_(position, velocity, options,
-                                                         ambient_.random01());
+    BlockBreakParticle particle =
+        itemParticleProvider_(position, velocity, options, ambient_.random01());
     return blockFragments_.spawnParticle(std::move(particle));
 }
 
 bool ParticleEngine::createParticle(AmbientParticleKind kind, Vec3 position, Vec3 velocity,
-                                    float red, float green, float blue, float size,
-                                    float lifetime, float startAge) {
+                                    float red, float green, float blue, float size, float lifetime,
+                                    float startAge) {
     return createParticle(kind, position, velocity,
                           ParticleSpawnOptions{red, green, blue, size, lifetime, startAge});
 }
@@ -244,8 +236,7 @@ void ParticleEngine::clearParticles() {
     tickAccumulator_ = 0.0f;
 }
 
-void ParticleEngine::update(float deltaTime,
-                            const std::function<bool(int, int, int)>& isWater,
+void ParticleEngine::update(float deltaTime, const std::function<bool(int, int, int)>& isWater,
                             const std::function<bool(int, int, int)>& isSolid,
                             const std::function<bool(Vec3, float)>& fragmentCollides) {
     tickAccumulator_ += std::clamp(deltaTime, 0.0f, 0.25f);

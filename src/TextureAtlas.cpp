@@ -1298,6 +1298,19 @@ bool patchUiAtlas(LoadedImage& atlas, const std::filesystem::path& directory) {
         std::cerr << "Could not add axolotl bucket item texture '" << axolotlBucketPath << "'\n";
     }
 
+    // NETHERITE: item icons
+    for (const auto& [file, tile] : {std::pair{"ancient_debris.png", UiTextureTile::AncientDebris},
+                                     std::pair{"netherite_scrap.png", UiTextureTile::NetheriteScrap},
+                                     std::pair{"netherite_ingot.png", UiTextureTile::NetheriteIngot}}) {
+        LoadedImage icon;
+        const std::filesystem::path iconPath = directory / (tile == UiTextureTile::AncientDebris ? "block_icons" : "items") / file;
+        if (!loadPngRgba(iconPath.string(), icon)
+            || !copyAtlasTile(atlas, icon, static_cast<int>(tile), TextureAtlasLayout::UiTileSize,
+                              TextureAtlasLayout::UiPadding, TextureAtlasLayout::UiColumns)) {
+            std::cerr << "Could not add item texture " << iconPath << "\n";
+        }
+    }
+
     // RAID: the totem icon
     {
         LoadedImage icon;

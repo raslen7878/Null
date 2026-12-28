@@ -6,10 +6,23 @@
 #include <cstdint>
 
 enum class EnchantingChoice : std::uint8_t {
-    Efficiency, Unbreaking, Fortune,
-    Sharpness, Knockback, Power,   // melee / bow code (main.cpp)
-    Protection, FireAspect, SilkTouch,   // SurvivalStats / Entity burning / BlockInteraction
-    FeatherFalling, Flame, Infinity, Punch, Loyalty, Impaling, Riptide /* REDSTONE_TRIDENT_RIPTIDE */ /* REDSTONE_TRIDENT_ENCHANTS */   // fall damage / arrows (Arrow, main.cpp)
+    Efficiency,
+    Unbreaking,
+    Fortune,
+    Sharpness,
+    Knockback,
+    Power, // melee / bow code (main.cpp)
+    Protection,
+    FireAspect,
+    SilkTouch, // SurvivalStats / Entity burning / BlockInteraction
+    FeatherFalling,
+    Flame,
+    Infinity,
+    Punch,
+    Loyalty,
+    Impaling,
+    Riptide /* REDSTONE_TRIDENT_RIPTIDE */ /* REDSTONE_TRIDENT_ENCHANTS */ // fall damage / arrows
+                                                                           // (Arrow, main.cpp)
 };
 
 // One enchantment that an offer will add. Raise MaxOfferEnchantments when more
@@ -38,8 +51,8 @@ struct EnchantmentOffer {
 //   3. extra enchantments are added with a chance that drops after every pick;
 //   4. the clue is one random entry of that list.
 // The random generator is java.util.Random / Minecraft's LegacyRandomSource.
-std::array<EnchantmentOffer, 3> makeEnchantmentOffers(
-    std::uint32_t seed, int bookshelfCount, const ItemStack& item);
+std::array<EnchantmentOffer, 3> makeEnchantmentOffers(std::uint32_t seed, int bookshelfCount,
+                                                      const ItemStack& item);
 
 // Applies every enchantment of one offer to an item, or converts a regular book to an
 // enchanted book. Returns false when nothing could be applied.

@@ -10,13 +10,13 @@
 inline int bannerLocalBoxes(bool wall, BlockBox (&out)[3]) {
     const float u = 1.0f / 16.0f;
     if (wall) {
-        out[0] = {1.33f * u, 13 * u, 0.0f, 14.67f * u, 14.33f * u, 1.33f * u};      // bar
+        out[0] = {1.33f * u, 13 * u, 0.0f, 14.67f * u, 14.33f * u, 1.33f * u};       // bar
         out[1] = {1.33f * u, -12.33f * u, 1.34f * u, 14.67f * u, 14.33f * u, 2 * u}; // cloth
         return 2;
     }
-    out[0] = {7.33f * u, 0.0f, 7.33f * u, 8.67f * u, 28 * u, 8.67f * u};              // pole
-    out[1] = {1.33f * u, 28 * u, 7.33f * u, 14.67f * u, 29.33f * u, 8.67f * u};       // bar
-    out[2] = {1.33f * u, 2.67f * u, 8.68f * u, 14.67f * u, 29.33f * u, 9.34f * u};    // cloth
+    out[0] = {7.33f * u, 0.0f, 7.33f * u, 8.67f * u, 28 * u, 8.67f * u};           // pole
+    out[1] = {1.33f * u, 28 * u, 7.33f * u, 14.67f * u, 29.33f * u, 8.67f * u};    // bar
+    out[2] = {1.33f * u, 2.67f * u, 8.68f * u, 14.67f * u, 29.33f * u, 9.34f * u}; // cloth
     return 3;
 }
 
@@ -50,8 +50,7 @@ inline void emitBannerModel(Block block, const Emit& emit,
                                 c[2] > 0.5f ? b.maxZ : b.minZ, x, z);
                 const float y = c[1] > 0.5f ? b.maxY : b.minY;
                 const BlockBox& whole = boxes[count - 1];
-                const float sway =
-                    cloth_ ? (whole.maxY - y) / (whole.maxY - whole.minY) : 0.0f;
+                const float sway = cloth_ ? (whole.maxY - y) / (whole.maxY - whole.minY) : 0.0f;
                 emit(x, y, z, uv.u0 + (uv.u1 - uv.u0) * tu,
                      uv.vBottom + (uv.vTop - uv.vBottom) * tv, face, sway);
             }
@@ -82,9 +81,8 @@ inline void emitBannerModel(Block block, const Emit& emit,
 
 // The layers painted on a banner item.
 inline std::vector<BannerLayer> bannerItemLayers(Block item) {
-    return isBannerDesign(item)
-               ? BannerPatterns::instance().designLayers(bannerDesignIndex(item))
-               : std::vector<BannerLayer>{};
+    return isBannerDesign(item) ? BannerPatterns::instance().designLayers(bannerDesignIndex(item))
+                                : std::vector<BannerLayer>{};
 }
 
 // Selection frame: one box around the part that is inside (or near) the cell.

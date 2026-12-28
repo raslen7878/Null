@@ -328,9 +328,9 @@ bool soundCategoryForBlock(Block block, SoundCategory& category) {
         return true;
     }
     block = unlitFurnaceBlock(block);
-    if (block == Block::BlastFurnace || block == Block::Smoker || block == Block::Grindstone || isBellBlock(block) || isAnvilBlock(block) ||
-        isCauldron(block) || block == Block::SmoothStone ||
-        block == Block::SmoothStoneSlab) {
+    if (block == Block::BlastFurnace || block == Block::Smoker || block == Block::Grindstone ||
+        isBellBlock(block) || isAnvilBlock(block) || isCauldron(block) ||
+        block == Block::SmoothStone || block == Block::SmoothStoneSlab) {
         category = SoundCategory::Stone;
         return true;
     }
@@ -379,8 +379,8 @@ bool soundCategoryForBlock(Block block, SoundCategory& category) {
         break;
     }
     block = shapedBaseBlock(block); // SHAPED_BLOCKS: sounds of the material
-    if (isFenceBlock(block) || isFenceGateBlock(block) ||
-        isSignBlock(block) || isBannerBlock(block)) { // WOOD_FENCES / WOOD_SIGNS
+    if (isFenceBlock(block) || isFenceGateBlock(block) || isSignBlock(block) ||
+        isBannerBlock(block)) { // WOOD_FENCES / WOOD_SIGNS
         category = SoundCategory::Wood;
         return true;
     }
@@ -1940,31 +1940,53 @@ float mobBaseGain(MobSound sound) {
     case MobSound::VillagerHaggle:
         return 0.8f;
     // REDSTONE_WITCH
-    case MobSound::WitchIdle: return 0.8f;
-    case MobSound::WitchHurt: return 0.9f;
-    case MobSound::WitchDeath: return 1.0f;
-    case MobSound::WitchDrink: return 0.8f;
-    case MobSound::WitchThrow: return 0.9f;
+    case MobSound::WitchIdle:
+        return 0.8f;
+    case MobSound::WitchHurt:
+        return 0.9f;
+    case MobSound::WitchDeath:
+        return 1.0f;
+    case MobSound::WitchDrink:
+        return 0.8f;
+    case MobSound::WitchThrow:
+        return 0.9f;
     // IRON_GOLEM_SOUNDS
-    case MobSound::IronGolemAttack: return 1.0f;
-    case MobSound::IronGolemHurt: return 1.0f;
-    case MobSound::IronGolemDamage: return 1.0f;
-    case MobSound::IronGolemDeath: return 1.0f;
-    case MobSound::IronGolemStep: return 0.6f;
-    case MobSound::IronGolemRepair: return 1.0f;
+    case MobSound::IronGolemAttack:
+        return 1.0f;
+    case MobSound::IronGolemHurt:
+        return 1.0f;
+    case MobSound::IronGolemDamage:
+        return 1.0f;
+    case MobSound::IronGolemDeath:
+        return 1.0f;
+    case MobSound::IronGolemStep:
+        return 0.6f;
+    case MobSound::IronGolemRepair:
+        return 1.0f;
     // SILVERFISH_SOUNDS
-    case MobSound::SilverfishSay: return 0.8f;
-    case MobSound::SilverfishHurt: return 1.0f;
-    case MobSound::SilverfishDeath: return 1.0f;
-    case MobSound::SilverfishStep: return 0.4f;
-    case MobSound::EndermiteSay: return 0.8f;
-    case MobSound::EndermiteHurt: return 1.0f;
-    case MobSound::EndermiteDeath: return 1.0f;
-    case MobSound::EndermiteStep: return 0.4f;
+    case MobSound::SilverfishSay:
+        return 0.8f;
+    case MobSound::SilverfishHurt:
+        return 1.0f;
+    case MobSound::SilverfishDeath:
+        return 1.0f;
+    case MobSound::SilverfishStep:
+        return 0.4f;
+    case MobSound::EndermiteSay:
+        return 0.8f;
+    case MobSound::EndermiteHurt:
+        return 1.0f;
+    case MobSound::EndermiteDeath:
+        return 1.0f;
+    case MobSound::EndermiteStep:
+        return 0.4f;
     // PILLAGER
-    case MobSound::PillagerIdle: return 0.9f;
-    case MobSound::PillagerHurt: return 1.0f;
-    case MobSound::PillagerDeath: return 1.0f;
+    case MobSound::PillagerIdle:
+        return 0.9f;
+    case MobSound::PillagerHurt:
+        return 1.0f;
+    case MobSound::PillagerDeath:
+        return 1.0f;
     case MobSound::VindicatorIdle:
     case MobSound::VindicatorHurt:
     case MobSound::VindicatorDeath:
@@ -1981,29 +2003,49 @@ float mobBaseGain(MobSound sound) {
     case MobSound::VexHurt:
     case MobSound::VexDeath:
     case MobSound::VexCharge:
-    case MobSound::TotemUse: return 1.0f;
+    case MobSound::TotemUse:
+        return 1.0f;
     // CAT_SOUNDS
-    case MobSound::CatSay: return 0.9f;
-    case MobSound::CatHurt: return 1.0f;
-    case MobSound::CatDeath: return 1.0f;
-    case MobSound::CatHiss: return 0.9f;
-    case MobSound::CatPurr: return 0.7f;
+    case MobSound::CatSay:
+        return 0.9f;
+    case MobSound::CatHurt:
+        return 1.0f;
+    case MobSound::CatDeath:
+        return 1.0f;
+    case MobSound::CatHiss:
+        return 0.9f;
+    case MobSound::CatPurr:
+        return 0.7f;
     // PILLAGER_CROSSBOW
-    case MobSound::PillagerCrossbowLoadStart: return 0.8f;
-    case MobSound::PillagerCrossbowLoadMiddle: return 0.8f;
-    case MobSound::PillagerCrossbowLoadEnd: return 0.9f;
-    case MobSound::PillagerCrossbowShoot: return 1.0f;
+    case MobSound::PillagerCrossbowLoadStart:
+        return 0.8f;
+    case MobSound::PillagerCrossbowLoadMiddle:
+        return 0.8f;
+    case MobSound::PillagerCrossbowLoadEnd:
+        return 0.9f;
+    case MobSound::PillagerCrossbowShoot:
+        return 1.0f;
     // SNOWMAN_SOUNDS
-    case MobSound::SnowmanHurt: return 1.0f;
-    case MobSound::SnowmanDeath: return 1.0f;
-    case MobSound::SnowmanThrow: return 0.7f;
-    case MobSound::TridentThrow: return 0.9f; // REDSTONE_TRIDENT_SOUNDS
-    case MobSound::TridentHit: return 1.0f; // REDSTONE_TRIDENT_SOUNDS
-    case MobSound::TridentHitGround: return 0.9f; // REDSTONE_TRIDENT_SOUNDS
-    case MobSound::TridentReturn: return 0.8f; // REDSTONE_TRIDENT_SOUNDS
-    case MobSound::TridentRiptide1: return 1.0f; // REDSTONE_TRIDENT_SOUNDS
-    case MobSound::TridentRiptide2: return 1.0f; // REDSTONE_TRIDENT_SOUNDS
-    case MobSound::TridentRiptide3: return 1.0f; // REDSTONE_TRIDENT_SOUNDS
+    case MobSound::SnowmanHurt:
+        return 1.0f;
+    case MobSound::SnowmanDeath:
+        return 1.0f;
+    case MobSound::SnowmanThrow:
+        return 0.7f;
+    case MobSound::TridentThrow:
+        return 0.9f; // REDSTONE_TRIDENT_SOUNDS
+    case MobSound::TridentHit:
+        return 1.0f; // REDSTONE_TRIDENT_SOUNDS
+    case MobSound::TridentHitGround:
+        return 0.9f; // REDSTONE_TRIDENT_SOUNDS
+    case MobSound::TridentReturn:
+        return 0.8f; // REDSTONE_TRIDENT_SOUNDS
+    case MobSound::TridentRiptide1:
+        return 1.0f; // REDSTONE_TRIDENT_SOUNDS
+    case MobSound::TridentRiptide2:
+        return 1.0f; // REDSTONE_TRIDENT_SOUNDS
+    case MobSound::TridentRiptide3:
+        return 1.0f; // REDSTONE_TRIDENT_SOUNDS
     case MobSound::Count:
         break;
     }
@@ -2187,17 +2229,37 @@ void SoundManager::loadMobSounds(const std::filesystem::path& audioDirectory) {
         {MobSound::PolarBearDeath, "entities/polarbear", numberedNames("death", 3)},
         {MobSound::PolarBearStep, "entities/polarbear", numberedNames("step", 4)},
         {MobSound::PolarBearWarning, "entities/polarbear", numberedNames("warning", 3)},
-        {MobSound::ParrotSay, "entities/parrot", {"idle1.ogg", "idle2.ogg", "idle3.ogg", "idle4.ogg", "idle5.ogg", "idle6.ogg"}}, // PARROT_V1
+        {MobSound::ParrotSay,
+         "entities/parrot",
+         {"idle1.ogg", "idle2.ogg", "idle3.ogg", "idle4.ogg", "idle5.ogg",
+          "idle6.ogg"}},                                                       // PARROT_V1
         {MobSound::ParrotHurt, "entities/parrot", {"hurt1.ogg", "hurt2.ogg"}}, // PARROT_V1
-        {MobSound::ParrotDeath, "entities/parrot", {"death1.ogg", "death2.ogg", "death3.ogg", "death4.ogg"}}, // PARROT_V1
-        {MobSound::ParrotStep, "entities/parrot", {"step1.ogg", "step2.ogg", "step3.ogg", "step4.ogg", "step5.ogg"}}, // PARROT_V1
-        {MobSound::ParrotFly, "entities/parrot", {"fly1.ogg", "fly2.ogg", "fly3.ogg", "fly4.ogg", "fly5.ogg", "fly6.ogg", "fly7.ogg", "fly8.ogg"}}, // PARROT_V1
+        {MobSound::ParrotDeath,
+         "entities/parrot",
+         {"death1.ogg", "death2.ogg", "death3.ogg", "death4.ogg"}}, // PARROT_V1
+        {MobSound::ParrotStep,
+         "entities/parrot",
+         {"step1.ogg", "step2.ogg", "step3.ogg", "step4.ogg", "step5.ogg"}}, // PARROT_V1
+        {MobSound::ParrotFly,
+         "entities/parrot",
+         {"fly1.ogg", "fly2.ogg", "fly3.ogg", "fly4.ogg", "fly5.ogg", "fly6.ogg", "fly7.ogg",
+          "fly8.ogg"}},                                                                 // PARROT_V1
         {MobSound::ParrotEat, "entities/parrot", {"eat1.ogg", "eat2.ogg", "eat3.ogg"}}, // PARROT_V1
-        {MobSound::ParrotImitateCreaking, "entities/creaking", {"parrot_imitate_creaking.ogg"}}, // PARROT_V1
-        {MobSound::OcelotSay, "entities/cat/ocelot", {"idle1.ogg", "idle2.ogg", "idle3.ogg", "idle4.ogg"}}, // OCELOT_SOUNDS
-        {MobSound::OcelotHurt, "entities/cat", {"hitt1.ogg", "hitt2.ogg", "hitt3.ogg"}}, // OCELOT_SOUNDS
-        {MobSound::OcelotDeath, "entities/cat/ocelot", {"death1.ogg", "death2.ogg", "death3.ogg"}}, // OCELOT_SOUNDS
-        {MobSound::OcelotHiss, "entities/cat", {"hiss1.ogg", "hiss2.ogg", "hiss3.ogg"}}, // OCELOT_SOUNDS
+        {MobSound::ParrotImitateCreaking,
+         "entities/creaking",
+         {"parrot_imitate_creaking.ogg"}}, // PARROT_V1
+        {MobSound::OcelotSay,
+         "entities/cat/ocelot",
+         {"idle1.ogg", "idle2.ogg", "idle3.ogg", "idle4.ogg"}}, // OCELOT_SOUNDS
+        {MobSound::OcelotHurt,
+         "entities/cat",
+         {"hitt1.ogg", "hitt2.ogg", "hitt3.ogg"}}, // OCELOT_SOUNDS
+        {MobSound::OcelotDeath,
+         "entities/cat/ocelot",
+         {"death1.ogg", "death2.ogg", "death3.ogg"}}, // OCELOT_SOUNDS
+        {MobSound::OcelotHiss,
+         "entities/cat",
+         {"hiss1.ogg", "hiss2.ogg", "hiss3.ogg"}}, // OCELOT_SOUNDS
         {MobSound::PandaSay,
          "entities/panda",
          {"idle1.ogg", "idle2.ogg", "idle3.ogg", "idle4.ogg"}}, // PANDA_V2
@@ -2305,10 +2367,14 @@ void SoundManager::loadMobSounds(const std::filesystem::path& audioDirectory) {
         {MobSound::VillagerNo, "entities/villager", numberedNames("no", 3)},
         {MobSound::VillagerHaggle, "entities/villager", numberedNames("haggle", 3)},
         // REDSTONE_WITCH
-        {MobSound::WitchIdle, "entities/witch", {"ambient1.ogg", "ambient2.ogg", "ambient3.ogg", "ambient4.ogg", "ambient5.ogg"}},
+        {MobSound::WitchIdle,
+         "entities/witch",
+         {"ambient1.ogg", "ambient2.ogg", "ambient3.ogg", "ambient4.ogg", "ambient5.ogg"}},
         {MobSound::WitchHurt, "entities/witch", {"hurt1.ogg", "hurt2.ogg", "hurt3.ogg"}},
         {MobSound::WitchDeath, "entities/witch", {"death1.ogg", "death2.ogg", "death3.ogg"}},
-        {MobSound::WitchDrink, "entities/witch", {"drink1.ogg", "drink2.ogg", "drink3.ogg", "drink4.ogg"}},
+        {MobSound::WitchDrink,
+         "entities/witch",
+         {"drink1.ogg", "drink2.ogg", "drink3.ogg", "drink4.ogg"}},
         {MobSound::WitchThrow, "entities/witch", {"throw1.ogg", "throw2.ogg", "throw3.ogg"}},
         // IRON_GOLEM_SOUNDS
         {MobSound::IronGolemAttack, "entities/irongolem", {"throw.ogg"}},
@@ -2362,10 +2428,14 @@ void SoundManager::loadMobSounds(const std::filesystem::path& audioDirectory) {
         {MobSound::SnowmanHurt, "entities/snowman", numberedNames("hurt", 4)},
         {MobSound::SnowmanDeath, "entities/snowman", numberedNames("death", 3)},
         {MobSound::SnowmanThrow, "entities/snowman", numberedNames("throw", 4)},
-        {MobSound::TridentThrow, "item/trident", numberedNames("throw", 2)}, // REDSTONE_TRIDENT_SOUNDS
-        {MobSound::TridentHit, "item/trident", numberedNames("pierce", 3)}, // REDSTONE_TRIDENT_SOUNDS
-        {MobSound::TridentHitGround, "item/trident", numberedNames("ground_impact", 4)}, // REDSTONE_TRIDENT_SOUNDS
-        {MobSound::TridentReturn, "item/trident", numberedNames("return", 3)}, // REDSTONE_TRIDENT_SOUNDS
+        {MobSound::TridentThrow, "item/trident",
+         numberedNames("throw", 2)}, // REDSTONE_TRIDENT_SOUNDS
+        {MobSound::TridentHit, "item/trident",
+         numberedNames("pierce", 3)}, // REDSTONE_TRIDENT_SOUNDS
+        {MobSound::TridentHitGround, "item/trident",
+         numberedNames("ground_impact", 4)}, // REDSTONE_TRIDENT_SOUNDS
+        {MobSound::TridentReturn, "item/trident",
+         numberedNames("return", 3)},                                  // REDSTONE_TRIDENT_SOUNDS
         {MobSound::TridentRiptide1, "item/trident", {"riptide1.ogg"}}, // REDSTONE_TRIDENT_SOUNDS
         {MobSound::TridentRiptide2, "item/trident", {"riptide2.ogg"}}, // REDSTONE_TRIDENT_SOUNDS
         {MobSound::TridentRiptide3, "item/trident", {"riptide3.ogg"}}, // REDSTONE_TRIDENT_SOUNDS

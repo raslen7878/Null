@@ -1,8 +1,8 @@
 #pragma once
 // LIGHT_ENGINE: how much each block stops light (opacity) and how much it gives (emission).
-//   opacity 0  = clear (air, plants, glass, doors, fences): light passes, sky light goes straight down
-//   opacity 1  = leaves, water, lava: light passes but loses one more level
-//   opacity 15 = everything else (stone, slabs, stairs ...)
+//   opacity 0  = clear (air, plants, glass, doors, fences): light passes, sky light goes straight
+//   down opacity 1  = leaves, water, lava: light passes but loses one more level opacity 15 =
+//   everything else (stone, slabs, stairs ...)
 #include "Chunk.hpp"
 
 #include <algorithm>
@@ -13,8 +13,10 @@ namespace lightrules {
 
 inline unsigned char computeOpacity(Block block) {
     const float passes = skyLightAfterBlock(block, 1.0f);
-    if (passes >= 1.0f || block == Block::Glass) return 0;
-    if (passes > 0.0f) return 1;
+    if (passes >= 1.0f || block == Block::Glass)
+        return 0;
+    if (passes > 0.0f)
+        return 1;
     return 15;
 }
 
@@ -67,7 +69,8 @@ inline unsigned char computeEmission(Block block) {
 inline unsigned char opacity(Block block) {
     static const std::array<unsigned char, BlockCount> table = [] {
         std::array<unsigned char, BlockCount> result{};
-        for (std::size_t id = 0; id < BlockCount; ++id) result[id] = computeOpacity(static_cast<Block>(id));
+        for (std::size_t id = 0; id < BlockCount; ++id)
+            result[id] = computeOpacity(static_cast<Block>(id));
         return result;
     }();
     return table[static_cast<std::size_t>(block)];
@@ -76,10 +79,11 @@ inline unsigned char opacity(Block block) {
 inline unsigned char emission(Block block) {
     static const std::array<unsigned char, BlockCount> table = [] {
         std::array<unsigned char, BlockCount> result{};
-        for (std::size_t id = 0; id < BlockCount; ++id) result[id] = computeEmission(static_cast<Block>(id));
+        for (std::size_t id = 0; id < BlockCount; ++id)
+            result[id] = computeEmission(static_cast<Block>(id));
         return result;
     }();
     return table[static_cast<std::size_t>(block)];
 }
 
-}  // namespace lightrules
+} // namespace lightrules

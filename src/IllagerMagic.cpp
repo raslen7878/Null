@@ -100,8 +100,8 @@ std::vector<IllagerMagic::Hit> IllagerMagic::update(float deltaTime, const World
         if (!fang.bitten && fang.age > 0.35f) {
             fang.bitten = true;
             fangSound = true;
-            if (std::hypot(playerPosition.x - fang.position.x,
-                           playerPosition.z - fang.position.z) < 0.8f &&
+            if (std::hypot(playerPosition.x - fang.position.x, playerPosition.z - fang.position.z) <
+                    0.8f &&
                 std::fabs(playerPosition.y - fang.position.y) < 1.5f) {
                 hits.push_back({fang.position, 6.0f});
             }
@@ -120,14 +120,15 @@ void IllagerMagic::draw(GLuint shaderProgram) const {
         if (fang.delay > 0.0f)
             continue;
         std::array<float, PartCount> angles{};
-        const float open = fang.age < 0.35f ? 1.0f : std::max(0.0f, 1.0f - (fang.age - 0.35f) * 8.0f);
+        const float open =
+            fang.age < 0.35f ? 1.0f : std::max(0.0f, 1.0f - (fang.age - 0.35f) * 8.0f);
         angles[FrontJaw] = 35.0f * open;
         angles[BackJaw] = -35.0f * open;
         // rises out of the ground, then sinks back
         const float rise = std::min({1.0f, fang.age * 5.0f, (FangLife - fang.age) * 4.0f});
         Vec3 position = fang.position;
         position.y -= (1.0f - std::max(0.0f, rise)) * 0.9f;
-        fangModel->draw(shaderProgram, position, fang.yaw, angles.data(), angles.size(), 0.0f,
-                        0.0f, nullptr, nullptr);
+        fangModel->draw(shaderProgram, position, fang.yaw, angles.data(), angles.size(), 0.0f, 0.0f,
+                        nullptr, nullptr);
     }
 }

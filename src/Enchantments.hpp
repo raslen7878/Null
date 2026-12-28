@@ -15,19 +15,19 @@ enum class EnchantmentId : std::uint8_t {
     Power,
     FireAspect,
     Knockback,
-    FeatherFalling,   // REDSTONE_ENCHANT_IDS
-    Flame,   // REDSTONE_ENCHANT_IDS
-    Infinity,   // REDSTONE_ENCHANT_IDS
-    Punch,   // REDSTONE_ENCHANT_IDS
-    Loyalty,   // REDSTONE_TRIDENT_ENCHANTS
-    Impaling,   // REDSTONE_TRIDENT_ENCHANTS
-    Riptide,   // REDSTONE_TRIDENT_RIPTIDE
+    FeatherFalling, // REDSTONE_ENCHANT_IDS
+    Flame,          // REDSTONE_ENCHANT_IDS
+    Infinity,       // REDSTONE_ENCHANT_IDS
+    Punch,          // REDSTONE_ENCHANT_IDS
+    Loyalty,        // REDSTONE_TRIDENT_ENCHANTS
+    Impaling,       // REDSTONE_TRIDENT_ENCHANTS
+    Riptide,        // REDSTONE_TRIDENT_RIPTIDE
     Count
 };
 
 inline constexpr std::size_t EnchantmentCount = static_cast<std::size_t>(EnchantmentId::Count);
-// REDSTONE_TRIDENT_RIPTIDE: save files always hold this many enchantment bytes per item, so adding an
-// enchantment never changes a file layout again (unused bytes are 0).
+// REDSTONE_TRIDENT_RIPTIDE: save files always hold this many enchantment bytes per item, so adding
+// an enchantment never changes a file layout again (unused bytes are 0).
 inline constexpr std::size_t SavedEnchantmentSlots = 16;
 static_assert(EnchantmentCount <= SavedEnchantmentSlots, "raise SavedEnchantmentSlots");
 using EnchantmentLevels = std::array<std::uint8_t, EnchantmentCount>;
@@ -36,7 +36,8 @@ inline constexpr std::size_t enchantmentIndex(EnchantmentId id) {
     return static_cast<std::size_t>(id);
 }
 
-inline constexpr EnchantmentLevels EnchantmentMaximumLevels{{3, 1, 5, 4, 5, 2, 2, 4, 1, 1, 2, 3, 5, 3}}; /* REDSTONE_TRIDENT_ENCHANTS */
+inline constexpr EnchantmentLevels EnchantmentMaximumLevels{
+    {3, 1, 5, 4, 5, 2, 2, 4, 1, 1, 2, 3, 5, 3}}; /* REDSTONE_TRIDENT_ENCHANTS */
 
 inline bool validEnchantmentLevels(const EnchantmentLevels& levels) {
     for (std::size_t index = 0; index < levels.size(); ++index) {

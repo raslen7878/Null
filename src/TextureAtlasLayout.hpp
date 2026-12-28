@@ -13,7 +13,7 @@ namespace TextureAtlasLayout {
 constexpr int BlockTileSize = 16;
 constexpr int BlockPadding = 2;
 constexpr int BlockColumns = 6;
-constexpr int BlockRows = 136; // NETHER_WART: tiles through 752
+constexpr int BlockRows = 137; // NETHER_WART: tiles through 752
                                // COPPER_BULB   // ENCHANTING: tiles through 654
 //   // PRISMARINE (tiles through 620)
 constexpr int BlockCellSize = BlockTileSize + BlockPadding * 2;
@@ -23,8 +23,9 @@ constexpr int BlockHeight = BlockRows * BlockCellSize;
 constexpr int UiTileSize = 32;
 constexpr int UiPadding = 2;
 constexpr int UiColumns = 8;
-constexpr int UiRows = 171; /* REDSTONE_BLAZE_GHAST_ITEMS: was 227 */ // BLOCK_ICONS: tiles 342..1149   // RAILS: tile 311   //
-                           // REDSTONE_COMPARATOR: UI tiles through 307
+constexpr int UiRows = 172; // NETHERITE: tiles through 1368
+    /* REDSTONE_BLAZE_GHAST_ITEMS: was 227 */ // BLOCK_ICONS: tiles 342..1149   // RAILS: tile 311
+                                              // // REDSTONE_COMPARATOR: UI tiles through 307
 constexpr int UiCellSize = UiTileSize + UiPadding * 2;
 constexpr int UiWidth = UiColumns * UiCellSize;
 constexpr int UiHeight = UiRows * UiCellSize;

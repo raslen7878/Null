@@ -220,9 +220,8 @@ bool BlockBreakParticles::queueParticleDirect(BlockBreakParticle particle) {
     if (currentSize >= MaximumParticlesPerRenderType)
         return false;
     if (currentSize >= ReservoirStart) {
-        const float freeSpace =
-            static_cast<float>(MaximumParticlesPerRenderType - currentSize) /
-            static_cast<float>(MaximumParticlesPerRenderType - ReservoirStart);
+        const float freeSpace = static_cast<float>(MaximumParticlesPerRenderType - currentSize) /
+                                static_cast<float>(MaximumParticlesPerRenderType - ReservoirStart);
         const float random = static_cast<float>(nextRandom() & 0x00ffffffU) / 16777216.0f;
         if (random >= freeSpace * freeSpace)
             return false;
@@ -284,8 +283,7 @@ bool BlockBreakParticles::spawnBurst(Block type, Vec3 blockPosition,
                 particle.rotationY = unit() * 6.28318530718f;
                 particle.angularVelocityX = 0.0f;
                 particle.angularVelocityY = 0.0f;
-                const float ticks =
-                    std::min(40.0f, std::floor(4.0f / (unit() * 0.9f + 0.1f)));
+                const float ticks = std::min(40.0f, std::floor(4.0f / (unit() * 0.9f + 0.1f)));
                 particle.lifetime = ticks / TicksPerSecond;
                 particle.gravityScale = 16.0f / Gravity; // vanilla: 0.04 blocks/tick^2
                 particle.airDrag = 0.404f;               // vanilla: x0.98 every tick
@@ -316,10 +314,10 @@ bool BlockBreakParticles::spawnEatBurst(int uiTile, Vec3 mouth, Vec3 forward, st
         particle.itemTile = uiTile;
         particle.position = {mouth.x + (unit() - 0.5f) * 0.3f, mouth.y + (unit() - 0.5f) * 0.1f,
                              mouth.z + (unit() - 0.5f) * 0.3f};
-        particle.velocity = vanillaPieceVelocity(
-            (unit() * 2.0f - 1.0f) * 0.4f + forward.x * 0.1f,
-            (unit() * 2.0f - 1.0f) * 0.4f + 0.15f + forward.y * 0.1f,
-            (unit() * 2.0f - 1.0f) * 0.4f + forward.z * 0.1f, unit(), unit());
+        particle.velocity =
+            vanillaPieceVelocity((unit() * 2.0f - 1.0f) * 0.4f + forward.x * 0.1f,
+                                 (unit() * 2.0f - 1.0f) * 0.4f + 0.15f + forward.y * 0.1f,
+                                 (unit() * 2.0f - 1.0f) * 0.4f + forward.z * 0.1f, unit(), unit());
         applyVanillaPiece(particle, unit(), unit());
         particle.rotationX = unit() * 6.28318530718f;
         particle.rotationY = unit() * 6.28318530718f;
@@ -347,9 +345,9 @@ bool BlockBreakParticles::spawnLandingDust(Block type, Vec3 feet, float fallDist
         BlockBreakParticle particle;
         particle.type = type;
         particle.position = {feet.x, feet.y + 0.02f, feet.z};
-        particle.velocity = vanillaPieceVelocity(
-            (unit() * 2.0f - 1.0f) * 0.4f, (unit() * 2.0f - 1.0f) * 0.4f,
-            (unit() * 2.0f - 1.0f) * 0.4f, unit(), unit());
+        particle.velocity =
+            vanillaPieceVelocity((unit() * 2.0f - 1.0f) * 0.4f, (unit() * 2.0f - 1.0f) * 0.4f,
+                                 (unit() * 2.0f - 1.0f) * 0.4f, unit(), unit());
         applyVanillaPiece(particle, unit(), unit());
         particle.rotationX = unit() * 6.28318530718f;
         particle.rotationY = unit() * 6.28318530718f;
@@ -408,12 +406,12 @@ void BlockBreakParticles::update(float deltaTime,
         };
         const auto moveAxis = [&blocked, radius](Vec3& position, int axis, float distance) {
             const float maxSubstep = std::max(0.025f, radius * 0.5f);
-            const int steps = std::max(1, static_cast<int>(std::ceil(
-                                               std::fabs(distance) / maxSubstep)));
+            const int steps =
+                std::max(1, static_cast<int>(std::ceil(std::fabs(distance) / maxSubstep)));
             const Vec3 origin = position;
             for (int step = 1; step <= steps; ++step) {
-                const float offset = distance * static_cast<float>(step) /
-                                     static_cast<float>(steps);
+                const float offset =
+                    distance * static_cast<float>(step) / static_cast<float>(steps);
                 Vec3 candidate = origin;
                 if (axis == 0)
                     candidate.x += offset;
@@ -497,13 +495,12 @@ void BlockBreakParticles::drawBatch(const Mat4& projection, const Mat4& view, GL
         const AtlasUvRect uvRect =
             particle.itemTile >= 0
                 ? TextureAtlasLayout::uiTileUv(particle.itemTile)
-                : TextureAtlasLayout::blockTileUv(static_cast<int>(
-                      Chunk::textureForBlock(particle.type,
-                                             static_cast<int>(particle.textureFace))));
+                : TextureAtlasLayout::blockTileUv(static_cast<int>(Chunk::textureForBlock(
+                      particle.type, static_cast<int>(particle.textureFace))));
         for (int index : triangleOrder) {
-            const Vec3 interpolated = particle.previousPosition +
-                                      (particle.position - particle.previousPosition) *
-                                          std::clamp(partialTick, 0.0f, 1.0f);
+            const Vec3 interpolated =
+                particle.previousPosition + (particle.position - particle.previousPosition) *
+                                                std::clamp(partialTick, 0.0f, 1.0f);
             const Vec3 position = interpolated + cameraRight * (quadCorners[index][0] * half) +
                                   cameraUp * (quadCorners[index][1] * half);
             const float u =

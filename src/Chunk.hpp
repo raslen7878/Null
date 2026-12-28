@@ -4,6 +4,7 @@
 
 #include "DyeColor.hpp"
 #include "Math.hpp"
+#include "NetherTextureAtlas.hpp"
 
 #include <algorithm>
 #include <array>
@@ -1220,21 +1221,20 @@ enum class Block : std::uint16_t {
     WaxedOxidizedCopperDoorState0,
     WaxedOxidizedCopperDoorStateLast = WaxedOxidizedCopperDoorState0 + 15,
     WaxedOxidizedCutCopperShapeState0,
-    WaxedOxidizedCutCopperShapeStateLast =
-        WaxedOxidizedCutCopperShapeState0 + ShapedStatesPerFamilyForBlockIds - 1,
+    WaxedOxidizedCutCopperShapeStateLast = WaxedOxidizedCutCopperShapeState0 +
+        ShapedStatesPerFamilyForBlockIds - 1,
     // Append new block IDs after existing saved IDs.
     OxidizedCopperLantern,
     WaxedCutCopper,
     WaxedCutCopperShapeState0,
-    WaxedCutCopperShapeStateLast =
-        WaxedCutCopperShapeState0 + ShapedStatesPerFamilyForBlockIds - 1,
+    WaxedCutCopperShapeStateLast = WaxedCutCopperShapeState0 + ShapedStatesPerFamilyForBlockIds - 1,
     WhiteStainedGlassPane,
     YellowStainedGlassPane,
     NetherWartStage0,
     NetherWartStage1,
     NetherWartStage2,
     NetherWartStage3,
-// OVERWORLD_FULL_BLOCKS: appended at the end to preserve saved world IDs.
+    // OVERWORLD_FULL_BLOCKS: appended at the end to preserve saved world IDs.
     EmeraldOre,
     DeepslateEmeraldOre,
     EmeraldBlock,
@@ -1274,7 +1274,7 @@ enum class Block : std::uint16_t {
     BannerStateLast = BannerState0 + 319,
     AnvilState0, // ANVIL: damage (3) x axis (2)
     AnvilStateLast = AnvilState0 + 5,
-    SmithingTable,   // SMITHING_TABLE
+    SmithingTable, // SMITHING_TABLE
     // BANNER_DESIGNS: items only, one per painted design of this world
     BannerDesign0,
     BannerDesignLast = BannerDesign0 + 255,
@@ -1282,6 +1282,14 @@ enum class Block : std::uint16_t {
     WaterCauldron2,
     WaterCauldron3,
     OakPlanks, // OAK_PLANKS
+    SoulSoil,
+    WarpedNylium,
+    WarpedWartBlock,
+    Shroomlight,
+    CrimsonNylium,
+    NetherWartBlock,
+    AncientDebris,
+    NetherBricks
 };
 #include "ShapedBlocks.hpp" // SHAPED_BLOCKS: ids after the last block of the enum
 // COCOA: a pod on the side of a jungle log. 3 growth stages x 4 facings. facing = the way the
@@ -2331,7 +2339,7 @@ enum class TextureTile : int {
     NetherWartStage0Texture,
     NetherWartStage1Texture,
     NetherWartStage2Texture,
-// OVERWORLD_FULL_BLOCKS_TILES: appended at the end to preserve atlas indices.
+    // OVERWORLD_FULL_BLOCKS_TILES: appended at the end to preserve atlas indices.
     EmeraldOreTexture,
     DeepslateEmeraldOreTexture,
     EmeraldBlockTexture,
@@ -2390,10 +2398,21 @@ enum class TextureTile : int {
     AnvilTop,
     ChippedAnvilTop,
     DamagedAnvilTop,
-    SmithingTableTop,   // SMITHING_TABLE
-    SmithingTableBottom,   // SMITHING_TABLE
-    SmithingTableFront,   // SMITHING_TABLE
+    SmithingTableTop,    // SMITHING_TABLE
+    SmithingTableBottom, // SMITHING_TABLE
+    SmithingTableFront,  // SMITHING_TABLE
     SmithingTableSide,   // SMITHING_TABLE
+    SoulSoil,
+    WarpedNyliumSide,
+    WarpedNylium,
+    WarpedWartBlock,
+    Shroomlight,
+    CrimsonNyliumSide,
+    CrimsonNylium,
+    NetherWartBlock,
+    AncientDebrisTop,
+    AncientDebrisSide,
+    NetherBricks
 };
 
 // TURTLE_EGGS: 12 block ids = (number of eggs 1-4) x (crack stage 0-2).

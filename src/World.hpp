@@ -1,7 +1,7 @@
 #pragma once
 
 #include "Chunk.hpp"
-#include "LightEngine.hpp"   // LIGHT_ENGINE
+#include "LightEngine.hpp" // LIGHT_ENGINE
 #include "LightRules.hpp"
 #include "WorldSave.hpp"
 #include "redstone/Redstone.hpp"
@@ -96,9 +96,9 @@ class World {
     // LUSH_TELEPORT: the nearest lush chamber (see World.cpp).
     // STRUCTURE_TELEPORT: the nearest site of a structure ("desert_well" or "pillager_outpost").
     // outX / outZ = the middle of the structure, outY = the ground there.
-    bool findNearestStructure(const char* kind, int fromX, int fromZ, int minDistance, int searchRadius,
-                              const std::vector<std::pair<int, int>>& visited, int& outX, int& outY,
-                              int& outZ) const;
+    bool findNearestStructure(const char* kind, int fromX, int fromZ, int minDistance,
+                              int searchRadius, const std::vector<std::pair<int, int>>& visited,
+                              int& outX, int& outY, int& outZ) const;
     // OUTPOST_PILLAGERS: every site of a structure kind whose tower is within `radius` blocks of
     // (centerX, centerZ), as {tower x, tower z, tower top floor y, ground y, half the width}.
     std::string structureLootTable(int x, int y, int z) const; // LOOT
@@ -141,13 +141,12 @@ class World {
     // LIGHT_ENGINE: 15-level sky and block light, kept per chunk (main thread only).
     LightEngine lightEngine{
         Chunk::Height,
-        LightEngine::Rules{
-            [this](int x, int y, int z) {
-                return static_cast<int>(lightrules::opacity(lightBlock(x, y, z)));
-            },
-            [this](int x, int y, int z) {
-                return static_cast<int>(lightrules::emission(lightBlock(x, y, z)));
-            }}};
+        LightEngine::Rules{[this](int x, int y, int z) {
+                               return static_cast<int>(lightrules::opacity(lightBlock(x, y, z)));
+                           },
+                           [this](int x, int y, int z) {
+                               return static_cast<int>(lightrules::emission(lightBlock(x, y, z)));
+                           }}};
     mutable const Chunk* lightCacheChunk{nullptr};
     mutable int lightCacheX{0};
     mutable int lightCacheZ{0};

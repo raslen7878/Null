@@ -6,10 +6,10 @@
 
 // Pure anvil rules, independent of ItemStack. A small adapter converts to and from it.
 struct AnvilItem {
-    int typeId{0};            // unique per item kind (iron sword, bow, ...)
+    int typeId{0}; // unique per item kind (iron sword, bow, ...)
     bool enchantedBook{false};
-    int durability{0};        // REMAINING uses
-    int maxDurability{0};     // 0 = item has no durability
+    int durability{0};    // REMAINING uses
+    int maxDurability{0}; // 0 = item has no durability
     int efficiency{0};
     int unbreaking{0};
     bool mending{false};
@@ -26,7 +26,7 @@ inline constexpr int AnvilTooExpensive = 40;
 
 struct AnvilResult {
     bool valid{false};
-    bool tooExpensive{false};  // survival only: show the cost, block taking the result
+    bool tooExpensive{false}; // survival only: show the cost, block taking the result
     int levelCost{0};
     int materialsUsed{0};
     AnvilItem item{};

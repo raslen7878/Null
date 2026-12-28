@@ -365,6 +365,7 @@ enum class CraftRecipeId : std::size_t {
     BrownDyeFromCocoa, // COCOA_RECIPES
     Cookie,
     SmithingTable,   // SMITHING_TABLE
+    NetheriteIngot,  // NETHERITE
     Count
 };
 

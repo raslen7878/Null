@@ -313,8 +313,8 @@ void main() {
                 continue;
             if (names[static_cast<std::size_t>(index)].empty())
                 continue;
-            sprites[index] = particleResources.texture(names[static_cast<std::size_t>(index)],
-                                                       directory);
+            sprites[index] =
+                particleResources.texture(names[static_cast<std::size_t>(index)], directory);
         }
         popAvailable = true;
         for (int frame = 0; frame < 5; ++frame)
@@ -343,9 +343,11 @@ void main() {
         return static_cast<float>(randomState & 0x00ffffffU) / 16777216.0f;
     }
 
-    using SpawnHandler = std::function<bool(AmbientParticleKind, Vec3, Vec3, float, float,
-                                            float, float, float, float)>;
-    void setSpawnHandler(SpawnHandler handler) { spawnHandler = std::move(handler); }
+    using SpawnHandler = std::function<bool(AmbientParticleKind, Vec3, Vec3, float, float, float,
+                                            float, float, float)>;
+    void setSpawnHandler(SpawnHandler handler) {
+        spawnHandler = std::move(handler);
+    }
 
     bool hasDescription(const std::string& name) const {
         const std::vector<GLuint>* frames = particleResources.frames(name);
@@ -753,8 +755,8 @@ void main() {
                             break;
                         }
                         particle.position = separated;
-                        particle.velocity.y = -particle.velocity.y *
-                                              std::clamp(particle.restitution, 0.0f, 0.8f);
+                        particle.velocity.y =
+                            -particle.velocity.y * std::clamp(particle.restitution, 0.0f, 0.8f);
                         particle.velocity.x *= particle.floorFriction;
                         particle.velocity.z *= particle.floorFriction;
                     } else {
@@ -936,17 +938,18 @@ void main() {
                 sprite = 11 + std::min(7, static_cast<int>(particle.seed * 8.0f));
                 break;
             case AmbientParticleKind::Described: {
-                const std::vector<GLuint>* frames = particleResources.frames(particle.descriptionName);
+                const std::vector<GLuint>* frames =
+                    particleResources.frames(particle.descriptionName);
                 if (frames == nullptr || frames->empty())
                     continue;
-                const std::size_t frameProgress = particle.useAnimationFrames
-                    ? std::min(frames->size() - 1,
-                               static_cast<std::size_t>(t * static_cast<float>(frames->size())))
-                    : std::min(frames->size() - 1,
-                               static_cast<std::size_t>(particle.seed * frames->size()));
-                const std::size_t frame = particle.reverseFrameOrder
-                                              ? frames->size() - 1 - frameProgress
-                                              : frameProgress;
+                const std::size_t frameProgress =
+                    particle.useAnimationFrames
+                        ? std::min(frames->size() - 1,
+                                   static_cast<std::size_t>(t * static_cast<float>(frames->size())))
+                        : std::min(frames->size() - 1,
+                                   static_cast<std::size_t>(particle.seed * frames->size()));
+                const std::size_t frame =
+                    particle.reverseFrameOrder ? frames->size() - 1 - frameProgress : frameProgress;
                 const GLuint texture = (*frames)[frame];
                 if (texture == 0)
                     continue;
@@ -1011,9 +1014,9 @@ void main() {
                 const float cornerX = corners[index][0] * spinCos - corners[index][1] * spinSin;
                 const float cornerY = corners[index][0] * spinSin + corners[index][1] * spinCos;
                 const bool rain = particle.kind == AmbientParticleKind::Rain;
-                const Vec3 interpolated = particle.previousPosition +
-                                          (particle.position - particle.previousPosition) *
-                                              std::clamp(partialTick, 0.0f, 1.0f);
+                const Vec3 interpolated =
+                    particle.previousPosition + (particle.position - particle.previousPosition) *
+                                                    std::clamp(partialTick, 0.0f, 1.0f);
                 const Vec3 position = interpolated +
                                       cameraRight * (cornerX * half * (rain ? 0.18f : 1.0f)) +
                                       cameraUp * (cornerY * half * (rain ? 5.0f : 1.0f));

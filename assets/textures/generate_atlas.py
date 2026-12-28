@@ -15,7 +15,7 @@ PADDING = 2
 BLOCK_COLUMNS = 6
 BLOCK_ROWS = 136   # NETHER_WART: tiles through 752
 UI_COLUMNS = 8
-UI_ROWS = 171  # REDSTONE_BLAZE_GHAST_ITEMS: was 227  # 342 built-in tiles plus up to 1020 block_icons tiles
+UI_ROWS = 172  # REDSTONE_BLAZE_GHAST_ITEMS: was 227  # 342 built-in tiles plus up to 1020 block_icons tiles
 BLOCK_ICON_FIRST_UI_TILE = 356
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 

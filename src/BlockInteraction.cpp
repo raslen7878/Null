@@ -1,6 +1,6 @@
-#include "BannerShape.hpp"
-#include "BannerPatterns.hpp"
 #include "BlockInteraction.hpp"
+#include "BannerPatterns.hpp"
+#include "BannerShape.hpp"
 #include <cstdlib>
 #include <iostream> // REDSTONE_PORTAL_CORNERS
 #include <vector>
@@ -35,7 +35,6 @@ static bool bellSupported(const World& world, Block bell, int x, int y, int z) {
         return world.isSolidAtBlock(x, y + 1, z);
     return world.isSolidAtBlock(x - dirX[bellFacing(bell)], y, z - dirZ[bellFacing(bell)]);
 }
-
 
 namespace {
 
@@ -284,9 +283,9 @@ int treeRand(int n) {
 
 // Free for a trunk or for leaves: nothing there, a small plant, or a sapling.
 bool treeCellFree(Block b) {
-    return b == Block::Air || isSapling(b) || b == Block::ShortGrass ||
-           b == Block::ShortDryGrass || b == Block::TallDryGrass || b == Block::TallDryGrassTop ||
-           b == Block::TallGrass || b == Block::Snow;
+    return b == Block::Air || isSapling(b) || b == Block::ShortGrass || b == Block::ShortDryGrass ||
+           b == Block::TallDryGrass || b == Block::TallDryGrassTop || b == Block::TallGrass ||
+           b == Block::Snow;
 }
 
 struct TreeCell {
@@ -1176,15 +1175,15 @@ void dropUnsupportedSigns(World& world, DroppedItems& droppedItems, int x, int y
             droppedItems.spawn(bannerDrop(bx, y, bz, side), Vec3{bx + 0.5f, y + 0.5f, bz + 0.5f});
     }
     // BELL: the bells around that hung on or stood on this block drop too.
-    constexpr int near[6][3] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+    constexpr int near[6][3] = {{1, 0, 0},  {-1, 0, 0}, {0, 1, 0},
+                                {0, -1, 0}, {0, 0, 1},  {0, 0, -1}};
     for (const auto& d : near) {
         const int bx = x + d[0], by = y + d[1], bz = z + d[2];
         Block bell = Block::Air;
         if (world.tryGetBlockAtWorld(bx, by, bz, bell) && isBellBlock(bell) &&
             !bellSupported(world, bell, bx, by, bz) &&
             world.setBlockAtWorld(bx, by, bz, Block::Air)) {
-            droppedItems.spawn(Block::BellState0,
-                               Vec3{bx + 0.5f, by + 0.5f, bz + 0.5f});
+            droppedItems.spawn(Block::BellState0, Vec3{bx + 0.5f, by + 0.5f, bz + 0.5f});
         }
     }
 }
@@ -1467,9 +1466,9 @@ bool breakTargetedBlock(World& world, DroppedItems& droppedItems, BlockBreakPart
                 droppedItems.removeLast();
                 return false;
             }
-            spawnBreakBurst(actual, {static_cast<float>(hit.block.x),
-                                     static_cast<float>(hit.block.y),
-                                     static_cast<float>(hit.block.z)});
+            spawnBreakBurst(actual,
+                            {static_cast<float>(hit.block.x), static_cast<float>(hit.block.y),
+                             static_cast<float>(hit.block.z)});
             return true;
         }
         if (isCropBlock(actual)) {
@@ -1616,12 +1615,12 @@ bool breakTargetedBlock(World& world, DroppedItems& droppedItems, BlockBreakPart
         actual == Block::RedstoneBlock || actual == Block::LapisBlock ||
         actual == Block::IronBlock || actual == Block::RawIronBlock ||
         actual == Block::RawCopperBlock || actual == Block::BlueIce || actual == Block::PackedIce ||
-        actual == Block::IronBars || actual == Block::IronChain || actual == Block::Stonecutter || isAnvilBlock(actual) ||
-        actual == Block::StoneBricks || actual == Block::ChiseledStoneBricks ||
-        actual == Block::Sandstone || actual == Block::ChiseledSandstone ||
-        actual == Block::CutSandstone || actual == Block::SmoothSandstone ||
-        actual == Block::RedSandstone || actual == Block::ChiseledRedSandstone ||
-        actual == Block::CutRedSandstone ||
+        actual == Block::IronBars || actual == Block::IronChain || actual == Block::Stonecutter ||
+        isAnvilBlock(actual) || actual == Block::StoneBricks ||
+        actual == Block::ChiseledStoneBricks || actual == Block::Sandstone ||
+        actual == Block::ChiseledSandstone || actual == Block::CutSandstone ||
+        actual == Block::SmoothSandstone || actual == Block::RedSandstone ||
+        actual == Block::ChiseledRedSandstone || actual == Block::CutRedSandstone ||
         (actual >= Block::CobbledDeepslate && actual <= Block::CrackedDeepslateTiles);
     const bool canHarvest = toolStack.isTool() && toolCanHarvestBlock(toolStack.tool, actual);
 
@@ -1638,15 +1637,15 @@ bool breakTargetedBlock(World& world, DroppedItems& droppedItems, BlockBreakPart
     const Block dropped =
         isCandleBlock(actual)                    ? candleWithLit(actual, false)
         : (actual == Block::Stone && !silkTouch) ? Block::Cobblestone
-        : actual == Block::DirtPath            ? Block::Dirt
-        : actual == Block::SnowyGrass          ? Block::Dirt
-        : isFurnaceLikeBlock(actual)           ? unlitFurnaceBlock(actual)
-        : isAnvilBlock(actual) ? Block::AnvilState0 // ANVIL
-        : isBellBlock(actual)                  ? Block::BellState0 // BELL
-        : isWaterCauldron(actual)              ? Block::Cauldron   // WATER_CAULDRON
-        : isBannerBlock(actual)                ? bannerDrop(hit.block.x, hit.block.y, hit.block.z, actual)
-        : isComposterBlock(actual)             ? Block::Composter // COMPOSTER
-        : isBarrelBlock(actual)                ? Block::Barrel    // BARREL
+        : actual == Block::DirtPath              ? Block::Dirt
+        : actual == Block::SnowyGrass            ? Block::Dirt
+        : isFurnaceLikeBlock(actual)             ? unlitFurnaceBlock(actual)
+        : isAnvilBlock(actual)                   ? Block::AnvilState0 // ANVIL
+        : isBellBlock(actual)                    ? Block::BellState0  // BELL
+        : isWaterCauldron(actual)                ? Block::Cauldron    // WATER_CAULDRON
+        : isBannerBlock(actual)    ? bannerDrop(hit.block.x, hit.block.y, hit.block.z, actual)
+        : isComposterBlock(actual) ? Block::Composter // COMPOSTER
+        : isBarrelBlock(actual)    ? Block::Barrel    // BARREL
         : redstone::isBeeNest(actual)
             ? Block::BeeNest             // BEE_NEST_HONEY: any level drops a plain nest
         : redstone::isCopperBulb(actual) // COPPER_BULB: it drops unlit, with its oxidation stage
@@ -1908,8 +1907,10 @@ bool placeBanner(World& world, Inventory& inventory, const BlockRayHit& hit, Vec
         state = signRotationFromLook(lookDirection.x, lookDirection.z);
         --support.y;
     } else if (hit.face != BlockFace::Bottom) {
-        state = hit.face == BlockFace::Front ? 16 : hit.face == BlockFace::Right ? 17
-                : hit.face == BlockFace::Back ? 18 : 19;
+        state = hit.face == BlockFace::Front   ? 16
+                : hit.face == BlockFace::Right ? 17
+                : hit.face == BlockFace::Back  ? 18
+                                               : 19;
         support = hit.block;
     } else {
         return false;
@@ -1941,10 +1942,18 @@ bool placeBell(World& world, Inventory& inventory, const BlockRayHit& hit, Vec3 
         else
             facing = lookDirection.z > 0.0f ? 0 : 2;
         break;
-    case BlockFace::Back:  facing = 0; break;
-    case BlockFace::Right: facing = 1; break;
-    case BlockFace::Front: facing = 2; break;
-    case BlockFace::Left:  facing = 3; break;
+    case BlockFace::Back:
+        facing = 0;
+        break;
+    case BlockFace::Right:
+        facing = 1;
+        break;
+    case BlockFace::Front:
+        facing = 2;
+        break;
+    case BlockFace::Left:
+        facing = 3;
+        break;
     }
     const Block bell = bellBlock(attach, facing);
     const BlockPosition at = hit.placement;
@@ -2347,7 +2356,7 @@ bool useFarmingItem(World& world, Inventory& inventory, const BlockRayHit& hit,
     const ItemStack stack = inventory.slot(toolSlot);
 
     if (stack.craftItem == CraftItem::BoneMeal) { // COMPOSTER
-        if (isCocoaBlock(hit.blockType)) { // COCOA_BONEMEAL: ripens a pod by one stage
+        if (isCocoaBlock(hit.blockType)) {        // COCOA_BONEMEAL: ripens a pod by one stage
             const int podStage = cocoaStage(hit.blockType);
             if (podStage >= 2)
                 return false;
@@ -2428,11 +2437,9 @@ bool useFarmingItem(World& world, Inventory& inventory, const BlockRayHit& hit,
     }
 
     const bool supportedSoil =
-        stack.craftItem == CraftItem::SweetBerries
-            ? supportsSweetBerryBush(hit.blockType)
-            : stack.craftItem == CraftItem::NetherWart
-                  ? hit.blockType == Block::SouldSand
-                  : isFarmlandBlock(hit.blockType);
+        stack.craftItem == CraftItem::SweetBerries ? supportsSweetBerryBush(hit.blockType)
+        : stack.craftItem == CraftItem::NetherWart ? hit.blockType == Block::SouldSand
+                                                   : isFarmlandBlock(hit.blockType);
     if (stack.isCraftItem() && stack.craftItem == CraftItem::CocoaBeans) { // COCOA
         int facing = -1;
         switch (hit.face) {
@@ -2630,9 +2637,8 @@ void updateFarming(World& world, int centerX, int centerY, int centerZ, float de
                     cropGrowthStage(crop) >= cropMaxGrowthStage(crop)) {
                     continue;
                 }
-                const bool supported = isNetherWartCrop(crop)
-                                           ? soil == Block::SouldSand
-                                           : isFarmlandBlock(soil);
+                const bool supported =
+                    isNetherWartCrop(crop) ? soil == Block::SouldSand : isFarmlandBlock(soil);
                 if (!supported)
                     continue;
                 const int denominator = soil == Block::MoistFarmland ? 300 : 2100;
@@ -3085,16 +3091,16 @@ void updateFallingAnvils(World& world, int centerX, int centerY, int centerZ, fl
         scanTimer = 0.0f;
         for (int x = centerX - 16; x <= centerX + 16; ++x) {
             for (int z = centerZ - 16; z <= centerZ + 16; ++z) {
-                for (int y = std::max(1, centerY - 16);
-                     y <= centerY + 24 && y < Chunk::Height; ++y) {
+                for (int y = std::max(1, centerY - 16); y <= centerY + 24 && y < Chunk::Height;
+                     ++y) {
                     Block block = Block::Air;
                     Block below = Block::Air;
                     if (!world.tryGetBlockAtWorld(x, y, z, block) || !isAnvilBlock(block) ||
                         !world.tryGetBlockAtWorld(x, y - 1, z, below) ||
                         !stalactiteCanFallInto(below))
                         continue;
-                    const bool known = std::any_of(
-                        falling.begin(), falling.end(), [&](const FallingAnvil& anvil) {
+                    const bool known =
+                        std::any_of(falling.begin(), falling.end(), [&](const FallingAnvil& anvil) {
                             return anvil.x == x && anvil.y == y && anvil.z == z;
                         });
                     if (!known) {
@@ -3124,8 +3130,8 @@ void updateFallingAnvils(World& world, int centerX, int centerY, int centerZ, fl
                 if (!world.tryGetBlockAtWorld(anvil.x, anvil.y, anvil.z, block) ||
                     !isAnvilBlock(block)) {
                     finished = true; // somebody broke it in the air
-                } else if (anvil.y <= 0 || !world.tryGetBlockAtWorld(anvil.x, anvil.y - 1,
-                                                                     anvil.z, below)) {
+                } else if (anvil.y <= 0 ||
+                           !world.tryGetBlockAtWorld(anvil.x, anvil.y - 1, anvil.z, below)) {
                     anvil.pending = 0.0f; // wait for the chunk
                     break;
                 } else if (!stalactiteCanFallInto(below)) {
@@ -3245,7 +3251,8 @@ bool placeBed(World& world, Inventory& inventory, const BlockRayHit& hit, Vec3 l
 namespace {
 
 bool isFlammable(Block block) {
-    return isLeavesBlock(block) || isLogBlock(block) || (block == Block::BirchPlanks || block == Block::OakPlanks) ||
+    return isLeavesBlock(block) || isLogBlock(block) ||
+           (block == Block::BirchPlanks || block == Block::OakPlanks) ||
            block == Block::DarkOakPlanks ||
            (isExtraPlanksBlock(block) && block != Block::CrimsonPlanks &&
             block != Block::WarpedPlanks) // WOOD_DOORS: nether wood does not burn

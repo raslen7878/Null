@@ -470,6 +470,12 @@ int craftItemTile(CraftItem item) {
         return static_cast<int>(UiTextureTile::PumpkinPie);
     case CraftItem::RabbitStew:
         return static_cast<int>(UiTextureTile::RabbitStew);
+    case CraftItem::AncientDebris: // NETHERITE
+        return static_cast<int>(UiTextureTile::AncientDebris);
+    case CraftItem::NetheriteScrap: // NETHERITE
+        return static_cast<int>(UiTextureTile::NetheriteScrap);
+    case CraftItem::NetheriteIngot: // NETHERITE
+        return static_cast<int>(UiTextureTile::NetheriteIngot);
     case CraftItem::TotemOfUndying:
         return static_cast<int>(UiTextureTile::Totem);
     case CraftItem::Clock:

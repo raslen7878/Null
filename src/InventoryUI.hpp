@@ -5,10 +5,10 @@
 #include "Chest.hpp"
 #include "Crafting.hpp"
 #include "EnchantBook.hpp" // ENCHANT_UI_V2
-#include "MerchantView.hpp"   // VILLAGER_TRADES
 #include "EnchantingTable.hpp"
 #include "Furnace.hpp"
 #include "Inventory.hpp"
+#include "MerchantView.hpp" // VILLAGER_TRADES
 #include "RecipeBook.hpp"
 #include "StatusEffects.hpp"
 #include "SurvivalStats.hpp"
@@ -114,16 +114,16 @@ class InventoryUI {
     int enchantingTableSlotAt(int width, int height, double cursorX, double cursorY) const;
     // VILLAGER_TRADES: the trading screen (a 276 x 166 panel; the player inventory sits
     // 100 px further right than on the other screens).
-    void drawMerchant(int width, int height, const Inventory& inventory,
-                      const ItemStack& carried, double cursorX, double cursorY,
-                      const MerchantView& view, GLuint atlas, GLuint uiAtlas);
+    void drawMerchant(int width, int height, const Inventory& inventory, const ItemStack& carried,
+                      double cursorX, double cursorY, const MerchantView& view, GLuint atlas,
+                      GLuint uiAtlas);
     // 0..35 = inventory slot (27 main slots, then the hotbar), -1 = none.
     int merchantInventorySlotAt(int width, int height, double cursorX, double cursorY) const;
     // 0, 1 = payment slots, 2 = result slot, -1 = none.
     int merchantTradeSlotAt(int width, int height, double cursorX, double cursorY) const;
     // Index of the offer under the cursor (row + scroll), or -1.
-    int merchantOfferAt(int width, int height, double cursorX, double cursorY,
-                        int offerCount, int scroll) const;
+    int merchantOfferAt(int width, int height, double cursorX, double cursorY, int offerCount,
+                        int scroll) const;
     bool merchantScrollerAt(int width, int height, double cursorX, double cursorY,
                             int offerCount) const;
     int merchantScrollFromCursor(int width, int height, double cursorY, int offerCount) const;

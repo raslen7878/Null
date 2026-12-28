@@ -6,9 +6,9 @@
 //
 // Header only. All the tunable numbers are in HandRenderer::Pose below.
 
-#include "BoatTypes.hpp"
-#include "BannerShape.hpp" // BANNER
+#include "BannerShape.hpp"  // BANNER
 #include "BlockIconMap.hpp" // BELL
+#include "BoatTypes.hpp"
 #include "Chunk.hpp"
 #include "CompassIcon.hpp" // COMPASS
 #include "FenceIcons.hpp"  // WOOD_FENCE_ITEMS
@@ -107,7 +107,15 @@ class HandRenderer {
         Mat4 bob{Mat4::identity()};  // same view-bobbing matrix the world uses
     };
 
-    enum class Kind { None, Arm, Block, Sprite, Shield, WoolBlock, Trident }; // REDSTONE_TRIDENT_HAND
+    enum class Kind {
+        None,
+        Arm,
+        Block,
+        Sprite,
+        Shield,
+        WoolBlock,
+        Trident
+    }; // REDSTONE_TRIDENT_HAND
 
     // Everything needed to draw one frame; pure data, no OpenGL.
     struct Call {
@@ -215,10 +223,11 @@ class HandRenderer {
         return program != 0 && vao != 0 && vbo != 0;
     }
 
-    // SHIELD_IN_HAND: the shield in the third-person avatar's hand (world pass, nothing is cleared).
-    // armModel = model matrix of the right arm (PlayerAvatar::rightArmModel). The plate (12 x 22
-    // pixels like Minecraft's) hangs in front of the hand, which is 1 px in, 10 px down the arm and
-    // 2 px forward; tiltDegrees keeps it upright when the arm is raised (PlayerAvatar::shieldTilt).
+    // SHIELD_IN_HAND: the shield in the third-person avatar's hand (world pass, nothing is
+    // cleared). armModel = model matrix of the right arm (PlayerAvatar::rightArmModel). The plate
+    // (12 x 22 pixels like Minecraft's) hangs in front of the hand, which is 1 px in, 10 px down
+    // the arm and 2 px forward; tiltDegrees keeps it upright when the arm is raised
+    // (PlayerAvatar::shieldTilt).
     void drawWorldShield(const Mat4& projection, const Mat4& view, const Mat4& armModel,
                          float tiltDegrees, float light) {
         if (!isReady() || shieldTexture == 0)
@@ -654,9 +663,13 @@ class HandRenderer {
             case CraftItem::SplashHealingPotion:
                 return static_cast<int>(
                     UiTextureTile::SplashHealingPotion); // REDSTONE_SPLASH_ICONS
-            case CraftItem::PoisonPotion: return static_cast<int>(UiTextureTile::PoisonPotion);   // REDSTONE_POISON_POTION
-            case CraftItem::SplashPoisonPotion: return static_cast<int>(UiTextureTile::SplashPoisonPotion);   // REDSTONE_POISON_POTION
-            case CraftItem::Trident: return static_cast<int>(UiTextureTile::Trident);   // REDSTONE_TRIDENT_ITEM
+            case CraftItem::PoisonPotion:
+                return static_cast<int>(UiTextureTile::PoisonPotion); // REDSTONE_POISON_POTION
+            case CraftItem::SplashPoisonPotion:
+                return static_cast<int>(
+                    UiTextureTile::SplashPoisonPotion); // REDSTONE_POISON_POTION
+            case CraftItem::Trident:
+                return static_cast<int>(UiTextureTile::Trident); // REDSTONE_TRIDENT_ITEM
             case CraftItem::HarmingPotion:
                 return static_cast<int>(UiTextureTile::HarmingPotion); // FERMENTED_SPIDER_EYE
             case CraftItem::WeaknessPotion:
@@ -908,16 +921,22 @@ class HandRenderer {
                 return static_cast<int>(UiTextureTile::AxolotlBucket); // AXOLOTL_BUCKET
             case CraftItem::ArmadilloScute:
                 return static_cast<int>(UiTextureTile::ArmadilloScute);
-    case CraftItem::RabbitHide:
-        return static_cast<int>(UiTextureTile::RabbitHide);
-    case CraftItem::PumpkinPie:
-        return static_cast<int>(UiTextureTile::PumpkinPie);
-    case CraftItem::RabbitStew:
-        return static_cast<int>(UiTextureTile::RabbitStew);
+            case CraftItem::RabbitHide:
+                return static_cast<int>(UiTextureTile::RabbitHide);
+            case CraftItem::PumpkinPie:
+                return static_cast<int>(UiTextureTile::PumpkinPie);
+            case CraftItem::RabbitStew:
+                return static_cast<int>(UiTextureTile::RabbitStew);
+            case CraftItem::AncientDebris: // NETHERITE
+        return static_cast<int>(UiTextureTile::AncientDebris);
+    case CraftItem::NetheriteScrap: // NETHERITE
+        return static_cast<int>(UiTextureTile::NetheriteScrap);
+    case CraftItem::NetheriteIngot: // NETHERITE
+        return static_cast<int>(UiTextureTile::NetheriteIngot);
     case CraftItem::TotemOfUndying:
-        return static_cast<int>(UiTextureTile::Totem);
-    case CraftItem::Clock:
-        return static_cast<int>(UiTextureTile::Clock);
+                return static_cast<int>(UiTextureTile::Totem);
+            case CraftItem::Clock:
+                return static_cast<int>(UiTextureTile::Clock);
             case CraftItem::Paper:
                 return static_cast<int>(UiTextureTile::Paper); // CARTOGRAPHY_TABLE
             case CraftItem::Compass:
@@ -929,46 +948,46 @@ class HandRenderer {
             case CraftItem::ChestMinecart:                         // CHEST_MINECART
                 return 320;
             case CraftItem::OakBoat:
-            return boatUiTile(CraftItem::OakBoat);
-        case CraftItem::OakChestBoat:
-            return boatUiTile(CraftItem::OakChestBoat);
-        case CraftItem::SpruceBoat:
-            return boatUiTile(CraftItem::SpruceBoat);
-        case CraftItem::SpruceChestBoat:
-            return boatUiTile(CraftItem::SpruceChestBoat);
-        case CraftItem::BirchBoat:
-            return boatUiTile(CraftItem::BirchBoat);
-        case CraftItem::BirchChestBoat:
-            return boatUiTile(CraftItem::BirchChestBoat);
-        case CraftItem::JungleBoat:
-            return boatUiTile(CraftItem::JungleBoat);
-        case CraftItem::JungleChestBoat:
-            return boatUiTile(CraftItem::JungleChestBoat);
-        case CraftItem::AcaciaBoat:
-            return boatUiTile(CraftItem::AcaciaBoat);
-        case CraftItem::AcaciaChestBoat:
-            return boatUiTile(CraftItem::AcaciaChestBoat);
-        case CraftItem::DarkOakBoat:
-            return boatUiTile(CraftItem::DarkOakBoat);
-        case CraftItem::DarkOakChestBoat:
-            return boatUiTile(CraftItem::DarkOakChestBoat);
-        case CraftItem::MangroveBoat:
-            return boatUiTile(CraftItem::MangroveBoat);
-        case CraftItem::MangroveChestBoat:
-            return boatUiTile(CraftItem::MangroveChestBoat);
-        case CraftItem::CherryBoat:
-            return boatUiTile(CraftItem::CherryBoat);
-        case CraftItem::CherryChestBoat:
-            return boatUiTile(CraftItem::CherryChestBoat);
-        case CraftItem::PaleOakBoat:
-            return boatUiTile(CraftItem::PaleOakBoat);
-        case CraftItem::PaleOakChestBoat:
-            return boatUiTile(CraftItem::PaleOakChestBoat);
-        case CraftItem::PoplarBoat:
-            return boatUiTile(CraftItem::PoplarBoat);
-        case CraftItem::PoplarChestBoat:
-            return boatUiTile(CraftItem::PoplarChestBoat);
-        case CraftItem::Minecart:
+                return boatUiTile(CraftItem::OakBoat);
+            case CraftItem::OakChestBoat:
+                return boatUiTile(CraftItem::OakChestBoat);
+            case CraftItem::SpruceBoat:
+                return boatUiTile(CraftItem::SpruceBoat);
+            case CraftItem::SpruceChestBoat:
+                return boatUiTile(CraftItem::SpruceChestBoat);
+            case CraftItem::BirchBoat:
+                return boatUiTile(CraftItem::BirchBoat);
+            case CraftItem::BirchChestBoat:
+                return boatUiTile(CraftItem::BirchChestBoat);
+            case CraftItem::JungleBoat:
+                return boatUiTile(CraftItem::JungleBoat);
+            case CraftItem::JungleChestBoat:
+                return boatUiTile(CraftItem::JungleChestBoat);
+            case CraftItem::AcaciaBoat:
+                return boatUiTile(CraftItem::AcaciaBoat);
+            case CraftItem::AcaciaChestBoat:
+                return boatUiTile(CraftItem::AcaciaChestBoat);
+            case CraftItem::DarkOakBoat:
+                return boatUiTile(CraftItem::DarkOakBoat);
+            case CraftItem::DarkOakChestBoat:
+                return boatUiTile(CraftItem::DarkOakChestBoat);
+            case CraftItem::MangroveBoat:
+                return boatUiTile(CraftItem::MangroveBoat);
+            case CraftItem::MangroveChestBoat:
+                return boatUiTile(CraftItem::MangroveChestBoat);
+            case CraftItem::CherryBoat:
+                return boatUiTile(CraftItem::CherryBoat);
+            case CraftItem::CherryChestBoat:
+                return boatUiTile(CraftItem::CherryChestBoat);
+            case CraftItem::PaleOakBoat:
+                return boatUiTile(CraftItem::PaleOakBoat);
+            case CraftItem::PaleOakChestBoat:
+                return boatUiTile(CraftItem::PaleOakChestBoat);
+            case CraftItem::PoplarBoat:
+                return boatUiTile(CraftItem::PoplarBoat);
+            case CraftItem::PoplarChestBoat:
+                return boatUiTile(CraftItem::PoplarChestBoat);
+            case CraftItem::Minecart:
                 return static_cast<int>(UiTextureTile::MinecartIcon); // RAILS
             case CraftItem::TurtleScute:
                 return static_cast<int>(UiTextureTile::TurtleScute); // TURTLE_SCUTE
@@ -1018,7 +1037,9 @@ class HandRenderer {
                          translationMatrix({-3.0f / 16.0f, 11.0f / 16.0f, 1.0f / 16.0f}) *
                          handRotationY(-90.0f) * handRotationZ(0.0f) *
                          handScale(1.0f, 1.0f, 1.0f); // REDSTONE_TRIDENT_HAND_TUNE
-            appendHeldTrident(call.vertices, translationMatrix({0.0f, 0.2f * TridentCharge, 0.25f * TridentCharge}) * call.model); // REDSTONE_TRIDENT_CHARGE
+            appendHeldTrident(call.vertices, translationMatrix({0.0f, 0.2f * TridentCharge,
+                                                                0.25f * TridentCharge}) *
+                                                 call.model); // REDSTONE_TRIDENT_CHARGE
         } else if (held.isCraftItem() && held.craftItem == CraftItem::Shield && hasShieldTexture) {
             call.kind = Kind::Shield;
             appendHeldShield(call.vertices);
@@ -1070,9 +1091,10 @@ class HandRenderer {
     GLuint shieldTexture{0};
     GLuint tridentTexture{0}; // REDSTONE_TRIDENT_HAND
     static inline bool TridentTextureReady{false};
-public: // REDSTONE_TRIDENT_CHARGE_FIX
+
+  public:                                    // REDSTONE_TRIDENT_CHARGE_FIX
     static inline float TridentCharge{0.0f}; // 0..1
-private:
+  private:
     float skinWidth{64.0f};
     float skinHeight{64.0f};
     bool slimArm{false};
@@ -1485,14 +1507,14 @@ private:
         constexpr float faceShade[6] = {0.6f, 0.6f, 1.0f, 0.5f, 0.8f, 0.8f};
         if (isBannerBlock(block)) { // BANNER
             const float plain[4] = {1.0f, 1.0f, 1.0f, 0.0f};
-            emitBannerModel(bannerBlock(bannerColor(block)),
-                            [&](float x, float y, float z, float u, float v, int face, float) {
-                                const float position[3] = {(x - 0.5f) * 0.54f,
-                                                           (y - 0.917f) * 0.54f,
-                                                           (z - 0.5f) * 0.54f};
-                                pushVertex(out, position, u, v, plain, faceShade[face]);
-                            },
-                            bannerItemLayers(block));
+            emitBannerModel(
+                bannerBlock(bannerColor(block)),
+                [&](float x, float y, float z, float u, float v, int face, float) {
+                    const float position[3] = {(x - 0.5f) * 0.54f, (y - 0.917f) * 0.54f,
+                                               (z - 0.5f) * 0.54f};
+                    pushVertex(out, position, u, v, plain, faceShade[face]);
+                },
+                bannerItemLayers(block));
             return;
         }
         if (isShapedFamilyBlock(block)) { // SHAPED_BLOCKS: slab, stairs, wall in the hand
@@ -1625,8 +1647,9 @@ private:
         }
     }
 
-    // REDSTONE_TRIDENT_HAND: the vanilla trident model (texture 32 x 32). y-up: the prongs point to +Y and the
-    // shaft hangs below the origin, like the model in TridentModel.java seen through the item transform.
+    // REDSTONE_TRIDENT_HAND: the vanilla trident model (texture 32 x 32). y-up: the prongs point to
+    // +Y and the shaft hangs below the origin, like the model in TridentModel.java seen through the
+    // item transform.
     static void appendHeldTrident(std::vector<float>& out, const Mat4& model) {
         constexpr float px = 1.0f / 16.0f;
         struct TridentPart {
@@ -1636,11 +1659,11 @@ private:
             float v;
         };
         const TridentPart parts[5] = {
-            {{-0.5f, -27.0f, -0.5f}, {0.5f, -2.0f, 0.5f}, 0.0f, 6.0f},  // shaft
-            {{-1.5f, -2.0f, -0.5f}, {1.5f, 0.0f, 0.5f}, 4.0f, 0.0f},    // base
-            {{-2.5f, -1.0f, -0.5f}, {-1.5f, 3.0f, 0.5f}, 4.0f, 3.0f},   // left prong
-            {{-0.5f, 0.0f, -0.5f}, {0.5f, 4.0f, 0.5f}, 0.0f, 0.0f},     // middle prong
-            {{1.5f, -1.0f, -0.5f}, {2.5f, 3.0f, 0.5f}, 4.0f, 3.0f}};    // right prong
+            {{-0.5f, -27.0f, -0.5f}, {0.5f, -2.0f, 0.5f}, 0.0f, 6.0f}, // shaft
+            {{-1.5f, -2.0f, -0.5f}, {1.5f, 0.0f, 0.5f}, 4.0f, 0.0f},   // base
+            {{-2.5f, -1.0f, -0.5f}, {-1.5f, 3.0f, 0.5f}, 4.0f, 3.0f},  // left prong
+            {{-0.5f, 0.0f, -0.5f}, {0.5f, 4.0f, 0.5f}, 0.0f, 0.0f},    // middle prong
+            {{1.5f, -1.0f, -0.5f}, {2.5f, 3.0f, 0.5f}, 4.0f, 3.0f}};   // right prong
         const float tint[4] = {1.0f, 1.0f, 1.0f, 0.0f};
         for (const TridentPart& part : parts) {
             const float w = part.maximum[0] - part.minimum[0];
@@ -1653,10 +1676,12 @@ private:
                 return SkinRegion{x * 2.0f, y * 2.0f, width * 2.0f, height * 2.0f};
             };
             // order: -x, +x, +y, -y, -z, +z
-            const SkinRegion regions[6] = {
-                region(u, v + d, d, h),         region(u + d + w, v + d, d, h),
-                region(u + d, v, w, d),         region(u + d + w, v, w, d),
-                region(u + 2.0f * d + w, v + d, w, h), region(u + d, v + d, w, h)};
+            const SkinRegion regions[6] = {region(u, v + d, d, h),
+                                           region(u + d + w, v + d, d, h),
+                                           region(u + d, v, w, d),
+                                           region(u + d + w, v, w, d),
+                                           region(u + 2.0f * d + w, v + d, w, h),
+                                           region(u + d, v + d, w, h)};
             const float lo[3] = {part.minimum[0] * px, part.minimum[1] * px, part.minimum[2] * px};
             const float hi[3] = {part.maximum[0] * px, part.maximum[1] * px, part.maximum[2] * px};
             appendBox(out, lo, hi, regions, 64.0f, 64.0f, tint, model);

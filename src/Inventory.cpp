@@ -15,9 +15,11 @@ bool losesDurability(std::uint8_t unbreakingLevel) {
 }
 
 bool enchantableStack(const ItemStack& stack) {
-    return stack.isTool() || stack.isArmor()
-        || (stack.isCraftItem() && (stack.craftItem == CraftItem::Trident || stack.craftItem == CraftItem::Bow)) /* REDSTONE_TRIDENT_ENCHANTS */ ||
-           (stack.isCraftItem() && stack.craftItem == CraftItem::EnchantedBook) ||
+    return stack.isTool() || stack.isArmor() ||
+           (stack.isCraftItem() &&
+            (stack.craftItem == CraftItem::Trident ||
+             stack.craftItem == CraftItem::Bow)) /* REDSTONE_TRIDENT_ENCHANTS */
+           || (stack.isCraftItem() && stack.craftItem == CraftItem::EnchantedBook) ||
            (stack.isCraftItem() && stack.craftItem == CraftItem::FlintAndSteel);
 }
 
@@ -168,7 +170,28 @@ bool Inventory::isValidBlock(Block type) {
     if (type == Block::SmoothQuartz)
         return true;
 
-// OVERWORLD_FULL_BLOCKS
+    if (type == Block::SoulSoil)
+        return true;
+
+    if (type == Block::WarpedNylium)
+        return true;
+
+    if (type == Block::NetherWartBlock)
+        return true;
+
+    if (type == Block::Shroomlight)
+        return true;
+
+    if (type == Block::CrimsonNylium)
+        return true;
+
+    if (type == Block::AncientDebris)
+        return true;
+
+    if (type == Block::NetherBricks)
+        return true;
+    
+    // OVERWORLD_FULL_BLOCKS
     if (type == Block::EmeraldOre || type == Block::DeepslateEmeraldOre ||
         type == Block::EmeraldBlock || type == Block::RawGoldBlock ||
         type == Block::SmoothRedSandstone || type == Block::InfestedStone ||
@@ -184,10 +207,12 @@ bool Inventory::isValidBlock(Block type) {
         type == Block::StrippedMangroveWood || type == Block::StrippedCherryWood ||
         type == Block::Jukebox || type == Block::Lodestone) {
         return true;
-    }    
+    }
 
-if (isStainedGlassBlock(type)) return true; // STAINED_GLASS
-    if (isCarpetBlock(type)) return true; // CARPETS
+    if (isStainedGlassBlock(type))
+        return true; // STAINED_GLASS
+    if (isCarpetBlock(type))
+        return true; // CARPETS
     // LUSH_CAVES
     if (type == Block::MossBlock || type == Block::MossCarpet || type == Block::RootedDirt ||
         type == Block::HangingRoots || type == Block::Azalea || type == Block::FloweringAzalea ||
@@ -210,8 +235,8 @@ if (isStainedGlassBlock(type)) return true; // STAINED_GLASS
            type == Block::LapisOre || type == Block::DeepslateLapisOre ||
            type == Block::RedstoneOre || type == Block::DeepslateRedstoneOre ||
            type == Block::Melon || type == Block::Furnace || type == Block::BlastFurnace ||
-           type == Block::Smoker || type == Block::Stonecutter ||
-           type == Block::CartographyTable || type == Block::SmithingTable // CARTOGRAPHY_TABLE
+           type == Block::Smoker || type == Block::Stonecutter || type == Block::CartographyTable ||
+           type == Block::SmithingTable // CARTOGRAPHY_TABLE
            || (type >= Block::BlastFurnace && type <= Block::Bookshelf) ||
            type == Block::JackOLantern || type == Block::Pumpkin || type == Block::CarvedPumpkin ||
            type == Block::SmoothStone || type == Block::SmoothStoneSlab ||
@@ -266,8 +291,8 @@ if (isStainedGlassBlock(type)) return true; // STAINED_GLASS
            || redstone::isTripwireHook(type) // TRIPWIRE
            || type == Block::Calcite || type == Block::DiamondBlock || type == Block::CoalBlock ||
            type == Block::IronBlock || type == Block::RawIronBlock || type == Block::IronBars ||
-           isGlassPaneBlock(type) ||
-           type == Block::IronChain || isConcreteBlock(type) || isConcretePowderBlock(type) ||
+           isGlassPaneBlock(type) || type == Block::IronChain || isConcreteBlock(type) ||
+           isConcretePowderBlock(type) ||
            isTrapdoorItemBlock(type) // WOOD_DOORS: the north / closed trapdoor of every wood
            || isFenceBlock(type) || isFenceGateItemBlock(type) // WOOD_FENCES
            || isSignItemBlock(type)                            // WOOD_SIGNS
@@ -278,8 +303,8 @@ if (isStainedGlassBlock(type)) return true; // STAINED_GLASS
            (type >= Block::DeadTubeCoralBlock && type <= Block::DeadHornCoralFan)
            // Forest and spring vegetation are inventory blocks too, so their
            // natural drops can be picked up and placed again.
-           || type == Block::OakPlanks
-           || (type >= Block::BirchPlanks && type <= Block::MushroomBlockInside) ||
+           || type == Block::OakPlanks ||
+           (type >= Block::BirchPlanks && type <= Block::MushroomBlockInside) ||
            isComposterBlock(type) || isBarrelBlock(type);
 }
 
@@ -350,8 +375,9 @@ const char* blockDisplayName(Block block) {
         return "Short Dry Grass";
     if (isCandleBlock(block)) {
         static constexpr const char* colors[] = {
-            "", "White", "Orange", "Magenta", "Light Blue", "Yellow", "Lime", "Pink",
-            "Gray", "Light Gray", "Cyan", "Purple", "Blue", "Brown", "Green", "Red", "Black"};
+            "",     "White", "Orange", "Magenta",    "Light Blue", "Yellow",
+            "Lime", "Pink",  "Gray",   "Light Gray", "Cyan",       "Purple",
+            "Blue", "Brown", "Green",  "Red",        "Black"};
         const int color = (static_cast<int>(block) - static_cast<int>(Block::Candle)) / 2;
         static thread_local std::string name;
         name = color == 0 ? "Candle" : std::string(colors[color]) + " Candle";
@@ -1223,7 +1249,7 @@ const char* blockDisplayName(Block block) {
         return "Smithing Table";
     case Block::SmoothQuartz:
         return "Smooth Quartz";
-case Block::EmeraldOre:
+    case Block::EmeraldOre:
         return "Emerald Ore";
     case Block::DeepslateEmeraldOre:
         return "Deepslate Emerald Ore";
@@ -1283,6 +1309,22 @@ case Block::EmeraldOre:
         return "Jukebox";
     case Block::Lodestone:
         return "Lodestone";
+    case Block::SoulSoil:
+        return "SoulSoil";
+    case Block::WarpedNylium:
+        return "WarpedNylium";
+    case Block::WarpedWartBlock:
+        return "WarpedWartBlock";
+    case Block::Shroomlight:
+        return "Shroomlight";
+    case Block::CrimsonNylium:
+        return "CrimsonNylium";
+    case Block::NetherWartBlock:
+        return "NetherWartBlock";
+    case Block::AncientDebris:
+        return "AncientDebris";
+    case Block::NetherBricks:
+        return "NetherBricks";
     default:
         break;
     }
@@ -1305,25 +1347,20 @@ case Block::EmeraldOre:
         return names[concreteColorIndex(block)];
     }
     // CARPETS
-if (isCarpetBlock(block)) {
-    static const char* const names[] = {
-        "White Carpet", "Orange Carpet", "Magenta Carpet", "Light Blue Carpet",
-        "Yellow Carpet", "Lime Carpet", "Pink Carpet", "Gray Carpet",
-        "Light Gray Carpet", "Cyan Carpet", "Purple Carpet", "Blue Carpet",
-        "Brown Carpet", "Green Carpet", "Red Carpet", "Black Carpet"
-    };
-    return names[carpetColorIndex(block)];
-}
-// STAINED_GLASS
-if (isStainedGlassBlock(block)) {
-    static const char* const names[] = {
-        "White Stained Glass",
-        "Light Gray Stained Glass",
-        "Black Stained Glass",
-        "Brown Stained Glass"
-    };
-    return names[stainedGlassColorIndex(block)];
-}
+    if (isCarpetBlock(block)) {
+        static const char* const names[] = {
+            "White Carpet",      "Orange Carpet", "Magenta Carpet", "Light Blue Carpet",
+            "Yellow Carpet",     "Lime Carpet",   "Pink Carpet",    "Gray Carpet",
+            "Light Gray Carpet", "Cyan Carpet",   "Purple Carpet",  "Blue Carpet",
+            "Brown Carpet",      "Green Carpet",  "Red Carpet",     "Black Carpet"};
+        return names[carpetColorIndex(block)];
+    }
+    // STAINED_GLASS
+    if (isStainedGlassBlock(block)) {
+        static const char* const names[] = {"White Stained Glass", "Light Gray Stained Glass",
+                                            "Black Stained Glass", "Brown Stained Glass"};
+        return names[stainedGlassColorIndex(block)];
+    }
     return "Unknown Item";
 }
 
@@ -2048,8 +2085,7 @@ bool Inventory::collectToCarried(ItemStack& carried) {
     bool collected = false;
     for (int pass = 0; pass < 2; ++pass) {
         for (ItemStack& stack : slots) {
-            if (carried.count >=
-                itemStackLimit(carried))
+            if (carried.count >= itemStackLimit(carried))
                 return collected;
             if (!stacksMerge(stack, carried))
                 continue;
@@ -2303,14 +2339,20 @@ const char* craftItemDisplayName(CraftItem item) {
         return "Splash Potion of Harming"; // REDSTONE_SPLASH_POTIONS
     case CraftItem::SplashHealingPotion:
         return "Splash Potion of Healing"; // REDSTONE_SPLASH_POTIONS
-    case CraftItem::PoisonPotion: return "Potion of Poison";   // REDSTONE_POISON_POTION
-    case CraftItem::SplashPoisonPotion: return "Splash Potion of Poison";   // REDSTONE_POISON_POTION
-    case CraftItem::Trident: return "Trident";   // REDSTONE_TRIDENT_ITEM
+    case CraftItem::PoisonPotion:
+        return "Potion of Poison"; // REDSTONE_POISON_POTION
+    case CraftItem::SplashPoisonPotion:
+        return "Splash Potion of Poison"; // REDSTONE_POISON_POTION
+    case CraftItem::Trident:
+        return "Trident"; // REDSTONE_TRIDENT_ITEM
     case CraftItem::PhantomMembrane:
         return "Phantom Membrane"; // REDSTONE_SLOW_FALLING
-    case CraftItem::BlazeRod: return "Blaze Rod";   // REDSTONE_BLAZE_GHAST_ITEMS
-    case CraftItem::GhastTear: return "Ghast Tear";   // REDSTONE_BLAZE_GHAST_ITEMS
-    case CraftItem::BlazePowder: return "Blaze Powder";   // REDSTONE_BLAZE_POWDER
+    case CraftItem::BlazeRod:
+        return "Blaze Rod"; // REDSTONE_BLAZE_GHAST_ITEMS
+    case CraftItem::GhastTear:
+        return "Ghast Tear"; // REDSTONE_BLAZE_GHAST_ITEMS
+    case CraftItem::BlazePowder:
+        return "Blaze Powder"; // REDSTONE_BLAZE_POWDER
     case CraftItem::SlowFallingPotion:
         return "Potion of Slow Falling"; // REDSTONE_SLOW_FALLING
     case CraftItem::SlimeBall:
@@ -2647,20 +2689,36 @@ const char* craftItemDisplayName(CraftItem item) {
         return "Pumpkin Pie";
     case CraftItem::RabbitStew:
         return "Rabbit Stew";
+    case CraftItem::AncientDebris: // NETHERITE
+        return "Ancient Debris";
+    case CraftItem::NetheriteScrap:
+        return "Netherite Scrap";
+    case CraftItem::NetheriteIngot:
+        return "Netherite Ingot";
     case CraftItem::TotemOfUndying:
         return "Totem of Undying";
     case CraftItem::Clock:
         return "Clock";
-    case static_cast<CraftItem>(239): return "Creeper Banner Pattern"; // BANNER_PATTERN_ITEMS
-    case static_cast<CraftItem>(240): return "Skull Banner Pattern";
-    case static_cast<CraftItem>(241): return "Flower Banner Pattern";
-    case static_cast<CraftItem>(242): return "Thing Banner Pattern";
-    case static_cast<CraftItem>(243): return "Globe Banner Pattern";
-    case static_cast<CraftItem>(244): return "Snout Banner Pattern";
-    case static_cast<CraftItem>(245): return "Flow Banner Pattern";
-    case static_cast<CraftItem>(246): return "Guster Banner Pattern";
-    case static_cast<CraftItem>(247): return "Field Masoned Banner Pattern";
-    case static_cast<CraftItem>(248): return "Bordure Indented Banner Pattern";
+    case static_cast<CraftItem>(239):
+        return "Creeper Banner Pattern"; // BANNER_PATTERN_ITEMS
+    case static_cast<CraftItem>(240):
+        return "Skull Banner Pattern";
+    case static_cast<CraftItem>(241):
+        return "Flower Banner Pattern";
+    case static_cast<CraftItem>(242):
+        return "Thing Banner Pattern";
+    case static_cast<CraftItem>(243):
+        return "Globe Banner Pattern";
+    case static_cast<CraftItem>(244):
+        return "Snout Banner Pattern";
+    case static_cast<CraftItem>(245):
+        return "Flow Banner Pattern";
+    case static_cast<CraftItem>(246):
+        return "Guster Banner Pattern";
+    case static_cast<CraftItem>(247):
+        return "Field Masoned Banner Pattern";
+    case static_cast<CraftItem>(248):
+        return "Bordure Indented Banner Pattern";
     case CraftItem::Paper:
         return "Paper"; // CARTOGRAPHY_TABLE
     case CraftItem::Compass:

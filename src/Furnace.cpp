@@ -198,7 +198,8 @@ float furnaceFuelSeconds(const ItemStack& stack) {
             return 120.0f; // REDSTONE_BLAZE_POWDER
         return 0.0f;
     }
-    if (isLogBlock(stack.type) || (stack.type == Block::BirchPlanks || stack.type == Block::OakPlanks)) {
+    if (isLogBlock(stack.type) ||
+        (stack.type == Block::BirchPlanks || stack.type == Block::OakPlanks)) {
         return 15.0f;
     }
     return 0.0f;
@@ -226,6 +227,10 @@ bool furnaceSmeltResult(const ItemStack& input, ItemStack& result) {
         }
         if (input.craftItem == CraftItem::RawGold) {
             result = ItemStack{Block::Air, 1, ToolType::None, 0, CraftItem::GoldIngot};
+            return true;
+        }
+        if (input.craftItem == CraftItem::AncientDebris) { // NETHERITE
+            result = ItemStack{Block::Air, 1, ToolType::None, 0, CraftItem::NetheriteScrap};
             return true;
         }
         if (input.craftItem == CraftItem::RawBeef) {
@@ -287,7 +292,8 @@ bool furnaceSmeltResult(const ItemStack& input, ItemStack& result) {
         result = ItemStack{glazedTerracotta, 1};
         return true;
     }
-    if (isLogBlock(input.type) || (input.type == Block::BirchPlanks || input.type == Block::OakPlanks)) {
+    if (isLogBlock(input.type) ||
+        (input.type == Block::BirchPlanks || input.type == Block::OakPlanks)) {
         result = ItemStack{Block::Air, 1, ToolType::None, 0, CraftItem::Charcoal};
         return true;
     }
@@ -325,7 +331,8 @@ bool furnaceCanSmelt(const ItemStack& stack, Block furnaceBlock) {
     if (furnaceBlock == Block::BlastFurnace) {
         return stack.isCraftItem() &&
                (stack.craftItem == CraftItem::RawIron || stack.craftItem == CraftItem::RawCopper ||
-                stack.craftItem == CraftItem::RawGold);
+                stack.craftItem == CraftItem::RawGold ||
+                stack.craftItem == CraftItem::AncientDebris); // NETHERITE
     }
     return furnaceCanSmelt(stack);
 }
@@ -588,12 +595,12 @@ bool loadFurnaces(const std::filesystem::path& worldDirectory, FurnaceManager& f
     std::uint32_t count = 0;
     if (!read32(bytes, offset, version) || !read32(bytes, offset, count) ||
         (version != LegacyFileVersion && version != ByteItemFileVersion &&
-         version != FileVersion) || count > MaximumFurnaces ||
-        bytes.size() !=
-            HeaderSize + static_cast<std::size_t>(count) *
-                             (version == LegacyFileVersion     ? LegacyEntryBytes
-                              : version == ByteItemFileVersion ? ByteEntryBytes
-                                                               : EntryBytes)) {
+         version != FileVersion) ||
+        count > MaximumFurnaces ||
+        bytes.size() != HeaderSize + static_cast<std::size_t>(count) *
+                                         (version == LegacyFileVersion     ? LegacyEntryBytes
+                                          : version == ByteItemFileVersion ? ByteEntryBytes
+                                                                           : EntryBytes)) {
         error = "Unsupported or damaged furnace file";
         return false;
     }

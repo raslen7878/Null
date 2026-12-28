@@ -18,9 +18,9 @@ constexpr float SprintMultiplier = 1.5f;
 // SNEAK_SPRINT
 constexpr float SprintDoubleTapSeconds = 0.35f; // second W press within this time = sprint
 constexpr float SneakSpeedFactor = 0.3f;
-constexpr float SneakEyeDrop = 0.35f;  // eyes 1.62 -> 1.27 like Minecraft
-constexpr float SneakStepDown = 0.6f;  // ground must be within this far below when sneaking
-constexpr float SneakHeight = 1.5f;    // SNEAK_HITBOX
+constexpr float SneakEyeDrop = 0.35f; // eyes 1.62 -> 1.27 like Minecraft
+constexpr float SneakStepDown = 0.6f; // ground must be within this far below when sneaking
+constexpr float SneakHeight = 1.5f;   // SNEAK_HITBOX
 constexpr float MaximumFallSpeed = 45.0f;
 constexpr float MaximumSubstep = 0.2f;
 constexpr float CollisionEpsilon = 0.0001f;
@@ -466,8 +466,7 @@ void Player::update(GLFWwindow* window, World& world, Camera& camera, float delt
     sneakingFlag = shiftSneak || forcedCrouch;
     bodyHeight = sneakingFlag ? SneakHeight : Height;
     sprintTapTimer = std::max(0.0f, sprintTapTimer - dt);
-    bool sprintRequested =
-        forwardDown && glfwGetKey(window, GLFW_KEY_LEFT_CONTROL) == GLFW_PRESS;
+    bool sprintRequested = forwardDown && glfwGetKey(window, GLFW_KEY_LEFT_CONTROL) == GLFW_PRESS;
     if (forwardDown && !wasForwardDown) {
         if (sprintTapTimer > 0.0f) {
             sprintRequested = true;

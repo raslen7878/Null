@@ -1627,7 +1627,7 @@ void InventoryUI::addCraftItemIcon(float x, float y, float size, CraftItem item,
                || item == CraftItem::PufferfishBucket                           // FISH_BUCKET
                || item == CraftItem::TropicalFishBucket                         // FISH_BUCKET
                || item == CraftItem::AxolotlBucket                              // AXOLOTL_BUCKET
-               || item == CraftItem::ArmadilloScute || item == CraftItem::Paper || item == CraftItem::RabbitHide || item == CraftItem::PumpkinPie || item == CraftItem::RabbitStew || item == CraftItem::Clock || item == CraftItem::TotemOfUndying || isBannerPatternItem(item) // CARTOGRAPHY_TABLE
+               || item == CraftItem::ArmadilloScute || item == CraftItem::Paper || item == CraftItem::RabbitHide || item == CraftItem::PumpkinPie || item == CraftItem::RabbitStew || item == CraftItem::Clock || item == CraftItem::TotemOfUndying || item == CraftItem::AncientDebris || item == CraftItem::NetheriteScrap || item == CraftItem::NetheriteIngot || isBannerPatternItem(item) // CARTOGRAPHY_TABLE
                || item == CraftItem::Compass                                    // MAPS
                || item == CraftItem::EmptyMap                                   // MAPS
                || item == CraftItem::FilledMap                                  // MAPS
@@ -1710,6 +1710,9 @@ void InventoryUI::addCraftItemIcon(float x, float y, float size, CraftItem item,
             : item == CraftItem::RabbitHide ? UiTextureTile::RabbitHide
             : item == CraftItem::PumpkinPie ? UiTextureTile::PumpkinPie
             : item == CraftItem::RabbitStew ? UiTextureTile::RabbitStew
+            : item == CraftItem::AncientDebris ? UiTextureTile::AncientDebris
+            : item == CraftItem::NetheriteScrap ? UiTextureTile::NetheriteScrap
+            : item == CraftItem::NetheriteIngot ? UiTextureTile::NetheriteIngot
             : item == CraftItem::TotemOfUndying ? UiTextureTile::Totem
             : item == CraftItem::Clock ? UiTextureTile::Clock
             : isBannerPatternItem(item) // BANNER_PATTERN_ITEMS

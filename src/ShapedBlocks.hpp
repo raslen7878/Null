@@ -179,7 +179,8 @@ inline Block shapedBlockId(int family, int local) {
                                   (family - ShapedOriginalFamilyCount) * ShapedStatesPerFamily +
                                   local);
     if (family == ShapedExtraFamilyFirst)
-        return static_cast<Block>(static_cast<int>(Block::WaxedOxidizedCutCopperShapeState0) + local);
+        return static_cast<Block>(static_cast<int>(Block::WaxedOxidizedCutCopperShapeState0) +
+                                  local);
     return static_cast<Block>(static_cast<int>(Block::WaxedCutCopperShapeState0) + local);
 }
 inline Block shapedSlabBlock(int family, int half) {

@@ -8,6 +8,7 @@
 // The first row of a nether block decides its drop. Rows with a Block also let that held block
 // be placed in the Nether (the first row with that Block wins).
 // Blocks that are not in the table drop what the old switch in main.cpp says (or nothing).
+#include "Chunk.hpp"
 #include "DroppedItems.hpp"
 #include "Inventory.hpp"
 #include "NetherChunk.hpp"
@@ -25,19 +26,20 @@ struct Entry {
 
 inline const Entry* table(std::size_t& size) {
     static const Entry entries[] = {
-    {nether::Block::Netherrack, Block::Netherrack, CraftItem::None, 1},
-    {nether::Block::Gravel, Block::Gravel, CraftItem::None, 1},
-    {nether::Block::Blackstone, Block::Blackstone, CraftItem::None, 1},
-    {nether::Block::Basalt, Block::Basalt, CraftItem::None, 1},
-    {nether::Block::SoulSand, Block::SouldSand, CraftItem::None, 1},
-    {nether::Block::BoneBlock, Block::BoneBlock, CraftItem::None, 1},
-    {nether::Block::BoneBlockX, Block::BoneBlock, CraftItem::None, 1},
-    {nether::Block::BoneBlockZ, Block::BoneBlock, CraftItem::None, 1},
-    {nether::Block::NetherGoldOre, Block::Air, CraftItem::GoldNugget, 3},
-    {nether::Block::NetherQuartzOre, Block::Air, CraftItem::Quartz, 1},
-    {nether::Block::Glowstone, Block::Air, CraftItem::GlowstoneDust, 4},
-    {nether::Block::WarpedStem, Block::Air, CraftItem::WarpedPlanks, 1},
-    {nether::Block::CrimsonStem, Block::Air, CraftItem::CrimsonPlanks, 1},
+        {nether::Block::Netherrack, Block::Netherrack, CraftItem::None, 1},
+        {nether::Block::Gravel, Block::Gravel, CraftItem::None, 1},
+        {nether::Block::Blackstone, Block::Blackstone, CraftItem::None, 1},
+        {nether::Block::Basalt, Block::Basalt, CraftItem::None, 1},
+        {nether::Block::SoulSand, Block::SouldSand, CraftItem::None, 1},
+        {nether::Block::BoneBlock, Block::BoneBlock, CraftItem::None, 1},
+        {nether::Block::BoneBlockX, Block::BoneBlock, CraftItem::None, 1},
+        {nether::Block::BoneBlockZ, Block::BoneBlock, CraftItem::None, 1},
+        {nether::Block::NetherGoldOre, Block::Air, CraftItem::GoldNugget, 3},
+        {nether::Block::NetherQuartzOre, Block::Air, CraftItem::Quartz, 1},
+        {nether::Block::Glowstone, Block::Air, CraftItem::GlowstoneDust, 4},
+        {nether::Block::WarpedStem, Block::Air, CraftItem::WarpedPlanks, 1},
+        {nether::Block::CrimsonStem, Block::Air, CraftItem::CrimsonPlanks, 1},
+        {nether::Block::Bedrock, Block::Bedrock, CraftItem::None, 1},
         // --- add your blocks above this line ---
     };
     size = sizeof(entries) / sizeof(entries[0]);

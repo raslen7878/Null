@@ -3,7 +3,9 @@
 #include <cstdint>
 #include <fstream>
 
-#include "ParticleEngine.hpp"
+#include "NetheriteUpgrade.hpp"
+#include "BannerPatterns.hpp" // BANNER_PATTERNS
+#include "BellAnimation.hpp"  // BELL
 #include "BlockInteraction.hpp"
 #include "BlockOutline.hpp"
 #include "BlockRaycast.hpp"
@@ -11,8 +13,6 @@
 #include "CelestialRenderer.hpp"
 #include "Chest.hpp"
 #include "ChestAnimation.hpp" // CHEST_ANIMATION
-#include "BellAnimation.hpp" // BELL
-#include "BannerPatterns.hpp" // BANNER_PATTERNS
 #include "Chunk.hpp"
 #include "Crafting.hpp"
 #include "DayNightCycle.hpp"
@@ -22,6 +22,7 @@
 #include "EnchantingTable.hpp"
 #include "FoodEffects.hpp"
 #include "Furnace.hpp"
+#include "ParticleEngine.hpp"
 #include "Sign.hpp" // WOOD_SIGN_TEXT
 #include "SignRenderer.hpp"
 #include "StatusEffects.hpp"
@@ -35,48 +36,53 @@ auto animalIsBaby(const Animal& animal, int) -> decltype(static_cast<bool>(anima
 template <class Animal> bool animalIsBaby(const Animal&, long) {
     return false;
 }
-#include "Cartography.hpp" // CARTOGRAPHY
 #include "AnvilMenu.hpp" // ANVIL
-#include "LootTables.hpp"
-#include "LoomMenu.hpp"  // LOOM
+#include "BoatTypes.hpp"
+#include "Cartography.hpp" // CARTOGRAPHY
 #include "CompassIcon.hpp" // COMPASS
 #include "ExperienceSave.hpp"
 #include "Explosion.hpp"
 #include "FireAnimation.hpp" // FIRE_ANIM
 #include "HandRenderer.hpp"
+#include "IllagerMagic.hpp" // RAID
 #include "Inventory.hpp"
 #include "InventorySave.hpp"
 #include "InventoryUI.hpp"
 #include "LavaAnimation.hpp" // LAVA_ANIM
 #include "LavaFlow.hpp"      // LAVA
-#include "MapSystem.hpp"     // MAPS
+#include "LoomMenu.hpp"      // LOOM
+#include "LootTables.hpp"
+#include "MapSystem.hpp" // MAPS
 #include "Math.hpp"
 #include "NetherChunk.hpp"
-#include "NetherGame.hpp"
-#include "entities/EntityType.hpp" // REDSTONE_NETHER_MOBS
 #include "NetherDrops.hpp" // REDSTONE_NETHER_DROPS_TABLE
+#include "NetherGame.hpp"
 #include "NoteBlockSound.hpp" // REDSTONE_NOTE_DAYLIGHT
 #include "Player.hpp"
 #include "PlayerAvatar.hpp" // THIRD_PERSON
+#include "Raid.hpp"         // RAID
+#include "RaidHud.hpp"      // RAID
 #include "SceneBuffer.hpp"  // RENDER_SCALE
 #include "ShadowMap.hpp"
 #include "SkyRenderer.hpp"
-#include "WeatherRenderer.hpp" // WEATHER_COLUMNS
 #include "SoundManager.hpp"
 #include "SurvivalSave.hpp"
 #include "SurvivalStats.hpp"
 #include "TextureAtlas.hpp"
 #include "TextureAtlasLayout.hpp"
+#include "TimeSave.hpp" // TIME-SAVE
 #include "UiAssets.hpp"
 #include "WaterAnimation.hpp"     // WATER_ANIM
 #include "WaterFlow.hpp"          // WATER_FLOW
 #include "WaterFlowAnimation.hpp" // WATER_FLOW_LOOK
+#include "WeatherRenderer.hpp"    // WEATHER_COLUMNS
 #include "World.hpp"
+#include "entities/EntityType.hpp"    // REDSTONE_NETHER_MOBS
 #include "entities/core/Breeding.hpp" // BREEDING
 #include "entities/core/EntityManager.hpp"
-#include "entities/core/Mob.hpp" // REDSTONE_MOB_POTIONS
+#include "entities/core/Mob.hpp"             // REDSTONE_MOB_POTIONS
+#include "entities/core/ProjectileRules.hpp" // PROJECTILE_RULES
 #include "entities/mobs/PassiveMobSpawnRules.hpp"
-#include <array>
 #include "entities/mobs/hostile/creaking/Creaking.hpp" // CREAKING
 #include "entities/mobs/hostile/creaking/CreakingModel.hpp"
 #include "entities/mobs/hostile/creaking/CreakingSpawner.hpp"
@@ -84,15 +90,18 @@ template <class Animal> bool animalIsBaby(const Animal&, long) {
 #include "entities/mobs/hostile/creeper/CreeperModel.hpp"
 #include "entities/mobs/hostile/enderman/Enderman.hpp" // REDSTONE_ENDERMAN
 #include "entities/mobs/hostile/phantom/Phantom.hpp"   // REDSTONE_PHANTOM
-#include "entities/mobs/hostile/skeleton/Arrow.hpp"    // SKELETON
-#include "entities/core/ProjectileRules.hpp"           // PROJECTILE_RULES
-#include "entities/mobs/hostile/skeleton/Skeleton.hpp"
 #include "entities/mobs/hostile/pillager/Pillager.hpp" // PILLAGER
 #include "entities/mobs/hostile/pillager/PillagerModel.hpp"
-#include "entities/mobs/hostile/witch/Witch.hpp" // REDSTONE_WITCH
+#include "entities/mobs/hostile/ravager/Ravager.hpp"            // RAID
+#include "entities/mobs/hostile/silverfish/Silverfish.hpp"      // SILVERFISH
+#include "entities/mobs/hostile/silverfish/SilverfishModel.hpp" // SILVERFISH
+#include "entities/mobs/hostile/skeleton/Arrow.hpp"             // SKELETON
+#include "entities/mobs/hostile/skeleton/Skeleton.hpp"
 #include "entities/mobs/hostile/slime/Slime.hpp" // SLIME_FROG
 #include "entities/mobs/hostile/spider/Spider.hpp"
 #include "entities/mobs/hostile/spider/SpiderModel.hpp"
+#include "entities/mobs/hostile/vex/Vex.hpp"     // RAID
+#include "entities/mobs/hostile/witch/Witch.hpp" // REDSTONE_WITCH
 #include "entities/mobs/hostile/zombie/Zombie.hpp"
 #include "entities/mobs/hostile/zombie/ZombieModel.hpp"
 #include "entities/mobs/passive/armadillo/Armadillo.hpp"
@@ -103,6 +112,8 @@ template <class Animal> bool animalIsBaby(const Animal&, long) {
 #include "entities/mobs/passive/bee/BeeModel.hpp"
 #include "entities/mobs/passive/camel/Camel.hpp"
 #include "entities/mobs/passive/camel/CamelModel.hpp"
+#include "entities/mobs/passive/cat/Cat.hpp"      // CAT
+#include "entities/mobs/passive/cat/CatModel.hpp" // CAT
 #include "entities/mobs/passive/chicken/Chicken.hpp"
 #include "entities/mobs/passive/chicken/ChickenModel.hpp"
 #include "entities/mobs/passive/cow/Cow.hpp"
@@ -111,14 +122,6 @@ template <class Animal> bool animalIsBaby(const Animal&, long) {
 #include "entities/mobs/passive/dolphin/DolphinModel.hpp"
 #include "entities/mobs/passive/donkey/Donkey.hpp"
 #include "entities/mobs/passive/donkey/DonkeyModel.hpp"
-#include "entities/mobs/passive/snowman/Snowman.hpp"      // SNOWMAN
-#include "entities/mobs/passive/snowman/SnowmanModel.hpp" // SNOWMAN
-#include "entities/mobs/passive/cat/Cat.hpp"      // CAT
-#include "entities/mobs/passive/cat/CatModel.hpp" // CAT
-#include "entities/mobs/hostile/silverfish/Silverfish.hpp"      // SILVERFISH
-#include "entities/mobs/hostile/silverfish/SilverfishModel.hpp" // SILVERFISH
-#include "entities/mobs/passive/irongolem/IronGolem.hpp"      // IRON_GOLEM
-#include "entities/mobs/passive/irongolem/IronGolemModel.hpp" // IRON_GOLEM
 #include "entities/mobs/passive/fish/Fish.hpp"
 #include "entities/mobs/passive/fish/FishModel.hpp"
 #include "entities/mobs/passive/fox/Fox.hpp"
@@ -131,44 +134,42 @@ template <class Animal> bool animalIsBaby(const Animal&, long) {
 #include "entities/mobs/passive/goat/GoatModel.hpp"
 #include "entities/mobs/passive/horse/Horse.hpp"
 #include "entities/mobs/passive/horse/HorseModel.hpp"
+#include "entities/mobs/passive/irongolem/IronGolem.hpp"      // IRON_GOLEM
+#include "entities/mobs/passive/irongolem/IronGolemModel.hpp" // IRON_GOLEM
 #include "entities/mobs/passive/llama/Llama.hpp"
 #include "entities/mobs/passive/llama/LlamaModel.hpp"
 #include "entities/mobs/passive/llama/LlamaSpit.hpp"
 #include "entities/mobs/passive/nautilus/Nautilus.hpp"
 #include "entities/mobs/passive/nautilus/NautilusModel.hpp"
-#include "entities/mobs/passive/panda/Panda.hpp" // PANDA_V1
+#include "entities/mobs/passive/ocelot/Ocelot.hpp" // OCELOT_V1
+#include "entities/mobs/passive/panda/Panda.hpp"   // PANDA_V1
+#include "entities/mobs/passive/parrot/Parrot.hpp" // PARROT_V1
 #include "entities/mobs/passive/pig/Pig.hpp"
 #include "entities/mobs/passive/pig/PigModel.hpp"
 #include "entities/mobs/passive/polarbear/PolarBear.hpp" // POLAR_BEAR
-#include "entities/mobs/passive/parrot/Parrot.hpp" // PARROT_V1
-#include "entities/mobs/passive/ocelot/Ocelot.hpp" // OCELOT_V1
 #include "entities/mobs/passive/rabbit/Rabbit.hpp"
 #include "entities/mobs/passive/rabbit/RabbitModel.hpp"
 #include "entities/mobs/passive/sheep/Sheep.hpp"
 #include "entities/mobs/passive/sheep/SheepModel.hpp"
+#include "entities/mobs/passive/snowman/Snowman.hpp"      // SNOWMAN
+#include "entities/mobs/passive/snowman/SnowmanModel.hpp" // SNOWMAN
 #include "entities/mobs/passive/squid/Squid.hpp"
 #include "entities/mobs/passive/squid/SquidModel.hpp"
 #include "entities/mobs/passive/turtle/Turtle.hpp"     // TURTLE
 #include "entities/mobs/passive/turtle/TurtleEggs.hpp" // TURTLE_EGGS
 #include "entities/mobs/passive/turtle/TurtleModel.hpp"
 #include "entities/mobs/passive/villager/Villager.hpp"
-#include "entities/mobs/passive/villager/VillagerTradeMenu.hpp"   // VILLAGER_TRADES
 #include "entities/mobs/passive/villager/VillagerModel.hpp"
-#include "entities/mobs/passive/villager/VillagerSave.hpp"   // VILLAGER-SAVE
-#include "TimeSave.hpp"   // TIME-SAVE
-#include "Raid.hpp"       // RAID
-#include "RaidHud.hpp"    // RAID
-#include "entities/mobs/hostile/ravager/Ravager.hpp" // RAID
-#include "entities/mobs/hostile/vex/Vex.hpp"         // RAID
-#include "IllagerMagic.hpp"                          // RAID
+#include "entities/mobs/passive/villager/VillagerSave.hpp"      // VILLAGER-SAVE
+#include "entities/mobs/passive/villager/VillagerTradeMenu.hpp" // VILLAGER_TRADES
 #include "entities/mobs/passive/wolf/Wolf.hpp"
 #include "entities/mobs/passive/wolf/WolfModel.hpp"
+#include "entities/vehicles/Boat.hpp"     // BOAT
 #include "entities/vehicles/Minecart.hpp" // RAILS
-#include "entities/vehicles/Boat.hpp" // BOAT
 #include "entities/vehicles/VehicleSave.hpp"
-#include "BoatTypes.hpp"
-#include <unordered_map>                  // MOB_POOF
-#include <unordered_set>                  // SPIDER_LOOT
+#include <array>
+#include <unordered_map> // MOB_POOF
+#include <unordered_set> // SPIDER_LOOT
 
 #include <algorithm>
 #include <cerrno>
@@ -251,17 +252,17 @@ bool signEditorOpen = false; // WOOD_SIGN_TEXT: the sign editor is on the screen
 SignEditState signEdit;
 bool brewingStandOpen = false;
 bool stonecutterOpen = false;
-bool anvilScreen = false; // ANVIL
-bool grindstoneScreen = false; // REDSTONE_GRINDSTONE
-bool loomScreen = false;  // LOOM
-int loomPattern = -1; // none until one is clicked
-int loomScroll = 0;   // first row shown in the loom's pattern grid
+bool anvilScreen = false;       // ANVIL
+bool grindstoneScreen = false;  // REDSTONE_GRINDSTONE
+bool loomScreen = false;        // LOOM
+int loomPattern = -1;           // none until one is clicked
+int loomScroll = 0;             // first row shown in the loom's pattern grid
 bool cartographyScreen = false; // CARTOGRAPHY: the stonecutter screen slot is the table's
-bool merchantOpen = false;   // VILLAGER_TRADES: the trading screen
+bool merchantOpen = false;      // VILLAGER_TRADES: the trading screen
 villager_trades::TradeMenu tradeMenu;
-Villager* merchantVillager = nullptr;   // the villager being traded with
-int merchantWheelRows = 0;   // wheel notches waiting to scroll the offer list
-bool enchantingScreen = false;  // ENCHANTING: the same station container backs the table UI
+Villager* merchantVillager = nullptr; // the villager being traded with
+int merchantWheelRows = 0;            // wheel notches waiting to scroll the offer list
+bool enchantingScreen = false;        // ENCHANTING: the same station container backs the table UI
 std::uint32_t enchantingSeed = std::random_device{}();
 int stonecutterWheelRows = 0; // STONECUTTER_SCROLL: wheel notches waiting to scroll the recipes
 int stonecutterX = 0;
@@ -321,7 +322,7 @@ void characterCallback(GLFWwindow*, unsigned int codepoint) {
 void scrollCallback(GLFWwindow*, double, double yOffset) {
     if (yOffset == 0.0)
         return;
-    if (merchantOpen) {   // VILLAGER_TRADES
+    if (merchantOpen) { // VILLAGER_TRADES
         merchantWheelRows += yOffset > 0.0 ? -1 : 1;
         return;
     }
@@ -623,11 +624,12 @@ struct MobPotionState {
 };
 static std::unordered_map<const Entity*, MobPotionState> g_mobPotion;
 
-static float g_tridentChargeSeconds = 0.0f; // REDSTONE_TRIDENT_CHARGE
-static float g_riptideSpinSeconds = 0.0f; // REDSTONE_TRIDENT_RIPTIDE
+static float g_tridentChargeSeconds = 0.0f;            // REDSTONE_TRIDENT_CHARGE
+static float g_riptideSpinSeconds = 0.0f;              // REDSTONE_TRIDENT_RIPTIDE
 static std::unordered_set<const Entity*> g_riptideHit; // REDSTONE_TRIDENT_RIPTIDE
 
-// REDSTONE_TRIDENT_ENCHANTS: gives a trident back, with its enchantments (the plain one stacks like any item).
+// REDSTONE_TRIDENT_ENCHANTS: gives a trident back, with its enchantments (the plain one stacks like
+// any item).
 static bool returnTridentToPlayer(Inventory& inventory, int loyalty, int impaling) {
     if (loyalty <= 0 && impaling <= 0)
         return inventory.add(CraftItem::Trident, 1) == 0;
@@ -635,8 +637,10 @@ static bool returnTridentToPlayer(Inventory& inventory, int loyalty, int impalin
         if (!inventory.slot(slotIndex).empty())
             continue;
         ItemStack stack{Block::Air, 1, ToolType::None, 0, CraftItem::Trident};
-        stack.extraEnchantments[enchantmentIndex(EnchantmentId::Loyalty)] = static_cast<std::uint8_t>(loyalty);
-        stack.extraEnchantments[enchantmentIndex(EnchantmentId::Impaling)] = static_cast<std::uint8_t>(impaling);
+        stack.extraEnchantments[enchantmentIndex(EnchantmentId::Loyalty)] =
+            static_cast<std::uint8_t>(loyalty);
+        stack.extraEnchantments[enchantmentIndex(EnchantmentId::Impaling)] =
+            static_cast<std::uint8_t>(impaling);
         return inventory.setSlot(slotIndex, stack);
     }
     return false;
@@ -892,11 +896,11 @@ int main() {
             }
         }
     };
-    MapSystem::initialize(worldDirectory); // MAPS
-    BannerPatterns::instance().load(worldDirectory); // BANNER_PATTERNS
+    MapSystem::initialize(worldDirectory);                           // MAPS
+    BannerPatterns::instance().load(worldDirectory);                 // BANNER_PATTERNS
     for (int pattern = 0; pattern < BannerPatternCount; ++pattern) { // BANNER_TEXTURES
-        const std::string path = std::string("assets/textures/entity/banner/") +
-                                 BannerPatternFiles[pattern] + ".png";
+        const std::string path =
+            std::string("assets/textures/entity/banner/") + BannerPatternFiles[pattern] + ".png";
         LoadedImage image;
         if (std::filesystem::exists(path) && loadPngRgba(path, image) && image.width == 64 &&
             image.height == 64)
@@ -1110,35 +1114,30 @@ int main() {
     }
     ParticleEngine particleEngine;
     AmbientParticles& ambientParticles = particleEngine.ambient(); // AMBIENT_PARTICLES
-    const auto spawnDescribedParticle = [&particleEngine](const std::string& description,
-                                                          Vec3 position, Vec3 velocity,
-                                                          float red, float green, float blue,
-                                                          float size, float lifetime,
-                                                          float gravity = 0.0f, float drag = 0.0f,
-                                                          float terminalSpeed = 0.0f,
-                                                          bool collideWithWorld = false,
-                                                          float restitution = 0.0f,
-                                                          float floorFriction = 0.7f,
-                                                          bool reverseFrameOrder = false,
-                                                          bool animateFrames = true,
-                                                          float startAge = 0.0f) {
-        ParticleSpawnOptions options;
-        options.red = red;
-        options.green = green;
-        options.blue = blue;
-        options.size = size;
-        options.lifetime = lifetime;
-        options.gravityAcceleration = gravity;
-        options.drag = drag;
-        options.terminalSpeed = terminalSpeed;
-        options.collideWithWorld = collideWithWorld;
-        options.restitution = restitution;
-        options.floorFriction = floorFriction;
-        options.reverseFrameOrder = reverseFrameOrder;
-        options.useAnimationFrames = animateFrames;
-        options.startAge = startAge;
-        return particleEngine.createDescribedParticle(description, position, velocity, options);
-    };
+    const auto spawnDescribedParticle =
+        [&particleEngine](const std::string& description, Vec3 position, Vec3 velocity, float red,
+                          float green, float blue, float size, float lifetime, float gravity = 0.0f,
+                          float drag = 0.0f, float terminalSpeed = 0.0f,
+                          bool collideWithWorld = false, float restitution = 0.0f,
+                          float floorFriction = 0.7f, bool reverseFrameOrder = false,
+                          bool animateFrames = true, float startAge = 0.0f) {
+            ParticleSpawnOptions options;
+            options.red = red;
+            options.green = green;
+            options.blue = blue;
+            options.size = size;
+            options.lifetime = lifetime;
+            options.gravityAcceleration = gravity;
+            options.drag = drag;
+            options.terminalSpeed = terminalSpeed;
+            options.collideWithWorld = collideWithWorld;
+            options.restitution = restitution;
+            options.floorFriction = floorFriction;
+            options.reverseFrameOrder = reverseFrameOrder;
+            options.useAnimationFrames = animateFrames;
+            options.startAge = startAge;
+            return particleEngine.createDescribedParticle(description, position, velocity, options);
+        };
     const auto spawnDescribedPotionBurst = [&spawnDescribedParticle, &ambientParticles](
                                                Vec3 feet, float red, float green, float blue) {
         for (int index = 0; index < 14; ++index) {
@@ -1150,44 +1149,41 @@ int main() {
                 "instant_effect",
                 Vec3{feet.x + std::cos(angle) * 0.6f, feet.y + height,
                      feet.z + std::sin(angle) * 0.6f},
-                Vec3{std::cos(angle) * outward, 0.2f + height * 0.35f,
-                     std::sin(angle) * outward},
+                Vec3{std::cos(angle) * outward, 0.2f + height * 0.35f, std::sin(angle) * outward},
                 red, green, blue, 0.20f + ambientParticles.random01() * 0.1f, lifetime, -0.12f,
                 0.65f, 0.7f, true, 0.0f, 0.7f, true);
         }
     };
     const auto spawnDamageIndicators = [&spawnDescribedParticle, &ambientParticles](Vec3 center,
-                                                                                     int count) {
+                                                                                    int count) {
         count = std::clamp(count, 0, 10);
         for (int index = 0; index < count; ++index) {
-            spawnDescribedParticle(
-                "damage_indicator",
-                center + Vec3{(ambientParticles.random01() - 0.5f) * 0.3f,
-                              (ambientParticles.random01() - 0.5f) * 0.3f,
-                              (ambientParticles.random01() - 0.5f) * 0.3f},
-                Vec3{(ambientParticles.random01() - 0.5f) * 1.2f,
-                     0.4f + ambientParticles.random01() * 0.8f,
-                     (ambientParticles.random01() - 0.5f) * 1.2f},
-                1.0f, 1.0f, 1.0f, 0.20f + ambientParticles.random01() * 0.06f,
-                0.7f + ambientParticles.random01() * 0.3f, 2.0f, 1.2f, 0.0f, false, 0.0f, 0.7f,
-                false, false);
+            spawnDescribedParticle("damage_indicator",
+                                   center + Vec3{(ambientParticles.random01() - 0.5f) * 0.3f,
+                                                 (ambientParticles.random01() - 0.5f) * 0.3f,
+                                                 (ambientParticles.random01() - 0.5f) * 0.3f},
+                                   Vec3{(ambientParticles.random01() - 0.5f) * 1.2f,
+                                        0.4f + ambientParticles.random01() * 0.8f,
+                                        (ambientParticles.random01() - 0.5f) * 1.2f},
+                                   1.0f, 1.0f, 1.0f, 0.20f + ambientParticles.random01() * 0.06f,
+                                   0.7f + ambientParticles.random01() * 0.3f, 2.0f, 1.2f, 0.0f,
+                                   false, 0.0f, 0.7f, false, false);
         }
     };
     const auto spawnDescribedPortal = [&spawnDescribedParticle, &ambientParticles](Vec3 feet,
-                                                                                    int count) {
+                                                                                   int count) {
         for (int index = 0; index < count; ++index) {
             const float brightness = 0.65f + ambientParticles.random01() * 0.35f;
-            spawnDescribedParticle(
-                "portal",
-                Vec3{feet.x + (ambientParticles.random01() - 0.5f) * 0.9f,
-                     feet.y + ambientParticles.random01() * 2.9f,
-                     feet.z + (ambientParticles.random01() - 0.5f) * 0.9f},
-                Vec3{(ambientParticles.random01() - 0.5f) * 0.35f,
-                     0.08f + ambientParticles.random01() * 0.35f,
-                     (ambientParticles.random01() - 0.5f) * 0.35f},
-                brightness * 0.58f, brightness * 0.16f, brightness * 0.78f,
-                0.11f + ambientParticles.random01() * 0.07f,
-                0.65f + ambientParticles.random01() * 0.65f);
+            spawnDescribedParticle("portal",
+                                   Vec3{feet.x + (ambientParticles.random01() - 0.5f) * 0.9f,
+                                        feet.y + ambientParticles.random01() * 2.9f,
+                                        feet.z + (ambientParticles.random01() - 0.5f) * 0.9f},
+                                   Vec3{(ambientParticles.random01() - 0.5f) * 0.35f,
+                                        0.08f + ambientParticles.random01() * 0.35f,
+                                        (ambientParticles.random01() - 0.5f) * 0.35f},
+                                   brightness * 0.58f, brightness * 0.16f, brightness * 0.78f,
+                                   0.11f + ambientParticles.random01() * 0.07f,
+                                   0.65f + ambientParticles.random01() * 0.65f);
         }
     };
     const auto spawnDescribedExplosion = [&spawnDescribedParticle, &ambientParticles](Vec3 center,
@@ -1199,16 +1195,16 @@ int main() {
                         (ambientParticles.random01() - 0.5f) * 2.0f * radius,
                         (ambientParticles.random01() - 0.5f) * 2.0f * radius};
         };
-        spawnDescribedParticle("flash", center, Vec3{}, 1.0f, 1.0f, 1.0f, 3.2f * scale, 0.16f,
-                               0.0f, 0.0f, 0.0f, false, 0.0f, 0.7f, false, false);
+        spawnDescribedParticle("flash", center, Vec3{}, 1.0f, 1.0f, 1.0f, 3.2f * scale, 0.16f, 0.0f,
+                               0.0f, 0.0f, false, 0.0f, 0.7f, false, false);
         const int blasts = 5 + static_cast<int>(power);
         for (int index = 0; index < blasts; ++index) {
             const float size = (2.4f + ambientParticles.random01() * 1.6f) * scale;
             const float lifetime = 0.45f + ambientParticles.random01() * 0.15f;
             const float startAge = -ambientParticles.random01() * 0.25f;
-            spawnDescribedParticle("explosion", center + around(spread), Vec3{}, 1.0f, 1.0f,
-                                   1.0f, size, lifetime, 0.0f, 0.0f, 0.0f, false, 0.0f, 0.7f,
-                                   false, true, startAge);
+            spawnDescribedParticle("explosion", center + around(spread), Vec3{}, 1.0f, 1.0f, 1.0f,
+                                   size, lifetime, 0.0f, 0.0f, 0.0f, false, 0.0f, 0.7f, false, true,
+                                   startAge);
         }
         const int puffs = 8 + static_cast<int>(power * 2.0f);
         for (int index = 0; index < puffs; ++index) {
@@ -1226,35 +1222,35 @@ int main() {
         for (int index = 0; index < sparks; ++index) {
             const float angle = ambientParticles.random01() * 6.28318530718f;
             const float speed = 2.0f + ambientParticles.random01() * 3.0f;
-            const Vec3 velocity{std::cos(angle) * speed,
-                                1.5f + ambientParticles.random01() * 3.0f,
+            const Vec3 velocity{std::cos(angle) * speed, 1.5f + ambientParticles.random01() * 3.0f,
                                 std::sin(angle) * speed};
             const float size = 0.08f + ambientParticles.random01() * 0.05f;
             const float lifetime = 0.5f + ambientParticles.random01() * 0.5f;
-            spawnDescribedParticle("firework", center + around(spread * 0.4f), velocity, 1.0f,
-                                   0.6f, 0.2f, size, lifetime, 1.8f, 0.02f, 0.0f, false, 0.0f,
-                                   0.7f, false, true);
+            spawnDescribedParticle("firework", center + around(spread * 0.4f), velocity, 1.0f, 0.6f,
+                                   0.2f, size, lifetime, 1.8f, 0.02f, 0.0f, false, 0.0f, 0.7f,
+                                   false, true);
         }
     };
-    const auto spawnVillagerTradeMood = [&spawnDescribedParticle, &ambientParticles](
-                                            Villager* villager, const char* description) {
-        if (villager == nullptr) return;
-        const Vec3 head{villager->position.x,
-                        villager->position.y + std::max(1.35f, villager->height * 0.82f),
-                        villager->position.z};
-        for (int index = 0; index < 5; ++index) {
-            const float angle = ambientParticles.random01() * 6.28318530718f;
-            const float radius = ambientParticles.random01() * 0.28f;
-            spawnDescribedParticle(
-                description,
-                head + Vec3{std::cos(angle) * radius, ambientParticles.random01() * 0.22f,
-                            std::sin(angle) * radius},
-                Vec3{std::cos(angle) * 0.08f, 0.28f + ambientParticles.random01() * 0.18f,
-                     std::sin(angle) * 0.08f},
-                1.0f, 1.0f, 1.0f, 0.22f, 0.75f, -0.08f, 0.04f);
-        }
-    };
-    float potionSwirlTimer = 0.0f;     // POTION_FX
+    const auto spawnVillagerTradeMood =
+        [&spawnDescribedParticle, &ambientParticles](Villager* villager, const char* description) {
+            if (villager == nullptr)
+                return;
+            const Vec3 head{villager->position.x,
+                            villager->position.y + std::max(1.35f, villager->height * 0.82f),
+                            villager->position.z};
+            for (int index = 0; index < 5; ++index) {
+                const float angle = ambientParticles.random01() * 6.28318530718f;
+                const float radius = ambientParticles.random01() * 0.28f;
+                spawnDescribedParticle(
+                    description,
+                    head + Vec3{std::cos(angle) * radius, ambientParticles.random01() * 0.22f,
+                                std::sin(angle) * radius},
+                    Vec3{std::cos(angle) * 0.08f, 0.28f + ambientParticles.random01() * 0.18f,
+                         std::sin(angle) * 0.08f},
+                    1.0f, 1.0f, 1.0f, 0.22f, 0.75f, -0.08f, 0.04f);
+            }
+        };
+    float potionSwirlTimer = 0.0f; // POTION_FX
     // MOB_POOF: last known state of every mob, to puff a cloud when a dying one
     // is removed.
     struct DeathTrack {
@@ -1717,6 +1713,36 @@ int main() {
             }
         }
     }
+    // NETHERITE_KIT: once per world. It replaces the hotbar and the first two main slots.
+    {
+        const std::filesystem::path kitMarker = worldDirectory / "netherite_kit_given";
+        std::error_code kitError;
+        if (inventoryLoaded && !std::filesystem::exists(kitMarker, kitError)) {
+            const auto put = [&](std::size_t slot, ItemStack stack) {
+                (void)inventory.setSlot(slot, stack);
+            };
+            const auto item = [](CraftItem craft, int count) {
+                return ItemStack{Block::Air, count, ToolType::None, 0, craft};
+            };
+            const std::size_t bar = Inventory::MainSlotCount;
+            put(bar + 0, {Block::Air, 1, ToolType::DiamondPickaxe, 1000}); // used: damage is kept
+            (void)inventory.setEnchantments(bar + 0, 3, true);
+            put(bar + 1, {Block::Air, 1, ToolType::DiamondSword, 1561});
+            put(bar + 2, {Block::Air, 1, ToolType::None, 0, CraftItem::None,
+                          ArmorType::DiamondChestplate});
+            put(bar + 3, {Block::SmithingTable, 1});
+            put(bar + 4, item(CraftItem::NetheriteIngot, 8));
+            put(bar + 5, item(CraftItem::CraftingTable, 1));
+            put(bar + 6, item(CraftItem::Furnace, 1));
+            put(bar + 7, item(CraftItem::AncientDebris, 8));
+            put(bar + 8, item(CraftItem::Coal, 16));
+            put(0, item(CraftItem::NetheriteScrap, 4));
+            put(1, item(CraftItem::GoldIngot, 8));
+            (void)inventory.selectHotbar(0);
+            std::ofstream marker(kitMarker, std::ios::trunc);
+            marker << "1\n";
+        }
+    }
     // ENCHANT_ONLY_KIT: MINI_VOXEL_ENCHANT_ONLY=1 ./mini_voxel starts with an
     // empty inventory and only what is needed to try the enchanting table (the
     // saved inventory of this world is replaced when the game saves, so use a
@@ -1758,8 +1784,8 @@ int main() {
     bool craftingKeyWasDown = false;
     std::array<bool, 10> biomePreviewKeyWasDown{};
     bool largeSwampKeyWasDown = false;
-    bool mangroveKeyWasDown = false;                    // MANGROVE_TELEPORT
-    std::vector<std::pair<int, int>> mangroveVisited;   // swamps already visited by the key
+    bool mangroveKeyWasDown = false;                  // MANGROVE_TELEPORT
+    std::vector<std::pair<int, int>> mangroveVisited; // swamps already visited by the key
     // LUSH_TELEPORT
     bool lushCaveKeyWasDown = false;
     std::vector<std::pair<int, int>> lushCaveVisited; // lush caves already visited by the key
@@ -1785,16 +1811,16 @@ int main() {
         int x{0};
         int y{0};
         int z{0};
-        int distance{8};       // how far from the middle you want to stand
+        int distance{8}; // how far from the middle you want to stand
         const char* name{""};
         float waited{0.0f};
     };
     StructureTeleportTarget structureTeleport;
-    bool thirdPerson = false; // THIRD_PERSON (F5)
+    bool thirdPerson = false;      // THIRD_PERSON (F5)
     bool thirdPersonFront = false; // THIRD_PERSON_FRONT: the camera is in front of the player
     bool cameraKeyWasDown = false;
     bool bowKitKeyWasDown = false; // BOW_KEY
-    bool nightVision = false; // NIGHT_VISION (L)
+    bool nightVision = false;      // NIGHT_VISION (L)
     bool nightVisionKeyWasDown = false;
     bool setNightKeyWasDown = false;
     SceneBuffer sceneBuffer; // RENDER_SCALE (F4)
@@ -1888,9 +1914,8 @@ int main() {
         const Vec3 tip{static_cast<float>(x) + 0.5f, static_cast<float>(y) + 0.3125f,
                        static_cast<float>(z) + 0.5f};
         spawnDescribedParticle(lava ? "dripping_lava" : "dripping_water", tip,
-                               Vec3{0.0f, 0.0f, 0.0f}, lava ? 1.0f : 0.72f,
-                               lava ? 0.32f : 0.86f, lava ? 0.04f : 1.0f, 0.20f, 3.0f,
-                               9.0f, 0.12f, 9.0f, true, 0.0f);
+                               Vec3{0.0f, 0.0f, 0.0f}, lava ? 1.0f : 0.72f, lava ? 0.32f : 0.86f,
+                               lava ? 0.04f : 1.0f, 0.20f, 3.0f, 9.0f, 0.12f, 9.0f, true, 0.0f);
         soundManager.playDripstoneDrip(tip, camera.position, camera.yaw);
     };
     dripstoneEvents().onStalactiteFall = [&](int x, int z, int topY, int tipY, int landingY,
@@ -1978,8 +2003,8 @@ int main() {
     Nautilus* riddenNautilus = nullptr; // NAUTILUS_RIDE
     bool nautilusDashKeyWasDown = false;
     Minecart* riddenMinecart = nullptr; // MINECART_RIDE
-    Boat* riddenBoat = nullptr; // BOAT
-    Boat* openBoat = nullptr;   // chest boat whose chest is on screen
+    Boat* riddenBoat = nullptr;         // BOAT
+    Boat* openBoat = nullptr;           // chest boat whose chest is on screen
     Minecart* openCart = nullptr;       // CHEST_MINECART: whose chest is on screen
     constexpr int CartChestY = -1000;   // a chest slot no real block can use
     Nautilus* nautilusScreen = nullptr; // NAUTILUS_SCREEN: the nautilus whose screen is open
@@ -2059,8 +2084,8 @@ int main() {
         if (item.isCraftItem())
             return item.craftItem == CraftItem::BlazePowder || // REDSTONE_BLAZE_POWDER
                    isPlanksItem(item.craftItem);
-        return (item.type == Block::BirchPlanks || item.type == Block::OakPlanks) || item.type == Block::DarkOakPlanks ||
-               isExtraPlanksBlock(item.type);
+        return (item.type == Block::BirchPlanks || item.type == Block::OakPlanks) ||
+               item.type == Block::DarkOakPlanks || isExtraPlanksBlock(item.type);
     };
     const auto brewingSlotAccepts = [&](int slot, const ItemStack& item) {
         if (slot >= 0 && slot < 3) {
@@ -2072,15 +2097,16 @@ int main() {
                (item.craftItem == CraftItem::NetherWart || item.craftItem == CraftItem::Sugar ||
                 item.craftItem == CraftItem::GlisteringMelonSlice ||
                 item.craftItem == CraftItem::MagmaCream ||
-                item.craftItem == CraftItem::GoldenCarrot  // night vision
-                || item.craftItem == CraftItem::GhastTear // regeneration (REDSTONE_BLAZE_GHAST_ITEMS)
+                item.craftItem == CraftItem::GoldenCarrot // night vision
+                ||
+                item.craftItem == CraftItem::GhastTear // regeneration (REDSTONE_BLAZE_GHAST_ITEMS)
                 || item.craftItem == CraftItem::Pufferfish // water breathing
                 || item.craftItem == CraftItem::RabbitFoot // jump boost (leaping)
                 ||
                 item.craftItem == CraftItem::PhantomMembrane // slow falling (REDSTONE_SLOW_FALLING)
                 || item.craftItem == CraftItem::FermentedSpiderEye ||
-                item.craftItem == CraftItem::SpiderEye ||   // REDSTONE_POISON_POTION: poison
-                item.craftItem == CraftItem::Gunpowder); // REDSTONE_SPLASH_POTIONS: splash
+                item.craftItem == CraftItem::SpiderEye || // REDSTONE_POISON_POTION: poison
+                item.craftItem == CraftItem::Gunpowder);  // REDSTONE_SPLASH_POTIONS: splash
     };
     // Brewing stands use five position-keyed container slots: three bottles,
     // plank fuel, and a Nether Wart ingredient. The existing save path keeps them
@@ -2312,7 +2338,8 @@ int main() {
         if (!carried.empty() && !insertStack(inventory, carried) && dropStack(carried)) {
             carried = {};
         }
-        if ((enchantingScreen || anvilScreen || loomScreen || grindstoneScreen) && stonecutterOpen) { // ENCHANT_CLOSE: the table gives its items back
+        if ((enchantingScreen || anvilScreen || loomScreen || grindstoneScreen) &&
+            stonecutterOpen) { // ENCHANT_CLOSE: the table gives its items back
             ChestState& tableState = chests.open(stonecutterX, stonecutterY, stonecutterZ);
             for (std::size_t slot = 0; slot < (loomScreen ? 3u : 2u); ++slot) {
                 ItemStack moving = tableState.slots[slot];
@@ -2323,11 +2350,11 @@ int main() {
                     dropStack(moving); // the rest is thrown
             }
         }
-        if (merchantOpen) {   // VILLAGER_TRADES: the payment items go back to the player
+        if (merchantOpen) { // VILLAGER_TRADES: the payment items go back to the player
             tradeMenu.close(inventory, [&](const ItemStack& stack) { dropStack(stack); });
             for (const auto& entity : entityManager.entities()) {
                 if (entity.get() == merchantVillager) {
-                    merchantVillager->setTrading(false);   // let it walk again
+                    merchantVillager->setTrading(false); // let it walk again
                     break;
                 }
             }
@@ -2388,7 +2415,7 @@ int main() {
         cartographyScreen = false; // CARTOGRAPHY
         enchantingScreen = false;  // ENCHANTING
         anvilScreen = false;       // ANVIL
-        grindstoneScreen = false; // REDSTONE_GRINDSTONE
+        grindstoneScreen = false;  // REDSTONE_GRINDSTONE
         loomScreen = false;        // LOOM
         recipeBook.close();
         craftingGridSize = 2;
@@ -2748,7 +2775,7 @@ int main() {
         std::cerr << "Evoker fang model unavailable\n";
     }
     loadTime(worldDirectory, dayNight); // TIME-SAVE
-    bool vehiclesLoaded = false; // a damaged file is kept, never overwritten
+    bool vehiclesLoaded = false;        // a damaged file is kept, never overwritten
     {
         std::string vehicleError;
         vehiclesLoaded = loadVehicles(worldDirectory, entityManager, vehicleError);
@@ -2825,15 +2852,14 @@ int main() {
                     const Vec3 away = at - camera.position;
                     const float avoidRadius = thirdPerson ? 0.0f : 0.7f;
                     if (dot(away, away) >= avoidRadius * avoidRadius)
-                        spawnDescribedParticle(
-                            "effect", at,
-                            Vec3{(ambientParticles.random01() - 0.5f) * 0.1f,
-                                 0.05f + ambientParticles.random01() * 0.15f,
-                                 (ambientParticles.random01() - 0.5f) * 0.1f},
-                            swirlRed * mix, swirlGreen * mix, swirlBlue * mix,
-                            0.22f + ambientParticles.random01() * 0.1f,
-                            0.6f + ambientParticles.random01() * 1.2f, -0.05f, 0.45f, 0.3f,
-                            false, 0.0f, 0.7f, true, true);
+                        spawnDescribedParticle("effect", at,
+                                               Vec3{(ambientParticles.random01() - 0.5f) * 0.1f,
+                                                    0.05f + ambientParticles.random01() * 0.15f,
+                                                    (ambientParticles.random01() - 0.5f) * 0.1f},
+                                               swirlRed * mix, swirlGreen * mix, swirlBlue * mix,
+                                               0.22f + ambientParticles.random01() * 0.1f,
+                                               0.6f + ambientParticles.random01() * 1.2f, -0.05f,
+                                               0.45f, 0.3f, false, 0.0f, 0.7f, true, true);
                 }
             } else {
                 potionSwirlTimer = 0.0f;
@@ -2923,17 +2949,17 @@ int main() {
         cameraKeyWasDown = cameraKeyDown;
         // BOW_KEY: backslash key = empty inventory + one bow (selected) + 64 arrows (test kit).
         const bool bowKitKeyDown = glfwGetKey(window, GLFW_KEY_BACKSLASH) == GLFW_PRESS;
-        if (bowKitKeyDown && !bowKitKeyWasDown && !inventoryOpen && !craftingOpen &&
-            !chestOpen && !furnaceOpen && !brewingStandOpen && !signEditorOpen &&
-            !typingSearch) {
+        if (bowKitKeyDown && !bowKitKeyWasDown && !inventoryOpen && !craftingOpen && !chestOpen &&
+            !furnaceOpen && !brewingStandOpen && !signEditorOpen && !typingSearch) {
             for (std::size_t slot = 0; slot < Inventory::SlotCount; ++slot) {
                 (void)inventory.setSlot(slot, ItemStack{});
             }
             carried = {};
-            { // REDSTONE_TEST_KIT2: portal + grindstone test items (first, so the kit never pushes them out)
+            { // REDSTONE_TEST_KIT2: portal + grindstone test items (first, so the kit never pushes
+              // them out)
                 (void)inventory.add(Block::Obsidian, 20);
-                (void)inventory.add(CraftItem::BlazeRod, 4);   // REDSTONE_BLAZE_POWDER
-                (void)inventory.add(CraftItem::BlazePowder, 8);   // REDSTONE_BLAZE_POWDER
+                (void)inventory.add(CraftItem::BlazeRod, 4);    // REDSTONE_BLAZE_POWDER
+                (void)inventory.add(CraftItem::BlazePowder, 8); // REDSTONE_BLAZE_POWDER
                 (void)inventory.addFlintAndSteel();
                 (void)inventory.add(Block::Grindstone, 2);
                 if (inventory.addTool(ToolType::DiamondPickaxe)) {
@@ -2993,7 +3019,8 @@ int main() {
                 if (survival.experienceLevel() < 100)
                     survival.addExperience(points);
             }
-            std::cout << "Bow kit: inventory emptied, 1 bow, 64 arrows, 16 bells and 16 banners of each colour and 5 dyes given\n";
+            std::cout << "Bow kit: inventory emptied, 1 bow, 64 arrows, 16 bells and 16 banners of "
+                         "each colour and 5 dyes given\n";
         }
         bowKitKeyWasDown = bowKitKeyDown;
         { // REDSTONE_TRIDENT_KEY: apostrophe key = one trident
@@ -3024,8 +3051,7 @@ int main() {
         {
             static bool crossbowTurnKeyWasDown = false;
             static int crossbowTurnIndex = 1;
-            const bool crossbowTurnKeyDown =
-                glfwGetKey(window, GLFW_KEY_J) == GLFW_PRESS;
+            const bool crossbowTurnKeyDown = glfwGetKey(window, GLFW_KEY_J) == GLFW_PRESS;
             if (crossbowTurnKeyDown && !crossbowTurnKeyWasDown && !typingSearch) {
                 constexpr float Turns[4] = {45.0f, -45.0f, 135.0f, -135.0f};
                 crossbowTurnIndex = (crossbowTurnIndex + 1) % 4;
@@ -3178,12 +3204,12 @@ int main() {
                 int distance;
             };
             const StructureKey structureKeys[] = {
-                {GLFW_KEY_F11, &structureWellKeyWasDown, &structureWellVisited,
-                 "desert_well", "desert well", 8},
+                {GLFW_KEY_F11, &structureWellKeyWasDown, &structureWellVisited, "desert_well",
+                 "desert well", 8},
                 {GLFW_KEY_F12, &structureOutpostKeyWasDown, &structureOutpostVisited,
                  "pillager_outpost", "pillager outpost", 24},
-                {GLFW_KEY_F10, &structureVillageKeyWasDown, &structureVillageVisited,
-                 "village", "village", 26}, // VILLAGE_V1: Shift+F10
+                {GLFW_KEY_F10, &structureVillageKeyWasDown, &structureVillageVisited, "village",
+                 "village", 26}, // VILLAGE_V1: Shift+F10
                 {GLFW_KEY_F6, &structureMoreKeyWasDown[0], &structureMoreVisited[0], "igloo",
                  "igloo", 10},
                 {GLFW_KEY_F9, &structureMoreKeyWasDown[1], &structureMoreVisited[1], "shipwreck",
@@ -3192,7 +3218,8 @@ int main() {
                  "ruined_portal", "ruined portal", 14},
             };
             for (const StructureKey& entry : structureKeys) {
-                const bool keyDown = structureShiftDown && glfwGetKey(window, entry.key) == GLFW_PRESS;
+                const bool keyDown =
+                    structureShiftDown && glfwGetKey(window, entry.key) == GLFW_PRESS;
                 if (keyDown && !*entry.wasDown && !inventoryOpen && !craftingOpen &&
                     !signEditorOpen && sleepTimer < 0.0f) {
                     clearBiomePreview();
@@ -3202,18 +3229,19 @@ int main() {
                     int targetX = 0;
                     int targetY = 0;
                     int targetZ = 0;
-                    bool found = world.findNearestStructure(entry.kind, hereX, hereZ, 24, 8192,
-                                                            *entry.visited, targetX, targetY, targetZ);
+                    bool found =
+                        world.findNearestStructure(entry.kind, hereX, hereZ, 24, 8192,
+                                                   *entry.visited, targetX, targetY, targetZ);
                     if (!found && !entry.visited->empty()) { // all of them visited: start again
                         entry.visited->clear();
-                        found = world.findNearestStructure(entry.kind, hereX, hereZ, 24, 8192,
-                                                           *entry.visited, targetX, targetY, targetZ);
+                        found =
+                            world.findNearestStructure(entry.kind, hereX, hereZ, 24, 8192,
+                                                       *entry.visited, targetX, targetY, targetZ);
                     }
                     if (found) {
                         entry.visited->emplace_back(targetX, targetZ);
-                        structureTeleport = StructureTeleportTarget{true,         targetX, targetY,
-                                                                    targetZ,      entry.distance,
-                                                                    entry.label, 0.0f};
+                        structureTeleport = StructureTeleportTarget{
+                            true, targetX, targetY, targetZ, entry.distance, entry.label, 0.0f};
                         // Go there now so the chunks load; the player stays still until they have,
                         // then lands next to the structure (see the chunk check below).
                         player.teleport({static_cast<float>(targetX) + 0.5f,
@@ -3222,9 +3250,10 @@ int main() {
                         player.syncCamera(camera);
                         std::cout << "Teleporting to a " << entry.label << "...\n";
                     } else {
-                        std::cerr << "No " << entry.label
-                                  << " found within 8192 blocks (structures only exist in worlds made "
-                                     "after the structures patch)\n";
+                        std::cerr
+                            << "No " << entry.label
+                            << " found within 8192 blocks (structures only exist in worlds made "
+                               "after the structures patch)\n";
                     }
                 }
                 *entry.wasDown = keyDown;
@@ -3381,7 +3410,8 @@ int main() {
                     }
                 }
                 if (bestY >= 0) {
-                    player.teleport({static_cast<float>(bestX) + 0.5f, static_cast<float>(bestY + 1),
+                    player.teleport({static_cast<float>(bestX) + 0.5f,
+                                     static_cast<float>(bestY + 1),
                                      static_cast<float>(bestZ) + 0.5f});
                     player.syncCamera(camera);
                     std::cout << "Arrived at a " << structureTeleport.name << "\n";
@@ -3474,6 +3504,9 @@ int main() {
                     if (netherdrops::handles(netherBlock)) // REDSTONE_NETHER_DROPS_TABLE
                         return netherdrops::spawnDrop(droppedItems, netherBlock, position);
                     switch (static_cast<nether::Block>(netherBlock)) {
+                    case nether::Block::AncientDebris: // NETHERITE
+                        return droppedItems.spawnNetherCraftStack(CraftItem::AncientDebris, 1,
+                                                                  position);
                     case nether::Block::Netherrack:
                         return droppedItems.spawnNether(Block::Netherrack, position);
                     case nether::Block::Blackstone:
@@ -3503,8 +3536,9 @@ int main() {
                     droppedItems.update(inventory, position, delta, collides, true);
                 };
                 const auto drawSharedDrops = [&](const Mat4& projection, const Mat4& view) {
-                    // REDSTONE_NETHER_DROP_STATE: the Nether renderer ran its own shader and GL state; reset the
-                    // overworld item shader completely so the drops are drawn like in the overworld.
+                    // REDSTONE_NETHER_DROP_STATE: the Nether renderer ran its own shader and GL
+                    // state; reset the overworld item shader completely so the drops are drawn like
+                    // in the overworld.
                     {
                         glUseProgram(program);
                         glBindVertexArray(0);
@@ -3566,7 +3600,8 @@ int main() {
                         tool == ToolType::IronSword || tool == ToolType::GoldSword ||
                         tool == ToolType::DiamondSword || tool == ToolType::CopperSword ||
                         tool == ToolType::NetheriteSword;
-                    // REDSTONE_NETHER_MOBS: Sharpness / Knockback of the held weapon and Weakness count here too
+                    // REDSTONE_NETHER_MOBS: Sharpness / Knockback of the held weapon and Weakness
+                    // count here too
                     const int sharpness =
                         held.isTool()
                             ? held.extraEnchantments[enchantmentIndex(EnchantmentId::Sharpness)]
@@ -3578,10 +3613,9 @@ int main() {
                     const float damage =
                         std::max(0.0f, toolAttackDamage(tool) - statusEffects.weaknessPenalty()) +
                         (sharpness > 0 ? 0.5f * static_cast<float>(sharpness) + 0.5f : 0.0f);
-                    return nether::SharedWeaponStats{damage, toolAttackCooldown(tool),
-                                                     toolKnockback(tool) +
-                                                         5.0f * static_cast<float>(knockbackLevel),
-                                                     sword};
+                    return nether::SharedWeaponStats{
+                        damage, toolAttackCooldown(tool),
+                        toolKnockback(tool) + 5.0f * static_cast<float>(knockbackLevel), sword};
                 };
                 const auto damageSharedWeapon = [&]() {
                     const ItemStack& held = inventory.selectedStack();
@@ -3623,7 +3657,8 @@ int main() {
                     handFrame.light = 0.9f;
                     handFrame.swingHeld = swingHeld;
                     handFrame.swingNow = swingNow;
-                    HandRenderer::TridentCharge = std::min(1.0f, g_tridentChargeSeconds / 0.5f); // REDSTONE_TRIDENT_CHARGE
+                    HandRenderer::TridentCharge =
+                        std::min(1.0f, g_tridentChargeSeconds / 0.5f); // REDSTONE_TRIDENT_CHARGE
                     handRenderer.draw(inventory.selectedStack(), textureAtlas, uiAtlas, handFrame,
                                       uiAssets.enchantedGlintItem);
                 };
@@ -3732,8 +3767,8 @@ int main() {
                         droppedItems.burnInLavaNether(
                             [&](Vec3 p) { return lavaAt(p.x, p.y, p.z); });
                     };
-                // REDSTONE_NETHER_MOBS: loot and XP of Nether mobs the player killed. (No blaze rod / ghast tear
-                // item exists yet: add them to the switch when you create the items.)
+                // REDSTONE_NETHER_MOBS: loot and XP of Nether mobs the player killed. (No blaze rod
+                // / ghast tear item exists yet: add them to the switch when you create the items.)
                 const auto onNetherMobKilled = [&](int type, Vec3 position, bool byPlayer) {
                     if (!byPlayer)
                         return;
@@ -3776,7 +3811,8 @@ int main() {
                     if (experience > 0)
                         survival.addExperience(experience, inventory);
                 };
-                // REDSTONE_NETHER_MOBS: the effects used to freeze in the Nether; this runs every Nether frame.
+                // REDSTONE_NETHER_MOBS: the effects used to freeze in the Nether; this runs every
+                // Nether frame.
                 const auto sharedStatusTick = [&](float delta) {
                     statusEffects.update(delta);
                     if (!statusEffects.active(EffectType::Absorption))
@@ -3805,7 +3841,8 @@ int main() {
                     std::cerr << "Could not enter the Nether dimension (error " << netherResult
                               << ")\n";
                 }
-                if (netherLink.exitedByPortal) // REDSTONE_NETHER_LINK2: back at the overworld portal it belongs to
+                if (netherLink.exitedByPortal) // REDSTONE_NETHER_LINK2: back at the overworld
+                                               // portal it belongs to
                     player.teleport({netherLink.exitX, netherLink.exitY, netherLink.exitZ});
                 player.syncCamera(camera);
                 firstMouse = true;
@@ -4113,8 +4150,8 @@ int main() {
                 }
                 for (const auto& entity : entityManager.entities()) {
                     if (entity->dying || entity->dead ||
-                        std::find(anvil.hitEntities.begin(), anvil.hitEntities.end(), entity.get()) !=
-                            anvil.hitEntities.end())
+                        std::find(anvil.hitEntities.begin(), anvil.hitEntities.end(),
+                                  entity.get()) != anvil.hitEntities.end())
                         continue;
                     const float half = entity->width * 0.5f;
                     if (entity->position.x + half > static_cast<float>(anvil.x) &&
@@ -4132,7 +4169,8 @@ int main() {
                 soundManager.playAnvilLand();
                 // 5% per block fallen to become more damaged
                 Block block = Block::Air;
-                if (anvil.fallen >= 2 && world.tryGetBlockAtWorld(anvil.x, anvil.y, anvil.z, block) &&
+                if (anvil.fallen >= 2 &&
+                    world.tryGetBlockAtWorld(anvil.x, anvil.y, anvil.z, block) &&
                     isAnvilBlock(block) &&
                     static_cast<int>(std::random_device{}() % 100) < 5 * anvil.fallen) {
                     const bool broke = anvilDamage(block) >= 2;
@@ -4145,7 +4183,8 @@ int main() {
             };
             updateFallingAnvils(world, static_cast<int>(std::floor(camera.position.x)),
                                 static_cast<int>(std::floor(camera.position.y)),
-                                static_cast<int>(std::floor(camera.position.z)), deltaTime, hurt, land);
+                                static_cast<int>(std::floor(camera.position.z)), deltaTime, hurt,
+                                land);
         }
         lushPlants.update(world, player.position(), deltaTime); // LUSH_PHASE3
         // LUSH_EXTRAS: spore blossoms let tiny green spores drift down (the
@@ -4188,9 +4227,8 @@ int main() {
                     Vec3{blossom.x + 0.05f + sporeUnit(sporeRandom) * 0.9f, blossom.y + 0.05f,
                          blossom.z + 0.05f + sporeUnit(sporeRandom) * 0.9f},
                     Vec3{0.0f, -0.4f, 0.0f}, 0.60f, 0.88f, 0.42f,
-                    0.04f + sporeUnit(sporeRandom) * 0.03f,
-                    3.0f + sporeUnit(sporeRandom) * 2.0f, 0.22f, 0.45f, 1.2f, true, 0.0f,
-                    0.72f, true);
+                    0.04f + sporeUnit(sporeRandom) * 0.03f, 3.0f + sporeUnit(sporeRandom) * 2.0f,
+                    0.22f, 0.45f, 1.2f, true, 0.0f, 0.72f, true);
             }
         }
         // EYEBLOSSOM_NIGHT: eyeblossoms open at night and close by day. One
@@ -4438,7 +4476,8 @@ int main() {
                             continue;
                         const MobType kind = entity->mobType();
                         if (kind == MobType::Arrow || kind == MobType::LlamaSpit ||
-                            kind == MobType::Minecart || kind == MobType::Boat || kind == MobType::Frogspawn) {
+                            kind == MobType::Minecart || kind == MobType::Boat ||
+                            kind == MobType::Frogspawn) {
                             continue;
                         }
                         if (kind == MobType::Witch) // REDSTONE_WITCH: immune to potions
@@ -4468,8 +4507,8 @@ int main() {
                             continue;
                         const MobType kind = entity->mobType();
                         if (kind == MobType::Arrow || kind == MobType::LlamaSpit ||
-                            kind == MobType::Minecart || kind == MobType::Boat || kind == MobType::Frogspawn ||
-                            kind == MobType::Witch) {
+                            kind == MobType::Minecart || kind == MobType::Boat ||
+                            kind == MobType::Frogspawn || kind == MobType::Witch) {
                             continue;
                         }
                         const bool undead = kind == MobType::Zombie || kind == MobType::Skeleton ||
@@ -4536,7 +4575,8 @@ int main() {
                     spawnDescribedPortal(player.position(), 24);
                     player.teleport(landing);
                     // ENDERMITE: 5 % of ender pearl landings spawn an endermite.
-                    if (std::uniform_real_distribution<float>(0.0f, 1.0f)(naturalMobSpawnRandom) < 0.05f)
+                    if (std::uniform_real_distribution<float>(0.0f, 1.0f)(naturalMobSpawnRandom) <
+                        0.05f)
                         entityManager.spawn(std::make_unique<Endermite>(landing));
                     player.syncCamera(camera);
                     spawnDescribedPortal(landing, 24);
@@ -4602,11 +4642,11 @@ int main() {
                 }
                 for (int i = 0; i < 2; ++i) {
                     particleEngine.createParticle(AmbientParticleKind::Bubble,
-                                           Vec3{impact.position.x + (unit() - 0.5f) * 0.3f,
-                                                surfaceY - 0.15f - unit() * 0.4f,
-                                                impact.position.z + (unit() - 0.5f) * 0.3f},
-                                           Vec3{0.0f, 0.6f, 0.0f}, 1.0f, 1.0f, 1.0f,
-                                           0.07f + unit() * 0.06f, 1.5f + unit() * 1.5f);
+                                                  Vec3{impact.position.x + (unit() - 0.5f) * 0.3f,
+                                                       surfaceY - 0.15f - unit() * 0.4f,
+                                                       impact.position.z + (unit() - 0.5f) * 0.3f},
+                                                  Vec3{0.0f, 0.6f, 0.0f}, 1.0f, 1.0f, 1.0f,
+                                                  0.07f + unit() * 0.06f, 1.5f + unit() * 1.5f);
                 }
             } else {
                 const int snowTile = craftItemUiTile(CraftItem::Snowball);
@@ -4916,14 +4956,14 @@ int main() {
                     for (int index = 0; index < count; ++index) {
                         const float side = (static_cast<float>((index * 37) % 101) / 100.0f - 0.5f);
                         const float rise = static_cast<float>((index * 61) % 101) / 100.0f;
-                        spawnDescribedParticle(
-                            "poof",
-                            Vec3{track.position.x + side * track.width,
-                                 track.position.y + rise * track.height,
-                                 track.position.z - side * track.width},
-                            Vec3{side * 0.5f, 0.2f + rise * 0.6f, -side * 0.5f}, 1.0f, 1.0f,
-                            1.0f, 0.24f + rise * 0.16f, 0.4f + rise * 0.2f, -0.04f, 0.5f,
-                            0.8f, false, 0.0f, 0.7f, true);
+                        spawnDescribedParticle("poof",
+                                               Vec3{track.position.x + side * track.width,
+                                                    track.position.y + rise * track.height,
+                                                    track.position.z - side * track.width},
+                                               Vec3{side * 0.5f, 0.2f + rise * 0.6f, -side * 0.5f},
+                                               1.0f, 1.0f, 1.0f, 0.24f + rise * 0.16f,
+                                               0.4f + rise * 0.2f, -0.04f, 0.5f, 0.8f, false, 0.0f,
+                                               0.7f, true);
                     }
                 }
             }
@@ -5190,7 +5230,7 @@ int main() {
                                    deltaTime);
         }
         villagerStore.spawnReady(world, entityManager); // VILLAGER-SAVE
-        { // RAID
+        {                                               // RAID
             const bool testKey = glfwGetKey(window, GLFW_KEY_HOME) == GLFW_PRESS;
             if (testKey && !raidTestKeyWasDown) {
                 raid.giveBadOmen(); // HOME: to test it
@@ -5316,10 +5356,9 @@ int main() {
             const Vec3 despawnCenter = player.position();
             for (const auto& entity : entityManager.entities()) {
                 if (entity->dead || entity->dying || entity->mobType() == MobType::LlamaSpit ||
-                    entity->mobType() == MobType::Arrow ||
-                    entity->mobType() == MobType::Minecart ||
+                    entity->mobType() == MobType::Arrow || entity->mobType() == MobType::Minecart ||
                     entity->mobType() == MobType::Boat) // MINECART_NO_DESPAWN
-                    continue;                               // SKELETON
+                    continue;                           // SKELETON
                 const float dx = entity->position.x - despawnCenter.x;
                 const float dy = entity->position.y - despawnCenter.y;
                 const float dz = entity->position.z - despawnCenter.z;
@@ -5391,7 +5430,8 @@ int main() {
                     if (lived)
                         continue;
                     // on the square, around the well
-                    constexpr int Spots[6][2] = {{-4, -1}, {-4, 2}, {4, -2}, {4, 1}, {-1, -4}, {1, 4}};
+                    constexpr int Spots[6][2] = {{-4, -1}, {-4, 2},  {4, -2},
+                                                 {4, 1},   {-1, -4}, {1, 4}};
                     for (int i = 0; i < 6; ++i) {
                         const int sx = site[0] + Spots[i][0];
                         const int sz = site[1] + Spots[i][1];
@@ -5401,8 +5441,7 @@ int main() {
                              ++up)
                             ++sy;
                         entityManager.spawn(std::make_unique<Villager>(
-                            Vec3{static_cast<float>(sx) + 0.5f,
-                                 static_cast<float>(sy),
+                            Vec3{static_cast<float>(sx) + 0.5f, static_cast<float>(sy),
                                  static_cast<float>(sz) + 0.5f},
                             false,
                             i < 2 ? VillagerModel::Profession::Farmer
@@ -5412,19 +5451,21 @@ int main() {
             }
         }
         // OUTPOST_PILLAGERS: pillagers live at pillager outposts (numbers of the Minecraft wiki).
-        // 8 appear when you come near; new ones keep coming while fewer than GuardCount are inside the
-        // spawn box (72 x 54 x 72 blocks centred on the top floor of the watchtower).
+        // 8 appear when you come near; new ones keep coming while fewer than GuardCount are inside
+        // the spawn box (72 x 54 x 72 blocks centred on the top floor of the watchtower).
         {
             constexpr float CheckSeconds = 1.0f;
-            constexpr float ActiveRadius = 52.0f;      // outposts this close (to the tower) are awake
-            constexpr float BoxHalfWidth = 36.0f;      // the wiki box: 72 wide ...
-            constexpr float BoxHalfHeight = 27.0f;     // ... and 54 high, centred on the tower's top floor
-            constexpr int GuardCount = 8;              // pillagers an outpost keeps
-            constexpr int FirstGroup = 8;              // pillagers that appear together
-            constexpr float RespawnSeconds = 20.0f;    // between two single new pillagers
-            constexpr float GroupSeconds = 120.0f;     // before a whole new group (nobody left)
-            constexpr float MinPlayerDistance = 24.0f; // Minecraft never spawns closer to the player
-            constexpr float SpawnRadius = 26.0f;       // they appear this far from the tower at most
+            constexpr float ActiveRadius = 52.0f; // outposts this close (to the tower) are awake
+            constexpr float BoxHalfWidth = 36.0f; // the wiki box: 72 wide ...
+            constexpr float BoxHalfHeight =
+                27.0f;                    // ... and 54 high, centred on the tower's top floor
+            constexpr int GuardCount = 8; // pillagers an outpost keeps
+            constexpr int FirstGroup = 8; // pillagers that appear together
+            constexpr float RespawnSeconds = 20.0f; // between two single new pillagers
+            constexpr float GroupSeconds = 120.0f;  // before a whole new group (nobody left)
+            constexpr float MinPlayerDistance =
+                24.0f;                           // Minecraft never spawns closer to the player
+            constexpr float SpawnRadius = 26.0f; // they appear this far from the tower at most
             struct OutpostGarrison {
                 int x;
                 int z;
@@ -5440,7 +5481,8 @@ int main() {
                 const Vec3 playerPoint = player.position();
                 // {tower x, tower z, top floor y, ground y, half width}
                 std::vector<std::array<int, 5>> outposts;
-                world.findStructuresNear("pillager_outpost", static_cast<int>(std::floor(playerPoint.x)),
+                world.findStructuresNear("pillager_outpost",
+                                         static_cast<int>(std::floor(playerPoint.x)),
                                          static_cast<int>(std::floor(playerPoint.z)),
                                          static_cast<int>(ActiveRadius), outposts);
                 for (const std::array<int, 5>& outpost : outposts) {
@@ -5474,22 +5516,28 @@ int main() {
                     }
                     int spawned = 0;
                     for (int index = 0; index < toSpawn; ++index) {
-                        // a place to stand around the tower: its top floor, the platforms, the ground
+                        // a place to stand around the tower: its top floor, the platforms, the
+                        // ground
                         for (int attempt = 0; attempt < 24; ++attempt) {
-                            const float angle =
-                                std::uniform_real_distribution<float>(0.0f, 6.2831853f)(naturalMobSpawnRandom);
-                            const float distance =
-                                std::uniform_real_distribution<float>(0.0f, SpawnRadius)(naturalMobSpawnRandom);
-                            const int wx = outpost[0] + static_cast<int>(std::lround(std::cos(angle) * distance));
-                            const int wz = outpost[1] + static_cast<int>(std::lround(std::sin(angle) * distance));
+                            const float angle = std::uniform_real_distribution<float>(
+                                0.0f, 6.2831853f)(naturalMobSpawnRandom);
+                            const float distance = std::uniform_real_distribution<float>(
+                                0.0f, SpawnRadius)(naturalMobSpawnRandom);
+                            const int wx =
+                                outpost[0] +
+                                static_cast<int>(std::lround(std::cos(angle) * distance));
+                            const int wz =
+                                outpost[1] +
+                                static_cast<int>(std::lround(std::sin(angle) * distance));
                             if (!world.isChunkLoadedAt(wx, wz))
                                 continue;
                             const float awayX = static_cast<float>(wx) + 0.5f - playerPoint.x;
                             const float awayZ = static_cast<float>(wz) + 0.5f - playerPoint.z;
-                            if (awayX * awayX + awayZ * awayZ < MinPlayerDistance * MinPlayerDistance)
+                            if (awayX * awayX + awayZ * awayZ <
+                                MinPlayerDistance * MinPlayerDistance)
                                 continue;
-                            // from just above the top floor down: inside the tower this finds its top
-                            // floor, outside it finds the platform or the ground
+                            // from just above the top floor down: inside the tower this finds its
+                            // top floor, outside it finds the platform or the ground
                             int standY = -1;
                             for (int y = outpost[2] + 3; y >= outpost[3] - 3; --y) {
                                 Block floor = Block::Air;
@@ -5676,15 +5724,18 @@ int main() {
                 for (int attempt = 0; attempt < 24; ++attempt) {
                     const float angle = drownedAngle(naturalMobSpawnRandom);
                     const float distance = drownedDistance(naturalMobSpawnRandom);
-                    const int x = static_cast<int>(std::floor(drownedPlayer.x + std::cos(angle) * distance));
-                    const int z = static_cast<int>(std::floor(drownedPlayer.z + std::sin(angle) * distance));
+                    const int x =
+                        static_cast<int>(std::floor(drownedPlayer.x + std::cos(angle) * distance));
+                    const int z =
+                        static_cast<int>(std::floor(drownedPlayer.z + std::sin(angle) * distance));
                     if (!world.isChunkLoadedAt(x, z))
                         continue;
                     const int surface = world.terrainHeightAt(x, z);
                     bool deepWater = true;
                     for (int blockY = surface + 1; blockY <= surface + 3; ++blockY) {
                         Block block = Block::Air;
-                        if (!world.tryGetBlockAtWorld(x, blockY, z, block) || !isWaterBlock(block)) {
+                        if (!world.tryGetBlockAtWorld(x, blockY, z, block) ||
+                            !isWaterBlock(block)) {
                             deepWater = false;
                             break;
                         }
@@ -5791,8 +5842,10 @@ int main() {
                 for (int attempt = 0; attempt < 40; ++attempt) {
                     const float angle = witchAngle(naturalMobSpawnRandom);
                     const float distance = witchDistance(naturalMobSpawnRandom);
-                    const int x = static_cast<int>(std::floor(witchPlayer.x + std::cos(angle) * distance));
-                    const int z = static_cast<int>(std::floor(witchPlayer.z + std::sin(angle) * distance));
+                    const int x =
+                        static_cast<int>(std::floor(witchPlayer.x + std::cos(angle) * distance));
+                    const int z =
+                        static_cast<int>(std::floor(witchPlayer.z + std::sin(angle) * distance));
                     if (!world.isChunkLoadedAt(x, z))
                         continue;
                     const BiomeType witchBiome = world.biomeAtWorld(x, z);
@@ -6026,8 +6079,10 @@ int main() {
                     for (int attempt = 0; attempt < 30; ++attempt) {
                         const float angle = caveAngle(naturalMobSpawnRandom);
                         const float distance = caveDistance(naturalMobSpawnRandom);
-                        const int x = static_cast<int>(std::floor(caveCenter.x + std::cos(angle) * distance));
-                        const int z = static_cast<int>(std::floor(caveCenter.z + std::sin(angle) * distance));
+                        const int x =
+                            static_cast<int>(std::floor(caveCenter.x + std::cos(angle) * distance));
+                        const int z =
+                            static_cast<int>(std::floor(caveCenter.z + std::sin(angle) * distance));
                         const int y = static_cast<int>(std::floor(caveCenter.y)) +
                                       caveHeight(naturalMobSpawnRandom);
                         if (!world.isChunkLoadedAt(x, z))
@@ -6066,7 +6121,8 @@ int main() {
                 for (const auto& villager : entityManager.entities()) {
                     if (spawnedGolem || golemCount >= 4)
                         break;
-                    if (villager->mobType() != MobType::Villager || villager->dying || villager->dead)
+                    if (villager->mobType() != MobType::Villager || villager->dying ||
+                        villager->dead)
                         continue;
                     int neighbours = 0;
                     bool guarded = false;
@@ -6076,7 +6132,8 @@ int main() {
                         const float dx = other->position.x - villager->position.x;
                         const float dz = other->position.z - villager->position.z;
                         const float distanceSquared = dx * dx + dz * dz;
-                        if (other->mobType() == MobType::Villager && distanceSquared <= 24.0f * 24.0f)
+                        if (other->mobType() == MobType::Villager &&
+                            distanceSquared <= 24.0f * 24.0f)
                             ++neighbours;
                         if (other->mobType() == MobType::IronGolem &&
                             distanceSquared <= 40.0f * 40.0f)
@@ -6094,8 +6151,10 @@ int main() {
                             continue;
                         const int baseY = static_cast<int>(std::floor(villager->position.y));
                         for (int y = baseY + 2; y >= baseY - 3; --y) {
-                            if (world.isSolidAtBlock(x, y, z) || world.isSolidAtBlock(x, y + 1, z) ||
-                                world.isSolidAtBlock(x, y + 2, z) || !world.isSolidAtBlock(x, y - 1, z))
+                            if (world.isSolidAtBlock(x, y, z) ||
+                                world.isSolidAtBlock(x, y + 1, z) ||
+                                world.isSolidAtBlock(x, y + 2, z) ||
+                                !world.isSolidAtBlock(x, y - 1, z))
                                 continue; // a golem needs 3 free blocks above solid ground
                             Block here = Block::Air;
                             if (!world.tryGetBlockAtWorld(x, y, z, here) || isWaterBlock(here))
@@ -6111,8 +6170,8 @@ int main() {
                 }
             }
         }
-        // CAT: a group of 2 or more villagers (within 24 blocks of each other) with fewer than 2 cats
-        // within 40 blocks gets a stray cat. At most 6 cats near the player at a time.
+        // CAT: a group of 2 or more villagers (within 24 blocks of each other) with fewer than 2
+        // cats within 40 blocks gets a stray cat. At most 6 cats near the player at a time.
         {
             static float catSpawnTimer = 25.0f;
             catSpawnTimer -= deltaTime;
@@ -6127,7 +6186,8 @@ int main() {
                 for (const auto& villager : entityManager.entities()) {
                     if (spawnedCat || catCount >= 6)
                         break;
-                    if (villager->mobType() != MobType::Villager || villager->dying || villager->dead)
+                    if (villager->mobType() != MobType::Villager || villager->dying ||
+                        villager->dead)
                         continue;
                     int neighbours = 0;
                     int catsNearby = 0;
@@ -6137,7 +6197,8 @@ int main() {
                         const float dx = other->position.x - villager->position.x;
                         const float dz = other->position.z - villager->position.z;
                         const float distanceSquared = dx * dx + dz * dz;
-                        if (other->mobType() == MobType::Villager && distanceSquared <= 24.0f * 24.0f)
+                        if (other->mobType() == MobType::Villager &&
+                            distanceSquared <= 24.0f * 24.0f)
                             ++neighbours;
                         if (other->mobType() == MobType::Cat && distanceSquared <= 40.0f * 40.0f)
                             ++catsNearby;
@@ -6154,7 +6215,8 @@ int main() {
                             continue;
                         const int baseY = static_cast<int>(std::floor(villager->position.y));
                         for (int y = baseY + 2; y >= baseY - 3; --y) {
-                            if (world.isSolidAtBlock(x, y, z) || world.isSolidAtBlock(x, y + 1, z) ||
+                            if (world.isSolidAtBlock(x, y, z) ||
+                                world.isSolidAtBlock(x, y + 1, z) ||
                                 !world.isSolidAtBlock(x, y - 1, z))
                                 continue;
                             Block here = Block::Air;
@@ -6289,7 +6351,7 @@ int main() {
                                 blastCenter, player.position(), naturalMobSpawnRandom);
             chainTnt(blast.chainTnt);
             spawnDescribedExplosion(blastCenter, 3.0f); // EXPLOSION_FX
-            poofBlastCenter = blastCenter; // MOB_POOF: no poof for a blown creeper
+            poofBlastCenter = blastCenter;              // MOB_POOF: no poof for a blown creeper
             poofBlastTimer = 0.8f;
             soundManager.playMobSound(MobSound::CreeperExplode, blastCenter, camera.position,
                                       camera.yaw, 1.6f);
@@ -6352,8 +6414,8 @@ int main() {
             }
             survival.totemReady = holdsTotem;
             bool fangSound = false;
-            for (const IllagerMagic::Hit& hit : illagerMagic.update(
-                     deltaTime, world, entityManager, player.position(), fangSound)) {
+            for (const IllagerMagic::Hit& hit : illagerMagic.update(deltaTime, world, entityManager,
+                                                                    player.position(), fangSound)) {
                 hurtPlayerFrom(hit.source, hit.damage);
             }
             if (fangSound) {
@@ -6546,7 +6608,8 @@ int main() {
         {
             Witch::PlayerSlowed = statusEffects.active(EffectType::Slowness);
             Witch::PlayerWeakened = statusEffects.active(EffectType::Weakness);
-            Witch::PlayerPoisoned = statusEffects.active(EffectType::Poison); // REDSTONE_POISON_POTION
+            Witch::PlayerPoisoned =
+                statusEffects.active(EffectType::Poison); // REDSTONE_POISON_POTION
             Witch::PlayerHealth = survival.health();
             struct WitchThrow {
                 Vec3 origin;
@@ -6572,8 +6635,8 @@ int main() {
             struct ArrowLaunch {
                 Vec3 origin;
                 Vec3 velocity;
-                bool slowing{false}; // REDSTONE_STRAY_ARROWS
-                bool trident{false}; // REDSTONE_DROWNED_TRIDENT
+                bool slowing{false};               // REDSTONE_STRAY_ARROWS
+                bool trident{false};               // REDSTONE_DROWNED_TRIDENT
                 MobType shooter{MobType::Unknown}; // PROJECTILE_RULES
                 bool snowball{false};              // SNOWMAN
             };
@@ -6584,9 +6647,9 @@ int main() {
                     Vec3 origin{0.0f, 0.0f, 0.0f};
                     Vec3 velocity{0.0f, 0.0f, 0.0f};
                     if (static_cast<Skeleton*>(entity.get())->takeShot(origin, velocity)) {
-                        arrowLaunches.push_back(
-                            {origin, velocity, static_cast<Skeleton*>(entity.get())->isStray(),
-                             false, MobType::Skeleton});
+                        arrowLaunches.push_back({origin, velocity,
+                                                 static_cast<Skeleton*>(entity.get())->isStray(),
+                                                 false, MobType::Skeleton});
                     }
                 } else if (entity->mobType() == MobType::Pillager) { // PILLAGER
                     Vec3 pillagerOrigin{0.0f, 0.0f, 0.0f};
@@ -6607,12 +6670,13 @@ int main() {
                     Vec3 throwOrigin{0.0f, 0.0f, 0.0f};
                     Vec3 throwVelocity{0.0f, 0.0f, 0.0f};
                     if (static_cast<Zombie*>(entity.get())->takeThrow(throwOrigin, throwVelocity))
-                        arrowLaunches.push_back({throwOrigin, throwVelocity, false, true, MobType::Zombie});
+                        arrowLaunches.push_back(
+                            {throwOrigin, throwVelocity, false, true, MobType::Zombie});
                 } else if (entity->mobType() == MobType::Arrow &&
                            static_cast<Arrow*>(entity.get())->takeHit()) {
                     hurtPlayerFrom(entity->position,
                                    static_cast<Arrow*>(entity.get())->isTrident() ? 8.0f : 3.0f,
-                                   1.5f); // REDSTONE_DROWNED_TRIDENT
+                                   1.5f);                             // REDSTONE_DROWNED_TRIDENT
                     if (static_cast<Arrow*>(entity.get())->slows()) { // REDSTONE_STRAY_ARROWS
                         statusEffects.add(EffectType::Slowness, 30.0f);
                     }
@@ -6622,7 +6686,7 @@ int main() {
                 auto strayArrow = std::make_unique<Arrow>(launch.origin, launch.velocity);
                 strayArrow->setSlowing(launch.slowing);
                 strayArrow->setTrident(launch.trident); // REDSTONE_DROWNED_TRIDENT
-                strayArrow->setShooter( // PROJECTILE_RULES
+                strayArrow->setShooter(                 // PROJECTILE_RULES
                     launch.shooter, ProjectileRules::arrowDamage(launch.shooter, launch.trident));
                 strayArrow->setSnowball(launch.snowball); // SNOWMAN
                 entityManager.spawn(std::move(strayArrow));
@@ -6640,21 +6704,28 @@ int main() {
                 const float adx = stuckArrow->position.x - camera.position.x;
                 const float adz = stuckArrow->position.z - camera.position.z;
                 const float ady = stuckArrow->position.y - (camera.position.y - 0.8f);
-                bool loyaltyRecall = false; // REDSTONE_TRIDENT_ENCHANTS: a Loyalty trident flies back by itself
+                bool loyaltyRecall =
+                    false; // REDSTONE_TRIDENT_ENCHANTS: a Loyalty trident flies back by itself
                 if (stuckArrow->isTrident()) { // REDSTONE_TRIDENT_SOUNDS
                     if (stuckArrow->stuckSeconds == 0.0f)
                         soundManager.playGlobalSound(MobSound::TridentHitGround);
                     stuckArrow->stuckSeconds += deltaTime;
                     if (stuckArrow->loyaltyLevel() > 0)
-                        loyaltyRecall = stuckArrow->stuckSeconds >= 2.2f - 0.5f * static_cast<float>(stuckArrow->loyaltyLevel());
+                        loyaltyRecall =
+                            stuckArrow->stuckSeconds >=
+                            2.2f - 0.5f * static_cast<float>(stuckArrow->loyaltyLevel());
                 }
                 if (!loyaltyRecall && adx * adx + adz * adz + ady * ady > 2.0f * 2.0f)
                     continue;
                 if ((stuckArrow->isTrident()
-                         ? returnTridentToPlayer(inventory, stuckArrow->loyaltyLevel(), stuckArrow->impalingLevel())
-                         : inventory.add(CraftItem::Arrow, 1) == 0)) { /* REDSTONE_TRIDENT_ENCHANTS */ // REDSTONE_TRIDENT_ITEM
+                         ? returnTridentToPlayer(inventory, stuckArrow->loyaltyLevel(),
+                                                 stuckArrow->impalingLevel())
+                         : inventory.add(CraftItem::Arrow, 1) == 0)) {
+                    /* REDSTONE_TRIDENT_ENCHANTS */ // REDSTONE_TRIDENT_ITEM
                     stuckArrow->collect();
-                    soundManager.playGlobalSound(loyaltyRecall ? MobSound::TridentReturn : MobSound::ItemPickup); /* REDSTONE_TRIDENT_SOUNDS */
+                    soundManager.playGlobalSound(
+                        loyaltyRecall ? MobSound::TridentReturn
+                                      : MobSound::ItemPickup); /* REDSTONE_TRIDENT_SOUNDS */
                 }
             }
         }
@@ -6703,7 +6774,9 @@ int main() {
             const float pushX = horizontal > 0.01f ? shot->velocity.x / horizontal : 0.0f;
             const float pushZ = horizontal > 0.01f ? shot->velocity.z / horizontal : 0.0f;
             float arrowDamage = shot->damage();
-            if (shot->isTrident() && shot->impalingLevel() > 0) { // REDSTONE_TRIDENT_ENCHANTS: +2.5 per level on aquatic targets
+            if (shot->isTrident() &&
+                shot->impalingLevel() >
+                    0) { // REDSTONE_TRIDENT_ENCHANTS: +2.5 per level on aquatic targets
                 const Zombie* struckZombie = dynamic_cast<const Zombie*>(struck);
                 const Mob* struckMob = dynamic_cast<const Mob*>(struck);
                 if ((struckZombie != nullptr && struckZombie->isDrowned()) ||
@@ -6711,32 +6784,34 @@ int main() {
                     arrowDamage += 2.5f * static_cast<float>(shot->impalingLevel());
             }
             if (arrowDamage > 2.0f) {
-                spawnDamageIndicators(
-                    Vec3{struck->position.x, struck->position.y + struck->height * 0.5f,
-                         struck->position.z},
-                    static_cast<int>(arrowDamage * 0.5f));
+                spawnDamageIndicators(Vec3{struck->position.x,
+                                           struck->position.y + struck->height * 0.5f,
+                                           struck->position.z},
+                                      static_cast<int>(arrowDamage * 0.5f));
             }
             if (struck->mobType() == MobType::Enderman) { // REDSTONE_ENDERMAN_VANILLA: it dodges
                 static_cast<Enderman*>(struck)->dodgeProjectile();
             } else {
                 struck->hurt(arrowDamage, {pushX * 3.0f, 2.0f, pushZ * 3.0f}, shot->isPlayerShot());
             }
-            if (shot->isTrident() && shot->isPlayerShot()) // REDSTONE_TRIDENT_ITEM: it comes back to the thrower
+            if (shot->isTrident() &&
+                shot->isPlayerShot()) // REDSTONE_TRIDENT_ITEM: it comes back to the thrower
             {
                 soundManager.playGlobalSound(MobSound::TridentHit); /* REDSTONE_TRIDENT_SOUNDS */
-                (void)returnTridentToPlayer(inventory, shot->loyaltyLevel(), shot->impalingLevel()); /* REDSTONE_TRIDENT_ENCHANTS */
+                (void)returnTridentToPlayer(inventory, shot->loyaltyLevel(),
+                                            shot->impalingLevel()); /* REDSTONE_TRIDENT_ENCHANTS */
             }
             shot->impact();
             if (shot->isPlayerShot()) { // PROJECTILE_RULES: only the player's shots give experience
-            lastHitMob = struck; // kill experience, like a melee hit
-            lastHitWasZombie = struck->mobType() == MobType::Pillager || // PILLAGER
-                               struck->mobType() == MobType::Zombie ||
-                               struck->mobType() == MobType::Skeleton ||
-                               struck->mobType() == MobType::Creeper ||
-                               struck->mobType() == MobType::Enderman    // REDSTONE_ENDERMAN
-                               || struck->mobType() == MobType::Phantom
-                               || struck->mobType() == MobType::Witch; // REDSTONE_WITCH
-            lastHitTime = glfwGetTime();
+                lastHitMob = struck;    // kill experience, like a melee hit
+                lastHitWasZombie = struck->mobType() == MobType::Pillager || // PILLAGER
+                                   struck->mobType() == MobType::Zombie ||
+                                   struck->mobType() == MobType::Skeleton ||
+                                   struck->mobType() == MobType::Creeper ||
+                                   struck->mobType() == MobType::Enderman // REDSTONE_ENDERMAN
+                                   || struck->mobType() == MobType::Phantom ||
+                                   struck->mobType() == MobType::Witch; // REDSTONE_WITCH
+                lastHitTime = glfwGetTime();
             }
         }
         beeSpawnTimer -= deltaTime;
@@ -8707,13 +8782,13 @@ int main() {
         {
             const ItemStack& ocelotHeld =
                 inventory.slot(Inventory::MainSlotCount + inventory.selectedHotbar());
-            Ocelot::playerHoldsFish =
-                ocelotHeld.count > 0 && ocelotHeld.isCraftItem() &&
-                (ocelotHeld.craftItem == CraftItem::RawCod ||
-                 ocelotHeld.craftItem == CraftItem::RawSalmon);
+            Ocelot::playerHoldsFish = ocelotHeld.count > 0 && ocelotHeld.isCraftItem() &&
+                                      (ocelotHeld.craftItem == CraftItem::RawCod ||
+                                       ocelotHeld.craftItem == CraftItem::RawSalmon);
             int ocelotCount = 0;
             for (const auto& entity : entityManager.entities()) {
-                if (entity->mobType() == MobType::Ocelot) ++ocelotCount;
+                if (entity->mobType() == MobType::Ocelot)
+                    ++ocelotCount;
             }
             ocelotSpawnTimer -= deltaTime;
             if (ocelotSpawnTimer <= 0.0f) {
@@ -8736,7 +8811,8 @@ int main() {
                     Block lower = Block::Air;
                     Block upper = Block::Air;
                     if (!world.isSolidAtBlock(x, surface, z) ||
-                        !world.tryGetBlockAtWorld(x, surface + 1, z, lower) || lower != Block::Air ||
+                        !world.tryGetBlockAtWorld(x, surface + 1, z, lower) ||
+                        lower != Block::Air ||
                         !world.tryGetBlockAtWorld(x, surface + 2, z, upper) || upper != Block::Air)
                         continue;
                     entityManager.spawn(std::make_unique<Ocelot>(
@@ -9214,9 +9290,9 @@ int main() {
                 const int maxZ = static_cast<int>(std::floor(position.z + radius));
                 const auto hasPartialPlantCollision = [](Block value) {
                     return isPointedDripstone(value) || value == Block::Bamboo ||
-                           value == Block::BambooSmallLeaves ||
-                           value == Block::BambooLargeLeaves || value == Block::Azalea ||
-                           value == Block::FloweringAzalea || value == Block::Cactus;
+                           value == Block::BambooSmallLeaves || value == Block::BambooLargeLeaves ||
+                           value == Block::Azalea || value == Block::FloweringAzalea ||
+                           value == Block::Cactus;
                 };
                 for (int blockX = minX; blockX <= maxX; ++blockX) {
                     for (int blockY = minY; blockY <= maxY; ++blockY) {
@@ -9230,16 +9306,14 @@ int main() {
                             BlockBox shapeBoxes[MaxShapeBoxes];
                             int shapeCount = 0;
                             if (isShapedBlock(block))
-                                shapeCount = blockShapeBoxes(world, block, blockX, blockY,
-                                                             blockZ, ShapeUse::Collide,
-                                                             shapeBoxes);
-                            if (block == Block::BigDripleaf ||
-                                block == Block::BigDripleafTilted) {
-                                shapeBoxes[0] = {0.0f, 11.0f / 16.0f, 0.0f,
-                                                 1.0f, 1.0f, 1.0f};
+                                shapeCount = blockShapeBoxes(world, block, blockX, blockY, blockZ,
+                                                             ShapeUse::Collide, shapeBoxes);
+                            if (block == Block::BigDripleaf || block == Block::BigDripleafTilted) {
+                                shapeBoxes[0] = {0.0f, 11.0f / 16.0f, 0.0f, 1.0f, 1.0f, 1.0f};
                                 shapeCount = 1;
                             } else if (isCarpetBlock(block) || block == Block::MossCarpet ||
-                                       block == Block::PaleMossCarpet || block == Block::LeafLitter) {
+                                       block == Block::PaleMossCarpet ||
+                                       block == Block::LeafLitter) {
                                 shapeBoxes[0] = {0.0f, 0.0f, 0.0f, 1.0f, 1.0f / 16.0f, 1.0f};
                                 shapeCount = 1;
                             } else if (block == Block::SnowLayer) {
@@ -9251,14 +9325,12 @@ int main() {
                                 shapeBoxes[0] = {0.40625f, 0.0f, 0.40625f,
                                                  0.59375f, 1.0f, 0.59375f};
                                 shapeCount = 1;
-                            } else if (block == Block::Azalea ||
-                                       block == Block::FloweringAzalea) {
+                            } else if (block == Block::Azalea || block == Block::FloweringAzalea) {
                                 shapeBoxes[0] = {0.0f, 0.5f, 0.0f, 1.0f, 1.0f, 1.0f};
-                                shapeBoxes[1] = {0.375f, 0.0f, 0.375f,
-                                                 0.625f, 0.5f, 0.625f};
+                                shapeBoxes[1] = {0.375f, 0.0f, 0.375f, 0.625f, 0.5f, 0.625f};
                                 shapeCount = 2;
                             } else if (block == Block::Cactus) {
-                                shapeBoxes[0] = {1.0f / 16.0f, 0.0f, 1.0f / 16.0f,
+                                shapeBoxes[0] = {1.0f / 16.0f,  0.0f, 1.0f / 16.0f,
                                                  15.0f / 16.0f, 1.0f, 15.0f / 16.0f};
                                 shapeCount = 1;
                             } else if (redstone::isPistonHead(block) ||
@@ -9295,30 +9367,42 @@ int main() {
                                 });
                                 shapeCount = ironBarsBoxes(connections, shapeBoxes);
                             } else if (isPointedDripstone(block)) {
-                                std::uint32_t hash = static_cast<std::uint32_t>(blockX) * 3129871U ^
-                                                     static_cast<std::uint32_t>(blockZ) * 116129781U;
+                                std::uint32_t hash =
+                                    static_cast<std::uint32_t>(blockX) * 3129871U ^
+                                    static_cast<std::uint32_t>(blockZ) * 116129781U;
                                 hash ^= hash >> 15U;
                                 hash *= 0x2c1b3c6dU;
                                 hash ^= hash >> 12U;
-                                const float centerX = 0.5f +
+                                const float centerX =
+                                    0.5f +
                                     (static_cast<float>(hash & 0xffU) / 255.0f - 0.5f) * 0.5f;
-                                const float centerZ = 0.5f +
+                                const float centerZ =
+                                    0.5f +
                                     (static_cast<float>((hash >> 8U) & 0xffU) / 255.0f - 0.5f) *
                                         0.5f;
                                 float halfWidth = 3.0f / 16.0f;
                                 float low = 0.0f;
                                 float high = 1.0f;
                                 switch (pointedThickness(block)) {
-                                case PointedThickness::Frustum: halfWidth = 4.0f / 16.0f; break;
-                                case PointedThickness::Middle: halfWidth = 5.0f / 16.0f; break;
-                                case PointedThickness::Base: halfWidth = 6.0f / 16.0f; break;
-                                case PointedThickness::Tip:
-                                    if (isStalagmiteBlock(block)) high = 11.0f / 16.0f;
-                                    else low = 5.0f / 16.0f;
+                                case PointedThickness::Frustum:
+                                    halfWidth = 4.0f / 16.0f;
                                     break;
-                                default: break;
+                                case PointedThickness::Middle:
+                                    halfWidth = 5.0f / 16.0f;
+                                    break;
+                                case PointedThickness::Base:
+                                    halfWidth = 6.0f / 16.0f;
+                                    break;
+                                case PointedThickness::Tip:
+                                    if (isStalagmiteBlock(block))
+                                        high = 11.0f / 16.0f;
+                                    else
+                                        low = 5.0f / 16.0f;
+                                    break;
+                                default:
+                                    break;
                                 }
-                                shapeBoxes[0] = {centerX - halfWidth, low, centerZ - halfWidth,
+                                shapeBoxes[0] = {centerX - halfWidth, low,  centerZ - halfWidth,
                                                  centerX + halfWidth, high, centerZ + halfWidth};
                                 shapeCount = 1;
                             } else if (isBedBlock(block)) {
@@ -9337,10 +9421,10 @@ int main() {
                                 shapeCount = 6;
                                 const int level = composterLevel(block);
                                 if (level > 0) {
-                                    const float fillTop = floor + static_cast<float>(level) *
-                                        (rim - floor) / 7.0f;
-                                    shapeBoxes[shapeCount++] = {wall, floor, wall, 1.0f - wall,
-                                                                fillTop, 1.0f - wall};
+                                    const float fillTop =
+                                        floor + static_cast<float>(level) * (rim - floor) / 7.0f;
+                                    shapeBoxes[shapeCount++] = {wall,        floor,   wall,
+                                                                1.0f - wall, fillTop, 1.0f - wall};
                                 }
                             } else if (isCauldron(block)) {
                                 constexpr float wall = 2.0f / 16.0f;
@@ -9356,46 +9440,46 @@ int main() {
                                 shapeBoxes[0] = {0.0f, 10.0f * p, 0.0f, 1.0f, 11.0f * p, 1.0f};
                                 shapeBoxes[1] = {0.0f, 11.0f * p, 0.0f, 2.0f * p, 1.0f, 1.0f};
                                 shapeBoxes[2] = {14.0f * p, 11.0f * p, 0.0f, 1.0f, 1.0f, 1.0f};
-                                shapeBoxes[3] = {2.0f * p, 11.0f * p, 0.0f, 14.0f * p, 1.0f,
-                                                 2.0f * p};
-                                shapeBoxes[4] = {2.0f * p, 11.0f * p, 14.0f * p, 14.0f * p, 1.0f,
-                                                 1.0f};
-                                shapeBoxes[5] = {4.0f * p, 4.0f * p, 4.0f * p, 12.0f * p,
-                                                 10.0f * p, 12.0f * p};
+                                shapeBoxes[3] = {2.0f * p,  11.0f * p, 0.0f,
+                                                 14.0f * p, 1.0f,      2.0f * p};
+                                shapeBoxes[4] = {2.0f * p,  11.0f * p, 14.0f * p,
+                                                 14.0f * p, 1.0f,      1.0f};
+                                shapeBoxes[5] = {4.0f * p,  4.0f * p,  4.0f * p,
+                                                 12.0f * p, 10.0f * p, 12.0f * p};
                                 const int facing = redstone::hopperFacing(block);
                                 if (facing == 1)
-                                    shapeBoxes[6] = {6.0f * p, 4.0f * p, 0.0f, 10.0f * p,
-                                                     8.0f * p, 4.0f * p};
+                                    shapeBoxes[6] = {6.0f * p,  4.0f * p, 0.0f,
+                                                     10.0f * p, 8.0f * p, 4.0f * p};
                                 else if (facing == 2)
-                                    shapeBoxes[6] = {12.0f * p, 4.0f * p, 6.0f * p, 1.0f,
-                                                     8.0f * p, 10.0f * p};
+                                    shapeBoxes[6] = {12.0f * p, 4.0f * p, 6.0f * p,
+                                                     1.0f,      8.0f * p, 10.0f * p};
                                 else if (facing == 3)
-                                    shapeBoxes[6] = {6.0f * p, 4.0f * p, 12.0f * p, 10.0f * p,
-                                                     8.0f * p, 1.0f};
+                                    shapeBoxes[6] = {6.0f * p,  4.0f * p, 12.0f * p,
+                                                     10.0f * p, 8.0f * p, 1.0f};
                                 else if (facing == 4)
-                                    shapeBoxes[6] = {0.0f, 4.0f * p, 6.0f * p, 4.0f * p,
-                                                     8.0f * p, 10.0f * p};
+                                    shapeBoxes[6] = {0.0f,     4.0f * p, 6.0f * p,
+                                                     4.0f * p, 8.0f * p, 10.0f * p};
                                 else
-                                    shapeBoxes[6] = {6.0f * p, 0.0f, 6.0f * p, 10.0f * p,
-                                                     4.0f * p, 10.0f * p};
+                                    shapeBoxes[6] = {6.0f * p,  0.0f,     6.0f * p,
+                                                     10.0f * p, 4.0f * p, 10.0f * p};
                                 shapeCount = 7;
                             } else if (block == Block::BrewingStand) {
-                                shapeBoxes[0] = {7.0f / 16.0f, 0.0f, 7.0f / 16.0f,
+                                shapeBoxes[0] = {7.0f / 16.0f, 0.0f,          7.0f / 16.0f,
                                                  9.0f / 16.0f, 14.0f / 16.0f, 9.0f / 16.0f};
-                                shapeBoxes[1] = {9.0f / 16.0f, 0.0f, 5.0f / 16.0f,
+                                shapeBoxes[1] = {9.0f / 16.0f,  0.0f,         5.0f / 16.0f,
                                                  15.0f / 16.0f, 2.0f / 16.0f, 11.0f / 16.0f};
-                                shapeBoxes[2] = {2.0f / 16.0f, 0.0f, 1.0f / 16.0f,
+                                shapeBoxes[2] = {2.0f / 16.0f, 0.0f,         1.0f / 16.0f,
                                                  8.0f / 16.0f, 2.0f / 16.0f, 7.0f / 16.0f};
-                                shapeBoxes[3] = {2.0f / 16.0f, 0.0f, 9.0f / 16.0f,
+                                shapeBoxes[3] = {2.0f / 16.0f, 0.0f,         9.0f / 16.0f,
                                                  8.0f / 16.0f, 2.0f / 16.0f, 15.0f / 16.0f};
                                 shapeCount = 4;
                             } else if (block == Block::FlowerPot) {
-                                shapeBoxes[0] = {4.0f / 16.0f, 1.0f / 16.0f, 4.0f / 16.0f,
+                                shapeBoxes[0] = {4.0f / 16.0f,  1.0f / 16.0f, 4.0f / 16.0f,
                                                  12.0f / 16.0f, 7.0f / 16.0f, 12.0f / 16.0f};
                                 shapeCount = 1;
                             } else if (block == Block::Chest || block == Block::TrappedChest ||
                                        block == Block::TrappedChestOpen || isBarrelBlock(block)) {
-                                shapeBoxes[0] = {1.0f / 16.0f, 0.0f, 1.0f / 16.0f,
+                                shapeBoxes[0] = {1.0f / 16.0f,  0.0f,          1.0f / 16.0f,
                                                  15.0f / 16.0f, 14.0f / 16.0f, 15.0f / 16.0f};
                                 shapeCount = 1;
                             }
@@ -9466,11 +9550,11 @@ int main() {
                 if (nowInWater) {
                     for (int i = 0; i < 6; ++i) {
                         particleEngine.createParticle(AmbientParticleKind::Bubble,
-                                               Vec3{feet.x + (unit() - 0.5f) * 0.7f,
-                                                    surfaceY - 0.2f - unit() * 0.6f,
-                                                    feet.z + (unit() - 0.5f) * 0.7f},
-                                               Vec3{0.0f, 0.6f, 0.0f}, 1.0f, 1.0f, 1.0f,
-                                               0.07f + unit() * 0.06f, 1.5f + unit() * 1.5f);
+                                                      Vec3{feet.x + (unit() - 0.5f) * 0.7f,
+                                                           surfaceY - 0.2f - unit() * 0.6f,
+                                                           feet.z + (unit() - 0.5f) * 0.7f},
+                                                      Vec3{0.0f, 0.6f, 0.0f}, 1.0f, 1.0f, 1.0f,
+                                                      0.07f + unit() * 0.06f, 1.5f + unit() * 1.5f);
                     }
                 }
             }
@@ -9642,12 +9726,12 @@ int main() {
                             blue = 0.15f;
                         }
                         particleEngine.createParticle(cherry ? AmbientParticleKind::Petal
-                                                      : AmbientParticleKind::Leaf, // LEAF_FX
-                                               Vec3{static_cast<float>(cellX) + unit(),
-                                                    static_cast<float>(y) - 0.05f,
-                                                    static_cast<float>(cellZ) + unit()},
-                                               Vec3{0.0f, -0.55f, 0.0f}, red, green, blue,
-                                               0.10f + unit() * 0.05f, 6.0f + unit() * 3.0f);
+                                                             : AmbientParticleKind::Leaf, // LEAF_FX
+                                                      Vec3{static_cast<float>(cellX) + unit(),
+                                                           static_cast<float>(y) - 0.05f,
+                                                           static_cast<float>(cellZ) + unit()},
+                                                      Vec3{0.0f, -0.55f, 0.0f}, red, green, blue,
+                                                      0.10f + unit() * 0.05f, 6.0f + unit() * 3.0f);
                         break;
                     }
                 }
@@ -9702,17 +9786,18 @@ int main() {
                                  fire.z + 0.2f + unit() * 0.6f},
                             Vec3{(unit() - 0.5f) * 0.5f, 0.7f + unit() * 0.9f,
                                  (unit() - 0.5f) * 0.5f},
-                            1.0f, 0.6f, 0.2f, 0.05f + unit() * 0.03f,
-                            0.5f + unit() * 0.6f, 0.35f, 1.1f, 2.5f, false, 0.0f, 0.7f);
+                            1.0f, 0.6f, 0.2f, 0.05f + unit() * 0.03f, 0.5f + unit() * 0.6f, 0.35f,
+                            1.1f, 2.5f, false, 0.0f, 0.7f);
                     }
                     if (unit() < 0.25f) {
-                        spawnDescribedParticle(
-                            "smoke", Vec3{fire.x + 0.3f + unit() * 0.4f, fire.y + 0.8f,
-                                           fire.z + 0.3f + unit() * 0.4f},
-                            Vec3{(unit() - 0.5f) * 0.1f, 0.5f + unit() * 0.4f,
-                                 (unit() - 0.5f) * 0.1f},
-                            0.60f, 0.60f, 0.60f, 0.22f + unit() * 0.10f,
-                            1.2f + unit() * 0.8f, -0.05f, 0.8f, 0.45f, false, 0.0f, 0.7f, true);
+                        spawnDescribedParticle("smoke",
+                                               Vec3{fire.x + 0.3f + unit() * 0.4f, fire.y + 0.8f,
+                                                    fire.z + 0.3f + unit() * 0.4f},
+                                               Vec3{(unit() - 0.5f) * 0.1f, 0.5f + unit() * 0.4f,
+                                                    (unit() - 0.5f) * 0.1f},
+                                               0.60f, 0.60f, 0.60f, 0.22f + unit() * 0.10f,
+                                               1.2f + unit() * 0.8f, -0.05f, 0.8f, 0.45f, false,
+                                               0.0f, 0.7f, true);
                     }
                 }
             }
@@ -9782,17 +9867,16 @@ int main() {
                         if (unit() < 0.7f) {
                             spawnDescribedParticle(
                                 "flame", Vec3{spawnX, low, spawnZ},
-                                Vec3{frontX * 0.15f, 0.15f + unit() * 0.25f, frontZ * 0.15f},
-                                1.0f, 0.6f, 0.2f, 0.07f + unit() * 0.04f,
-                                0.25f + unit() * 0.20f, 0.28f, 1.0f, 1.4f, false, 0.0f, 0.7f);
+                                Vec3{frontX * 0.15f, 0.15f + unit() * 0.25f, frontZ * 0.15f}, 1.0f,
+                                0.6f, 0.2f, 0.07f + unit() * 0.04f, 0.25f + unit() * 0.20f, 0.28f,
+                                1.0f, 1.4f, false, 0.0f, 0.7f);
                         }
                         if (unit() < 0.5f) {
                             spawnDescribedParticle(
                                 "smoke", Vec3{spawnX, low + 0.1f, spawnZ},
-                                Vec3{frontX * 0.1f, 0.35f + unit() * 0.30f, frontZ * 0.1f},
-                                0.60f, 0.60f, 0.60f, 0.14f + unit() * 0.08f,
-                                0.9f + unit() * 0.7f, -0.04f, 0.75f, 0.6f, false, 0.0f, 0.7f,
-                                true);
+                                Vec3{frontX * 0.1f, 0.35f + unit() * 0.30f, frontZ * 0.1f}, 0.60f,
+                                0.60f, 0.60f, 0.14f + unit() * 0.08f, 0.9f + unit() * 0.7f, -0.04f,
+                                0.75f, 0.6f, false, 0.0f, 0.7f, true);
                         }
                     }
                 }
@@ -9824,8 +9908,7 @@ int main() {
                     return biome == BiomeType::SnowyPlains || biome == BiomeType::IceSpikes ||
                            biome == BiomeType::SnowySlopes || biome == BiomeType::Grove ||
                            biome == BiomeType::FrozenPeaks || biome == BiomeType::JaggedPeaks ||
-                           biome == BiomeType::FrozenOcean ||
-                           biome == BiomeType::DeepFrozenOcean ||
+                           biome == BiomeType::FrozenOcean || biome == BiomeType::DeepFrozenOcean ||
                            biome == BiomeType::FrozenRiver || biome == BiomeType::SnowyTaiga;
                 };
                 // THUNDERSTORM_KEY: apply the request made with the I key.
@@ -9852,9 +9935,8 @@ int main() {
                 const bool stormHere =
                     stormFront && !stormCold(static_cast<int>(std::floor(eye.x)),
                                              static_cast<int>(std::floor(eye.z)));
-                worldThunderIntensity +=
-                    ((stormHere ? 1.0f : 0.0f) - worldThunderIntensity) *
-                    std::min(1.0f, deltaTime * 0.35f);
+                worldThunderIntensity += ((stormHere ? 1.0f : 0.0f) - worldThunderIntensity) *
+                                         std::min(1.0f, deltaTime * 0.35f);
                 worldLightningFlash = std::max(0.0f, worldLightningFlash - deltaTime * 2.4f);
                 // LIGHTNING_FIRE: rain puts out fires that are open to the sky.
                 {
@@ -9905,8 +9987,8 @@ int main() {
                         static std::mt19937 playerStrikeRandom{std::random_device{}()};
                         constexpr int PlayerStrikeOdds = 1000000; // 1 in a million strikes
                         const bool strikesPlayer =
-                            std::uniform_int_distribution<int>(0, PlayerStrikeOdds - 1)(
-                                playerStrikeRandom) == 0;
+                            std::uniform_int_distribution<int>(0, PlayerStrikeOdds -
+                                                                      1)(playerStrikeRandom) == 0;
                         const float distance = strikesPlayer ? 0.0f : 8.0f + unit() * 40.0f;
                         const int strikeX =
                             static_cast<int>(std::floor(eye.x + std::cos(angle) * distance));
@@ -9947,15 +10029,15 @@ int main() {
                                             Vec3{boltX, static_cast<float>(y) + part * 0.34f,
                                                  boltZ},
                                             Vec3{0.0f, 0.0f, 0.0f}, 0.93f, 0.96f, 1.0f, 0.28f,
-                                            0.30f + unit() * 0.12f, 0.0f, 0.0f, 0.0f, false,
-                                            0.0f, 0.7f, false, false);
+                                            0.30f + unit() * 0.12f, 0.0f, 0.0f, 0.0f, false, 0.0f,
+                                            0.7f, false, false);
                                     }
                                     if (y % 3 == 0) {
                                         spawnDescribedParticle(
                                             "smoke", Vec3{boltX, static_cast<float>(y), boltZ},
                                             Vec3{0.0f, 0.0f, 0.0f}, 0.55f, 0.66f, 1.0f, 0.80f,
-                                            0.22f + unit() * 0.10f, 0.0f, 0.0f, 0.0f, false,
-                                            0.0f, 0.7f, false, false);
+                                            0.22f + unit() * 0.10f, 0.0f, 0.0f, 0.0f, false, 0.0f,
+                                            0.7f, false, false);
                                     }
                                 }
                             }
@@ -9974,17 +10056,20 @@ int main() {
                             }
                             // Nearby strikes flash the whole sky more strongly.
                             const float nearness = 1.0f - std::min(1.0f, distance / 60.0f);
-                            worldLightningFlash = std::max(worldLightningFlash,
-                                                           0.55f + 0.45f * nearness);
+                            worldLightningFlash =
+                                std::max(worldLightningFlash, 0.55f + 0.45f * nearness);
                             // LIGHTNING_FIRE: the strike tries to set fire to the ground it
                             // hits and to up to three cells around it, like Minecraft.
                             for (int attempt = 0; attempt < 4; ++attempt) {
                                 const int spreadX =
-                                    attempt == 0 ? 0 : static_cast<int>(std::floor(unit() * 3.0f)) - 1;
+                                    attempt == 0 ? 0
+                                                 : static_cast<int>(std::floor(unit() * 3.0f)) - 1;
                                 const int spreadY =
-                                    attempt == 0 ? 0 : static_cast<int>(std::floor(unit() * 3.0f)) - 1;
+                                    attempt == 0 ? 0
+                                                 : static_cast<int>(std::floor(unit() * 3.0f)) - 1;
                                 const int spreadZ =
-                                    attempt == 0 ? 0 : static_cast<int>(std::floor(unit() * 3.0f)) - 1;
+                                    attempt == 0 ? 0
+                                                 : static_cast<int>(std::floor(unit() * 3.0f)) - 1;
                                 BlockRayHit fireHit{};
                                 fireHit.blockType = Block::Air;
                                 fireHit.placement.x = strikeX + spreadX;
@@ -10049,8 +10134,8 @@ int main() {
                                 continue;
                             spawnDescribedParticle("snowflake", Vec3{x, y, z},
                                                    Vec3{0.0f, -1.4f, 0.0f}, 1.0f, 1.0f, 1.0f,
-                                                   0.07f + unit() * 0.05f, 9.0f, 0.38f, 0.18f,
-                                                   1.8f, true, 0.0f, 0.7f, true);
+                                                   0.07f + unit() * 0.05f, 9.0f, 0.38f, 0.18f, 1.8f,
+                                                   true, 0.0f, 0.7f, true);
                         }
                     }
                 }
@@ -10075,8 +10160,7 @@ int main() {
                     const int playerX = static_cast<int>(std::floor(eye.x));
                     const int playerZ = static_cast<int>(std::floor(eye.z));
                     if (!weatherRenderer.ready() && worldWeatherIntensity > 0.03f &&
-                        !coldBiome(playerX, playerZ) &&
-                        ambientParticles.particleCount() < 440) {
+                        !coldBiome(playerX, playerZ) && ambientParticles.particleCount() < 440) {
                         const int drops = 3 + static_cast<int>(worldWeatherIntensity * 4.0f) +
                                           static_cast<int>(worldThunderIntensity * 4.0f);
                         for (int drop = 0; drop < drops; ++drop) {
@@ -10093,10 +10177,9 @@ int main() {
                             }
                             if (covered)
                                 continue;
-                            spawnDescribedParticle("rain", Vec3{x, y, z},
-                                                   Vec3{(unit() - 0.5f) * 1.1f, -15.0f, 0.0f},
-                                                   0.70f, 0.82f, 0.94f, 0.18f, 0.8f, 2.0f,
-                                                   0.08f, 18.0f, true, 0.0f);
+                            spawnDescribedParticle(
+                                "rain", Vec3{x, y, z}, Vec3{(unit() - 0.5f) * 1.1f, -15.0f, 0.0f},
+                                0.70f, 0.82f, 0.94f, 0.18f, 0.8f, 2.0f, 0.08f, 18.0f, true, 0.0f);
                         }
                     }
                 }
@@ -10166,12 +10249,12 @@ int main() {
                             flightCell != Block::Air) {
                             continue;
                         }
-                        particleEngine.createParticle(AmbientParticleKind::Firefly,
-                                               Vec3{static_cast<float>(x) + 0.5f, height,
-                                                    static_cast<float>(z) + 0.5f},
-                                               Vec3{0.0f, 0.0f, 0.0f}, 0.72f + unit() * 0.20f, 1.0f,
-                                               0.30f + unit() * 0.18f, 0.28f + unit() * 0.14f,
-                                               2.8f + unit() * 1.6f);
+                        particleEngine.createParticle(
+                            AmbientParticleKind::Firefly,
+                            Vec3{static_cast<float>(x) + 0.5f, height,
+                                 static_cast<float>(z) + 0.5f},
+                            Vec3{0.0f, 0.0f, 0.0f}, 0.72f + unit() * 0.20f, 1.0f,
+                            0.30f + unit() * 0.18f, 0.28f + unit() * 0.14f, 2.8f + unit() * 1.6f);
                         break;
                     }
                 }
@@ -10210,8 +10293,8 @@ int main() {
                              breeder->position.y + breeder->height + 0.2f +
                                  breedJitter(naturalMobSpawnRandom) * 0.5f,
                              breeder->position.z + breedJitter(naturalMobSpawnRandom)},
-                        Vec3{0.0f, 0.5f, 0.0f}, 1.0f, 0.2f, 0.3f, 0.25f, 1.1f, 0.45f,
-                        0.35f, 1.0f, true, 0.0f, 0.7f, false, false);
+                        Vec3{0.0f, 0.5f, 0.0f}, 1.0f, 0.2f, 0.3f, 0.25f, 1.1f, 0.45f, 0.35f, 1.0f,
+                        true, 0.0f, 0.7f, false, false);
                 }
                 breeder->heartBurst = 0;
                 breeder->heartEmitTimer = 0.6f;
@@ -10254,13 +10337,13 @@ int main() {
                 if (loomScreen) { // LOOM
                     const int rows =
                         (static_cast<int>(
-                             loomPatterns(chests.open(stonecutterX, stonecutterY, stonecutterZ)
-                                              .slots[2])
+                             loomPatterns(
+                                 chests.open(stonecutterX, stonecutterY, stonecutterZ).slots[2])
                                  .size()) +
                          3) /
                         4;
-                    loomScroll = std::clamp(loomScroll + stonecutterWheelRows, 0,
-                                            std::max(0, rows - 4));
+                    loomScroll =
+                        std::clamp(loomScroll + stonecutterWheelRows, 0, std::max(0, rows - 4));
                 } else
                     inventoryUI.scrollStonecutter(stonecutterWheelRows);
                 stonecutterWheelRows = 0;
@@ -10297,15 +10380,18 @@ int main() {
                 const float awayX = merchantVillager->position.x - playerNow.x;
                 const float awayY = merchantVillager->position.y - playerNow.y;
                 const float awayZ = merchantVillager->position.z - playerNow.z;
-                if (awayX * awayX + awayY * awayY + awayZ * awayZ > 64.0f) villagerHere = false;
+                if (awayX * awayX + awayY * awayY + awayZ * awayZ > 64.0f)
+                    villagerHere = false;
             }
             if (!villagerHere) {
                 if (merchantVillager != nullptr) {
                     bool stillListed = false;
                     for (const auto& entity : entityManager.entities()) {
-                        if (entity.get() == merchantVillager) stillListed = true;
+                        if (entity.get() == merchantVillager)
+                            stillListed = true;
                     }
-                    if (!stillListed) merchantVillager = nullptr;   // already gone
+                    if (!stillListed)
+                        merchantVillager = nullptr; // already gone
                 }
                 merchantScrolling = false;
                 closeScreens();
@@ -10328,11 +10414,12 @@ int main() {
                     merchantWheelRows = 0;
                 }
                 if (leftClicked && inventoryUI.merchantScrollerAt(
-                        tradeFramebufferWidth, tradeFramebufferHeight, tradeCursorX,
-                        tradeCursorY, tradeMenu.offerCount())) {
+                                       tradeFramebufferWidth, tradeFramebufferHeight, tradeCursorX,
+                                       tradeCursorY, tradeMenu.offerCount())) {
                     merchantScrolling = true;
                 }
-                if (!leftMouseDown) merchantScrolling = false;
+                if (!leftMouseDown)
+                    merchantScrolling = false;
                 if (merchantScrolling) {
                     tradeMenu.scroll = inventoryUI.merchantScrollFromCursor(
                         tradeFramebufferWidth, tradeFramebufferHeight, tradeCursorY,
@@ -10382,14 +10469,12 @@ int main() {
                                      meleeTarget->position.y + meleeTarget->height * 0.6f,
                                      meleeTarget->position.z};
                 for (int particle = 0; particle < 14; ++particle) {
-                    const Vec3 direction = normalize(
-                        Vec3{(unit() - 0.5f) * 2.0f, (unit() - 0.3f) * 2.0f,
-                             (unit() - 0.5f) * 2.0f});
+                    const Vec3 direction = normalize(Vec3{
+                        (unit() - 0.5f) * 2.0f, (unit() - 0.3f) * 2.0f, (unit() - 0.5f) * 2.0f});
                     const float speed = 1.5f + unit() * 2.0f;
-                    spawnDescribedParticle("crit", hitCenter, direction * speed, 1.0f, 1.0f,
-                                           1.0f, 0.18f + unit() * 0.12f,
-                                           0.35f + unit() * 0.25f, 0.0f, 2.0f, 0.0f, false,
-                                           0.0f, 0.7f, false, false);
+                    spawnDescribedParticle("crit", hitCenter, direction * speed, 1.0f, 1.0f, 1.0f,
+                                           0.18f + unit() * 0.12f, 0.35f + unit() * 0.25f, 0.0f,
+                                           2.0f, 0.0f, false, 0.0f, 0.7f, false, false);
                 }
             }
             bool enchantedWeaponHit = false;
@@ -10402,12 +10487,11 @@ int main() {
                 for (int particle = 0; particle < 6; ++particle) {
                     const float angle = unit() * 6.28318530718f;
                     const float speed = 0.4f + unit() * 0.8f;
-                    spawnDescribedParticle(
-                        "enchanted_hit", hitCenter,
-                        Vec3{std::cos(angle) * speed, 0.25f + unit() * 0.5f,
-                             std::sin(angle) * speed},
-                        0.68f, 0.38f, 1.0f, 0.08f + unit() * 0.06f, 0.35f, 0.0f, 2.0f,
-                        0.0f, false, 0.0f, 0.7f, false, false);
+                    spawnDescribedParticle("enchanted_hit", hitCenter,
+                                           Vec3{std::cos(angle) * speed, 0.25f + unit() * 0.5f,
+                                                std::sin(angle) * speed},
+                                           0.68f, 0.38f, 1.0f, 0.08f + unit() * 0.06f, 0.35f, 0.0f,
+                                           2.0f, 0.0f, false, 0.0f, 0.7f, false, false);
                 }
             }
             // ENCHANT_EFFECTS: Sharpness adds 0.5 * level + 0.5 damage after the
@@ -10451,11 +10535,10 @@ int main() {
                                              : MobSound::PlayerAttackStrong);
 
             if (damage > 2.0f) { // DAMAGE_FX: one broken heart per 2 damage, like vanilla
-                spawnDamageIndicators(
-                    Vec3{meleeTarget->position.x,
-                         meleeTarget->position.y + meleeTarget->height * 0.5f,
-                         meleeTarget->position.z},
-                    static_cast<int>(damage * 0.5f));
+                spawnDamageIndicators(Vec3{meleeTarget->position.x,
+                                           meleeTarget->position.y + meleeTarget->height * 0.5f,
+                                           meleeTarget->position.z},
+                                      static_cast<int>(damage * 0.5f));
             }
             meleeTarget->hurt(damage, {dx * knockbackPower, 2.0f, dz * knockbackPower}, true);
             if (fireAspectLevel > 0) { // ENCHANT_FIRE: 4 s of fire per level, 1 damage per second
@@ -10503,8 +10586,8 @@ int main() {
                 spawnDescribedParticle("sweep_attack",
                                        Vec3{sweepFeet.x + sweepForwardX, sweepFeet.y + 0.9f,
                                             sweepFeet.z + sweepForwardZ},
-                                       Vec3{0.0f, 0.0f, 0.0f}, 0.8f, 0.8f, 0.8f, 2.0f, 0.2f,
-                                       0.0f, 0.0f, 0.0f, false, 0.0f, 0.7f, false);
+                                       Vec3{0.0f, 0.0f, 0.0f}, 0.8f, 0.8f, 0.8f, 2.0f, 0.2f, 0.0f,
+                                       0.0f, 0.0f, false, 0.0f, 0.7f, false);
             }
             survival.addExhaustion(0.1f);
 
@@ -10522,7 +10605,7 @@ int main() {
                 meleeTarget->mobType() == MobType::Skeleton    // SKELETON: 5 xp like the zombie
                 || meleeTarget->mobType() == MobType::Enderman // REDSTONE_ENDERMAN
                 || meleeTarget->mobType() == MobType::Phantom  // REDSTONE_PHANTOM
-                || meleeTarget->mobType() == MobType::Witch // REDSTONE_WITCH
+                || meleeTarget->mobType() == MobType::Witch    // REDSTONE_WITCH
                 || meleeTarget->mobType() == MobType::Creeper;
             lastHitTime = glfwGetTime();
         }
@@ -10619,14 +10702,14 @@ int main() {
             }
             const bool shiftDown = glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS ||
                                    glfwGetKey(window, GLFW_KEY_RIGHT_SHIFT) == GLFW_PRESS;
-            if (merchantOpen) {   // VILLAGER_TRADES
+            if (merchantOpen) { // VILLAGER_TRADES
                 const int invSlot = inventoryUI.merchantInventorySlotAt(
                     framebufferWidth, framebufferHeight, cursorX, cursorY);
                 const int paymentSlot = inventoryUI.merchantTradeSlotAt(
                     framebufferWidth, framebufferHeight, cursorX, cursorY);
-                const int offerIndex = inventoryUI.merchantOfferAt(
-                    framebufferWidth, framebufferHeight, cursorX, cursorY,
-                    tradeMenu.offerCount(), tradeMenu.scroll);
+                const int offerIndex =
+                    inventoryUI.merchantOfferAt(framebufferWidth, framebufferHeight, cursorX,
+                                                cursorY, tradeMenu.offerCount(), tradeMenu.scroll);
                 if (invSlot >= 0) {
                     const std::size_t slotIndex = static_cast<std::size_t>(invSlot);
                     if (shiftDown) {
@@ -10647,14 +10730,18 @@ int main() {
                 } else if (paymentSlot >= 0) {
                     tradeMenu.clickPayment(paymentSlot, carried, leftClicked, shiftDown, inventory);
                 } else if (offerIndex >= 0) {
-                    if (leftClicked) tradeMenu.selectOffer(offerIndex, inventory);
-                } else if (!carried.empty() && !inventoryUI.merchantPanelContains(
-                               framebufferWidth, framebufferHeight, cursorX, cursorY)) {
+                    if (leftClicked)
+                        tradeMenu.selectOffer(offerIndex, inventory);
+                } else if (!carried.empty() &&
+                           !inventoryUI.merchantPanelContains(framebufferWidth, framebufferHeight,
+                                                              cursorX, cursorY)) {
                     ItemStack thrown = carried;
-                    if (rightClicked && thrown.count > 1) thrown.count = 1;
+                    if (rightClicked && thrown.count > 1)
+                        thrown.count = 1;
                     if (dropStack(thrown)) {
                         carried.count -= thrown.count;
-                        if (carried.count <= 0) carried = ItemStack{};
+                        if (carried.count <= 0)
+                            carried = ItemStack{};
                     }
                 }
                 lastSlotClickIndex = -1;
@@ -10861,7 +10948,9 @@ int main() {
                                    (stack.isCraftItem() &&
                                     (stack.craftItem == CraftItem::Book ||
                                      stack.craftItem == CraftItem::Bow ||
-                                     stack.craftItem == CraftItem::Trident)); // ENCHANT_EFFECTS /* REDSTONE_TRIDENT_ENCHANTS */
+                                     stack.craftItem ==
+                                         CraftItem::Trident)); // ENCHANT_EFFECTS /*
+                                                               // REDSTONE_TRIDENT_ENCHANTS */
                         };
                         if (shiftDown && carried.empty()) {
                             // ENCHANT_SHIFT: shift-click on a table slot sends its stack back
@@ -10930,8 +11019,8 @@ int main() {
                         }
                     }
                 } else if (loomScreen) { // LOOM
-                    const int loomSlot = inventoryUI.loomSlotAt(
-                        framebufferWidth, framebufferHeight, cursorX, cursorY);
+                    const int loomSlot = inventoryUI.loomSlotAt(framebufferWidth, framebufferHeight,
+                                                                cursorX, cursorY);
                     stationSlot = loomSlot >= 0 ? 99 : -1;
                     if (loomSlot == 19) { // BANNER_PATTERN_ITEMS
                         ItemStack& target = table.slots[2];
@@ -10963,17 +11052,16 @@ int main() {
                                 splitCarried(target, carried);
                         }
                     } else if (loomSlot == 2) {
-                        const LoomOffer offer =
-                            makeLoomOffer(table.slots[0], table.slots[1], loomPattern,
-                                          table.slots[2]);
+                        const LoomOffer offer = makeLoomOffer(table.slots[0], table.slots[1],
+                                                              loomPattern, table.slots[2]);
                         const int design =
                             offer.valid && carried.empty()
                                 ? BannerPatterns::instance().design(offer.color, offer.layers)
                                 : -1;
                         if (design >= 0) {
-                            carried = {static_cast<Block>(
-                                           static_cast<int>(Block::BannerDesign0) + design),
-                                       1};
+                            carried = {
+                                static_cast<Block>(static_cast<int>(Block::BannerDesign0) + design),
+                                1};
                             if (--table.slots[0].count <= 0)
                                 table.slots[0] = {};
                             if (--table.slots[1].count <= 0)
@@ -10993,7 +11081,8 @@ int main() {
                     }
                     if (table.slots[0].empty() || table.slots[1].empty())
                         loomPattern = -1;
-                } else if (grindstoneScreen) { // REDSTONE_GRINDSTONE: slots 0 / 1 = item, 2 = result
+                } else if (grindstoneScreen) { // REDSTONE_GRINDSTONE: slots 0 / 1 = item, 2 =
+                                               // result
                     const int gSlot = inventoryUI.grindstoneSlotAt(
                         framebufferWidth, framebufferHeight, cursorX, cursorY);
                     stationSlot = gSlot >= 0 ? 99 : -1;
@@ -11098,7 +11187,8 @@ int main() {
                         }
                     }
                 }
-                if (!enchantingScreen && !anvilScreen && !loomScreen && !grindstoneScreen && stationSlot == 0) {
+                if (!enchantingScreen && !anvilScreen && !loomScreen && !grindstoneScreen &&
+                    stationSlot == 0) {
                     if (shiftDown && carried.empty()) {
                         ItemStack moving = input;
                         insertStack(inventory, moving);
@@ -11169,10 +11259,9 @@ int main() {
                         if (loomScreen && shiftDown && carried.empty() &&
                             (loomIsBanner(stack) || loomIsDye(stack) ||
                              loomIsPatternItem(stack))) { // LOOM
-                            ItemStack& tableSlot =
-                                table.slots[loomIsDye(stack)            ? 1
-                                            : loomIsPatternItem(stack) ? 2
-                                                                       : 0];
+                            ItemStack& tableSlot = table.slots[loomIsDye(stack)           ? 1
+                                                               : loomIsPatternItem(stack) ? 2
+                                                                                          : 0];
                             if (tableSlot.empty()) {
                                 tableSlot = stack;
                                 inventory.setSlot(index, {});
@@ -11184,9 +11273,11 @@ int main() {
                                 stack.isCraftItem() && stack.craftItem == CraftItem::LapisLazuli;
                             const bool enchantable =
                                 stack.isTool() || stack.isArmor() ||
-                                (stack.isCraftItem() && (stack.craftItem == CraftItem::Book ||
-                                                         stack.craftItem == CraftItem::Bow ||
-                                                         stack.craftItem == CraftItem::Trident)); /* REDSTONE_TRIDENT_ENCHANTS */
+                                (stack.isCraftItem() &&
+                                 (stack.craftItem == CraftItem::Book ||
+                                  stack.craftItem == CraftItem::Bow ||
+                                  stack.craftItem ==
+                                      CraftItem::Trident)); /* REDSTONE_TRIDENT_ENCHANTS */
                             ItemStack& tableSlot = table.slots[isLapis ? 1 : 0];
                             int amount = 0;
                             if (isLapis && (tableSlot.empty() ||
@@ -11428,9 +11519,11 @@ int main() {
 
         const auto cursorDragSlot = [&]() {
             DragSlot target;
-            if (merchantOpen) return target;   // VILLAGER_TRADES: no stack dragging there
-            if (!(inventoryOpen || craftingOpen || chestOpen || furnaceOpen
-                  || brewingStandOpen || stonecutterOpen)) return target;
+            if (merchantOpen)
+                return target; // VILLAGER_TRADES: no stack dragging there
+            if (!(inventoryOpen || craftingOpen || chestOpen || furnaceOpen || brewingStandOpen ||
+                  stonecutterOpen))
+                return target;
             double cursorX = 0.0;
             double cursorY = 0.0;
             glfwGetCursorPos(window, &cursorX, &cursorY);
@@ -11807,9 +11900,9 @@ int main() {
                     target.blockType == Block::Stonecutter ||
                     target.blockType == Block::CartographyTable // CARTOGRAPHY
                     || isAnvilBlock(target.blockType)           // ANVIL
-                    || target.blockType == Block::Grindstone // REDSTONE_GRINDSTONE
+                    || target.blockType == Block::Grindstone    // REDSTONE_GRINDSTONE
                     || target.blockType == Block::Loom;         // LOOM
-                if (target.blockType == Block::Chest) // LOOT: breaking an unopened chest
+                if (target.blockType == Block::Chest)           // LOOT: breaking an unopened chest
                     structureLoot.fill(world, chests, target.block.x, target.block.y,
                                        target.block.z);
                 if ((!furnaceTarget || furnaces.canRelease(target.block.x, target.block.y,
@@ -11884,8 +11977,7 @@ int main() {
         if (mobInFront && rightClicked && !inventoryOpen && !craftingOpen && !signEditorOpen &&
             !worldMouseBlockedUntilRelease && meleeTarget != nullptr &&
             meleeTarget->mobType() == MobType::Minecart && riddenMinecart == nullptr &&
-            riddenBoat == nullptr &&
-            riddenNautilus == nullptr) {
+            riddenBoat == nullptr && riddenNautilus == nullptr) {
             if (static_cast<Minecart*>(meleeTarget)->hasChest) { // CHEST_MINECART
                 openCart = static_cast<Minecart*>(meleeTarget);
                 chestX = 0;
@@ -11949,11 +12041,11 @@ int main() {
                 if (!water && !world.isSolidAtBlock(bx, by, bz))
                     continue;
                 if (water || !world.isSolidAtBlock(bx, by + 1, bz)) {
-                    auto boat = std::make_unique<Boat>(
-                        Vec3{static_cast<float>(bx) + 0.5f,
-                             static_cast<float>(by) + (water ? 0.7f : 1.0f),
-                             static_cast<float>(bz) + 0.5f},
-                        std::atan2(look.x, look.z) * 57.2957795f);
+                    auto boat =
+                        std::make_unique<Boat>(Vec3{static_cast<float>(bx) + 0.5f,
+                                                    static_cast<float>(by) + (water ? 0.7f : 1.0f),
+                                                    static_cast<float>(bz) + 0.5f},
+                                               std::atan2(look.x, look.z) * 57.2957795f);
                     boat->hasChest = isChestBoatItem(inventory.selectedStack().craftItem);
                     boat->wood = boatTypeOf(inventory.selectedStack().craftItem);
                     entityManager.spawn(std::move(boat));
@@ -12016,14 +12108,14 @@ int main() {
             }
         }
         // VILLAGER_TRADES: right-click a villager that has a job to open the trading screen.
-        if (mobInFront && rightClicked && !inventoryOpen && !craftingOpen && !signEditorOpen
-            && !worldMouseBlockedUntilRelease && meleeTarget != nullptr
-            && meleeTarget->mobType() == MobType::Villager) {
+        if (mobInFront && rightClicked && !inventoryOpen && !craftingOpen && !signEditorOpen &&
+            !worldMouseBlockedUntilRelease && meleeTarget != nullptr &&
+            meleeTarget->mobType() == MobType::Villager) {
             Villager* tradeVillager = static_cast<Villager*>(meleeTarget);
-            if (tradeVillager->trader().canTrade() && !tradeVillager->dying
-                && !tradeVillager->dead) {
+            if (tradeVillager->trader().canTrade() && !tradeVillager->dying &&
+                !tradeVillager->dead) {
                 merchantVillager = tradeVillager;
-                merchantVillager->setTrading(true);   // it stops and looks at the player
+                merchantVillager->setTrading(true); // it stops and looks at the player
                 tradeMenu.open(tradeVillager->trader(), raid.tradeBonus()); // RAID: hero
                 merchantOpen = true;
                 merchantWheelRows = 0;
@@ -12033,7 +12125,7 @@ int main() {
                 glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
                 firstMouse = true;
             }
-            shearedSheep = true;   // the click is used up: nothing is placed
+            shearedSheep = true; // the click is used up: nothing is placed
         }
         // MILK_BUCKET: an empty bucket used on an adult cow or mooshroom fills with
         // milk.
@@ -12313,7 +12405,8 @@ int main() {
                         } else if (heldPotion.craftItem ==
                                    CraftItem::SlowFallingPotion) { // REDSTONE_SLOW_FALLING
                             statusEffects.add(EffectType::SlowFalling, 90.0f);
-                        } else if (heldPotion.craftItem == CraftItem::PoisonPotion) { // REDSTONE_POISON_POTION
+                        } else if (heldPotion.craftItem ==
+                                   CraftItem::PoisonPotion) { // REDSTONE_POISON_POTION
                             statusEffects.add(EffectType::Poison, 45.0f);
                         } else if (heldPotion.craftItem == CraftItem::WeaknessPotion) {
                             statusEffects.add(EffectType::Weakness, 90.0f);
@@ -12325,7 +12418,7 @@ int main() {
                                                       0.07f); // POTION_FX
                         } else if (heldPotion.craftItem == CraftItem::MilkBucket) {
                             statusEffects.clear(); // MILK_BUCKET: milk cures every effect
-                            raid.clearBadOmen(); // RAID
+                            raid.clearBadOmen();   // RAID
                         } else {
                             (void)survival.heal(8.0f); // Healing is instant, not a timed effect
                             spawnDescribedPotionBurst(player.position(), 0.97f, 0.14f,
@@ -12436,38 +12529,47 @@ int main() {
                 bowDrawSeconds = 0.0f;
             }
         }
-        // REDSTONE_TRIDENT_ITEM: hold the right mouse button with a trident for 0.5 s, release to throw it.
+        // REDSTONE_TRIDENT_ITEM: hold the right mouse button with a trident for 0.5 s, release to
+        // throw it.
         {
             float& tridentChargeSeconds = g_tridentChargeSeconds; // REDSTONE_TRIDENT_CHARGE
             const std::size_t tridentSlot = Inventory::MainSlotCount + inventory.selectedHotbar();
             const ItemStack& tridentHeld = inventory.slot(tridentSlot);
-            const bool tridentUsable =
-                tridentHeld.isCraftItem() && tridentHeld.craftItem == CraftItem::Trident &&
-                tridentHeld.count > 0 && !inventoryOpen && !craftingOpen && !signEditorOpen &&
-                !worldMouseBlockedUntilRelease;
+            const bool tridentUsable = tridentHeld.isCraftItem() &&
+                                       tridentHeld.craftItem == CraftItem::Trident &&
+                                       tridentHeld.count > 0 && !inventoryOpen && !craftingOpen &&
+                                       !signEditorOpen && !worldMouseBlockedUntilRelease;
             if (tridentUsable && rightMouseDown) {
                 tridentChargeSeconds = std::min(tridentChargeSeconds + deltaTime, 1.0f);
             } else {
-                // REDSTONE_TRIDENT_RIPTIDE: a Riptide trident is not thrown: it launches the player when it is wet
+                // REDSTONE_TRIDENT_RIPTIDE: a Riptide trident is not thrown: it launches the player
+                // when it is wet
                 const int riptideLevel =
-                    tridentUsable ? tridentHeld.extraEnchantments[enchantmentIndex(EnchantmentId::Riptide)] : 0;
+                    tridentUsable
+                        ? tridentHeld.extraEnchantments[enchantmentIndex(EnchantmentId::Riptide)]
+                        : 0;
                 if (riptideLevel > 0 && tridentChargeSeconds >= 0.5f) {
                     const int riptideX = static_cast<int>(std::floor(camera.position.x));
                     const int riptideZ = static_cast<int>(std::floor(camera.position.z));
                     bool riptideWet = player.inWater();
                     if (!riptideWet && worldWeatherIntensity > 0.3f) {
                         const BiomeType riptideBiome = world.biomeAtWorld(riptideX, riptideZ);
-                        const bool coldBiome =
-                            riptideBiome == BiomeType::SnowyPlains || riptideBiome == BiomeType::IceSpikes ||
-                            riptideBiome == BiomeType::SnowySlopes || riptideBiome == BiomeType::Grove ||
-                            riptideBiome == BiomeType::FrozenPeaks || riptideBiome == BiomeType::JaggedPeaks ||
-                            riptideBiome == BiomeType::FrozenOcean || riptideBiome == BiomeType::DeepFrozenOcean ||
-                            riptideBiome == BiomeType::FrozenRiver || riptideBiome == BiomeType::SnowyTaiga;
+                        const bool coldBiome = riptideBiome == BiomeType::SnowyPlains ||
+                                               riptideBiome == BiomeType::IceSpikes ||
+                                               riptideBiome == BiomeType::SnowySlopes ||
+                                               riptideBiome == BiomeType::Grove ||
+                                               riptideBiome == BiomeType::FrozenPeaks ||
+                                               riptideBiome == BiomeType::JaggedPeaks ||
+                                               riptideBiome == BiomeType::FrozenOcean ||
+                                               riptideBiome == BiomeType::DeepFrozenOcean ||
+                                               riptideBiome == BiomeType::FrozenRiver ||
+                                               riptideBiome == BiomeType::SnowyTaiga;
                         bool openToSky = !coldBiome;
                         const int riptideY = static_cast<int>(std::floor(camera.position.y));
                         for (int up = 1; up < 64 && openToSky; ++up) {
                             Block above = Block::Air;
-                            if (world.tryGetBlockAtWorld(riptideX, riptideY + up, riptideZ, above) &&
+                            if (world.tryGetBlockAtWorld(riptideX, riptideY + up, riptideZ,
+                                                         above) &&
                                 above != Block::Air && !isPlantBlock(above) && !isWaterBlock(above))
                                 openToSky = false;
                         }
@@ -12475,36 +12577,48 @@ int main() {
                     }
                     if (riptideWet) {
                         const Vec3 look = camera.forward();
-                        const float launch = 8.0f + 6.0f * static_cast<float>(riptideLevel); // 14 / 20 / 26 blocks/s
-                        player.addImpulse({look.x * launch, std::max(look.y * launch, player.isGrounded() ? 3.0f : 0.0f),
-                                           look.z * launch});
+                        const float launch =
+                            8.0f + 6.0f * static_cast<float>(riptideLevel); // 14 / 20 / 26 blocks/s
+                        player.addImpulse(
+                            {look.x * launch,
+                             std::max(look.y * launch, player.isGrounded() ? 3.0f : 0.0f),
+                             look.z * launch});
                         g_riptideSpinSeconds = 0.9f;
                         g_riptideHit.clear();
-                        soundManager.playGlobalSound(riptideLevel >= 3   ? MobSound::TridentRiptide3
-                                                  : riptideLevel == 2 ? MobSound::TridentRiptide2
-                                                                      : MobSound::TridentRiptide1); /* REDSTONE_TRIDENT_SOUNDS */
+                        soundManager.playGlobalSound(
+                            riptideLevel >= 3 ? MobSound::TridentRiptide3
+                            : riptideLevel == 2
+                                ? MobSound::TridentRiptide2
+                                : MobSound::TridentRiptide1); /* REDSTONE_TRIDENT_SOUNDS */
                     }
                 }
-                const int thrownLoyalty = tridentHeld.extraEnchantments[enchantmentIndex(EnchantmentId::Loyalty)]; // REDSTONE_TRIDENT_ENCHANTS
-                const int thrownImpaling = tridentHeld.extraEnchantments[enchantmentIndex(EnchantmentId::Impaling)];
-                if (tridentUsable && riptideLevel == 0 && tridentChargeSeconds >= 0.5f && inventory.remove(tridentSlot, 1)) { /* REDSTONE_TRIDENT_RIPTIDE */
+                const int thrownLoyalty = tridentHeld.extraEnchantments[enchantmentIndex(
+                    EnchantmentId::Loyalty)]; // REDSTONE_TRIDENT_ENCHANTS
+                const int thrownImpaling =
+                    tridentHeld.extraEnchantments[enchantmentIndex(EnchantmentId::Impaling)];
+                if (tridentUsable && riptideLevel == 0 && tridentChargeSeconds >= 0.5f &&
+                    inventory.remove(tridentSlot, 1)) { /* REDSTONE_TRIDENT_RIPTIDE */
                     const Vec3 f = camera.forward();
                     auto thrownTrident = std::make_unique<Arrow>(
                         Vec3{camera.position.x + f.x * 0.6f, camera.position.y - 0.1f + f.y * 0.6f,
                              camera.position.z + f.z * 0.6f},
                         Vec3{f.x * 32.0f, f.y * 32.0f, f.z * 32.0f}, true, 8.0f);
                     thrownTrident->setTrident(true);
-                    thrownTrident->setTridentEnchants(thrownLoyalty, thrownImpaling); // REDSTONE_TRIDENT_ENCHANTS
+                    thrownTrident->setTridentEnchants(thrownLoyalty,
+                                                      thrownImpaling); // REDSTONE_TRIDENT_ENCHANTS
                     entityManager.spawn(std::move(thrownTrident));
-                    soundManager.playGlobalSound(MobSound::TridentThrow); /* REDSTONE_TRIDENT_SOUNDS */
+                    soundManager.playGlobalSound(
+                        MobSound::TridentThrow); /* REDSTONE_TRIDENT_SOUNDS */
                 }
                 tridentChargeSeconds = 0.0f;
             }
         }
-        // REDSTONE_TRIDENT_RIPTIDE: spin attack, every mob touched while the launch lasts takes 8 damage once
+        // REDSTONE_TRIDENT_RIPTIDE: spin attack, every mob touched while the launch lasts takes 8
+        // damage once
         if (g_riptideSpinSeconds > 0.0f) {
             g_riptideSpinSeconds -= deltaTime;
-            const Vec3 spinCenter{player.position().x, player.position().y + 0.9f, player.position().z};
+            const Vec3 spinCenter{player.position().x, player.position().y + 0.9f,
+                                  player.position().z};
             for (const auto& spinEntity : entityManager.entities()) {
                 Entity* touched = spinEntity.get();
                 if (touched->mobType() == MobType::Arrow || g_riptideHit.count(touched) != 0)
@@ -12827,9 +12941,9 @@ int main() {
                         for (const auto& entity : entityManager.entities()) {
                             const MobType kind = entity->mobType();
                             if (kind != MobType::Zombie && kind != MobType::Spider &&
-                                kind != MobType::CaveSpider &&
-                                kind != MobType::Creeper && kind != MobType::Skeleton && kind != MobType::Pillager) // PILLAGER
-                                continue; // SKELETON
+                                kind != MobType::CaveSpider && kind != MobType::Creeper &&
+                                kind != MobType::Skeleton && kind != MobType::Pillager) // PILLAGER
+                                continue;                                               // SKELETON
                             const float dx = entity->position.x - player.position().x;
                             const float dy = entity->position.y - player.position().y;
                             const float dz = entity->position.z - player.position().z;
@@ -12900,18 +13014,17 @@ int main() {
                 const int washed =
                     layers.empty() ? -1 : BannerPatterns::instance().design(color, layers);
                 const Block result =
-                    washed >= 0 ? static_cast<Block>(
-                                      static_cast<int>(Block::BannerDesign0) + washed)
-                                : bannerBlock(color);
+                    washed >= 0
+                        ? static_cast<Block>(static_cast<int>(Block::BannerDesign0) + washed)
+                        : bannerBlock(color);
                 Inventory candidate = inventory;
                 const bool swapped =
                     candidate.selectedStack().count == 1
                         ? candidate.setSlot(held, {result, 1})
                         : (candidate.remove(held, 1) && candidate.add(result, 1) == 0);
                 if (swapped && (layers.empty() || washed >= 0) &&
-                    world.setBlockAtWorld(
-                        target.block.x, target.block.y, target.block.z,
-                        cauldronWithWater(cauldronWater(target.blockType) - 1))) {
+                    world.setBlockAtWorld(target.block.x, target.block.y, target.block.z,
+                                          cauldronWithWater(cauldronWater(target.blockType) - 1))) {
                     inventory = candidate;
                 }
             } else if (isBellBlock(target.blockType)) { // BELL
@@ -13039,6 +13152,9 @@ int main() {
                 recipeBook.close();
                 glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
                 firstMouse = true;
+            } else if (target.blockType == Block::SmithingTable) { // NETHERITE
+                if (upgradeHeldToNetherite(inventory))
+                    soundManager.playGlobalSound(MobSound::PlayerEquipNetherite);
             } else if (target.blockType == Block::Loom) { // LOOM
                 stonecutterX = target.block.x;
                 stonecutterY = target.block.y;
@@ -13099,7 +13215,7 @@ int main() {
                 selectedStonecutterRecipe = -1;
                 stonecutterOpen = true;
                 cartographyScreen = true;
-                anvilScreen = false; // ANVIL
+                anvilScreen = false;      // ANVIL
                 grindstoneScreen = false; // REDSTONE_GRINDSTONE
                 enchantingScreen = false;
                 craftingOpen = true;
@@ -13115,7 +13231,7 @@ int main() {
                 selectedStonecutterRecipe = -1;
                 stonecutterOpen = true;
                 cartographyScreen = false;
-                anvilScreen = false; // ANVIL
+                anvilScreen = false;      // ANVIL
                 grindstoneScreen = false; // REDSTONE_GRINDSTONE
                 enchantingScreen = true;
                 craftingOpen = true;
@@ -13128,7 +13244,7 @@ int main() {
                 cartographyScreen = false; // CARTOGRAPHY
                 enchantingScreen = false;  // ENCHANTING
                 anvilScreen = false;       // ANVIL
-                grindstoneScreen = false; // REDSTONE_GRINDSTONE
+                grindstoneScreen = false;  // REDSTONE_GRINDSTONE
                 stonecutterY = target.block.y;
                 stonecutterZ = target.block.z;
                 const ChestState& station = chests.open(stonecutterX, stonecutterY, stonecutterZ);
@@ -13251,8 +13367,9 @@ int main() {
                                 inventory.damageFlintAndSteel(selectedSlot);
                         } else if (isCandleBlock(target.blockType) &&
                                    !isCandleLit(target.blockType)) {
-                            if (world.setBlockAtWorld(target.block.x, target.block.y, target.block.z,
-                                                     candleWithLit(target.blockType, true))) {
+                            if (world.setBlockAtWorld(target.block.x, target.block.y,
+                                                      target.block.z,
+                                                      candleWithLit(target.blockType, true))) {
                                 soundManager.playGlobalSound(MobSound::FireIgnite, 1.0f);
                                 inventory.damageFlintAndSteel(selectedSlot);
                             }
@@ -13303,12 +13420,13 @@ int main() {
             const bool spawnVillagerKeyDown = glfwGetKey(window, GLFW_KEY_F9) == GLFW_PRESS;
             if (spawnVillagerKeyDown && !spawnVillagerKeyWasDown && hasTarget && !inventoryOpen &&
                 !craftingOpen && !signEditorOpen) {
-                const bool spawnFarmer = glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS
-                    || glfwGetKey(window, GLFW_KEY_RIGHT_SHIFT) == GLFW_PRESS;   // Shift+F2: a farmer
-                entityManager.spawn(std::make_unique<Villager>(
-                    spawnPoint(), false,
-                    spawnFarmer ? VillagerModel::Profession::Farmer
-                                : VillagerModel::Profession::None));
+                const bool spawnFarmer =
+                    glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS ||
+                    glfwGetKey(window, GLFW_KEY_RIGHT_SHIFT) == GLFW_PRESS; // Shift+F2: a farmer
+                entityManager.spawn(
+                    std::make_unique<Villager>(spawnPoint(), false,
+                                               spawnFarmer ? VillagerModel::Profession::Farmer
+                                                           : VillagerModel::Profession::None));
             }
             spawnVillagerKeyWasDown = spawnVillagerKeyDown;
         }
@@ -13329,9 +13447,11 @@ int main() {
         // (no block target needed).
         {
             static bool spawnPhantomKeyWasDown = false;
-            const bool spawnPhantomKeyDown = glfwGetKey(window, GLFW_KEY_F12) == GLFW_PRESS &&
+            const bool spawnPhantomKeyDown =
+                glfwGetKey(window, GLFW_KEY_F12) == GLFW_PRESS &&
                 glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) != GLFW_PRESS &&
-                glfwGetKey(window, GLFW_KEY_RIGHT_SHIFT) != GLFW_PRESS; // STRUCTURE_TELEPORT: Shift+F12
+                glfwGetKey(window, GLFW_KEY_RIGHT_SHIFT) !=
+                    GLFW_PRESS; // STRUCTURE_TELEPORT: Shift+F12
             if (spawnPhantomKeyDown && !spawnPhantomKeyWasDown && !inventoryOpen && !craftingOpen &&
                 !signEditorOpen) {
                 const Vec3 camFwd = camera.forward();
@@ -13429,8 +13549,7 @@ int main() {
             Parrot::playerSneaking = player.isSneaking();
             static bool spawnParrotKeyWasDown = false;
             static int nextParrotVariant = 0;
-            const bool spawnParrotKeyDown =
-                glfwGetKey(window, GLFW_KEY_APOSTROPHE) == GLFW_PRESS;
+            const bool spawnParrotKeyDown = glfwGetKey(window, GLFW_KEY_APOSTROPHE) == GLFW_PRESS;
             if (spawnParrotKeyDown && !spawnParrotKeyWasDown && !inventoryOpen && !craftingOpen &&
                 !signEditorOpen) {
                 const Vec3 f = camera.forward();
@@ -13450,8 +13569,7 @@ int main() {
         // (hold Left Shift for a cub).
         {
             static bool spawnOcelotKeyWasDown = false;
-            const bool spawnOcelotKeyDown =
-                glfwGetKey(window, GLFW_KEY_EQUAL) == GLFW_PRESS;
+            const bool spawnOcelotKeyDown = glfwGetKey(window, GLFW_KEY_EQUAL) == GLFW_PRESS;
             if (spawnOcelotKeyDown && !spawnOcelotKeyWasDown && !inventoryOpen && !craftingOpen &&
                 !signEditorOpen) {
                 const Vec3 f = camera.forward();
@@ -13493,9 +13611,11 @@ int main() {
         {
             static bool spawnAxolotlKeyWasDown = false;
             static int nextAxolotlVariant = 0;
-            const bool spawnAxolotlKeyDown = glfwGetKey(window, GLFW_KEY_F11) == GLFW_PRESS &&
+            const bool spawnAxolotlKeyDown =
+                glfwGetKey(window, GLFW_KEY_F11) == GLFW_PRESS &&
                 glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) != GLFW_PRESS &&
-                glfwGetKey(window, GLFW_KEY_RIGHT_SHIFT) != GLFW_PRESS; // STRUCTURE_TELEPORT: Shift+F11
+                glfwGetKey(window, GLFW_KEY_RIGHT_SHIFT) !=
+                    GLFW_PRESS; // STRUCTURE_TELEPORT: Shift+F11
             if (spawnAxolotlKeyDown && !spawnAxolotlKeyWasDown && !inventoryOpen && !craftingOpen &&
                 !signEditorOpen) {
                 const Vec3 f = camera.forward();
@@ -13515,7 +13635,8 @@ int main() {
         // Shift: baby). It needs water.
         {
             static bool spawnGlowSquidKeyWasDown = false;
-            const bool spawnGlowSquidKeyDown = glfwGetKey(window, GLFW_KEY_F10) == GLFW_PRESS &&
+            const bool spawnGlowSquidKeyDown =
+                glfwGetKey(window, GLFW_KEY_F10) == GLFW_PRESS &&
                 glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) != GLFW_PRESS &&
                 glfwGetKey(window, GLFW_KEY_RIGHT_SHIFT) != GLFW_PRESS;
             if (spawnGlowSquidKeyDown && !spawnGlowSquidKeyWasDown && !inventoryOpen &&
@@ -13692,8 +13813,7 @@ int main() {
         spawnMuleKeyWasDown = spawnMuleKeyDown;
         // CAVE_SPIDER: F6 spawns a cave spider where you aim (debug key).
         static bool spawnCaveSpiderKeyWasDown = false;
-        const bool spawnCaveSpiderKeyDown =
-            glfwGetKey(window, GLFW_KEY_F6) == GLFW_PRESS;
+        const bool spawnCaveSpiderKeyDown = glfwGetKey(window, GLFW_KEY_F6) == GLFW_PRESS;
         if (spawnCaveSpiderKeyDown && !spawnCaveSpiderKeyWasDown && hasTarget && !inventoryOpen &&
             !craftingOpen && !signEditorOpen) {
             entityManager.spawn(std::make_unique<Spider>(spawnPoint(), true));
@@ -13870,11 +13990,11 @@ int main() {
             bool eyeInLava = false;
             {
                 Block lavaEye = Block::Air;
-                eyeInLava = world.tryGetBlockAtWorld(static_cast<int>(std::floor(viewEye.x)),
-                                                     static_cast<int>(std::floor(viewEye.y)),
-                                                     static_cast<int>(std::floor(viewEye.z)),
-                                                     lavaEye) &&
-                            isAnyLava(lavaEye);
+                eyeInLava =
+                    world.tryGetBlockAtWorld(static_cast<int>(std::floor(viewEye.x)),
+                                             static_cast<int>(std::floor(viewEye.y)),
+                                             static_cast<int>(std::floor(viewEye.z)), lavaEye) &&
+                    isAnyLava(lavaEye);
             }
             static float waterVisionSeconds = 0.0f;
             waterVisionSeconds = underwater ? waterVisionSeconds + deltaTime : 0.0f;
@@ -14086,11 +14206,12 @@ int main() {
                     playerAvatar.flashHurt();
                 avatarLastHealth = avatarHealth;
                 playerAvatar.setUsing(eatTimer >= 0.0f, drinkTimer >= 0.0f); // EAT_DRINK
-                playerAvatar.setBowDrawn(bowHandFrame != 0); // BOW
-                playerAvatar.setTridentRaised(g_tridentChargeSeconds > 0.12f); // REDSTONE_TRIDENT_CHARGE
+                playerAvatar.setBowDrawn(bowHandFrame != 0);                 // BOW
+                playerAvatar.setTridentRaised(g_tridentChargeSeconds >
+                                              0.12f);            // REDSTONE_TRIDENT_CHARGE
                 playerAvatar.setDead(survival.health() <= 0.0f); // DEATH
-                playerAvatar.setBlocking(shieldReady); // SHIELD
-                playerAvatar.setSneaking(player.isSneaking()); // SNEAK
+                playerAvatar.setBlocking(shieldReady);           // SHIELD
+                playerAvatar.setSneaking(player.isSneaking());   // SNEAK
                 playerAvatar.update(deltaTime, camera.yaw, camera.pitch, avatarSpeed, avatarSwims,
                                     player.isSeated());
                 if (thirdPerson &&
@@ -14099,9 +14220,13 @@ int main() {
                     // ITEM_IN_HAND: the held item in the right hand
                     Mat4 handArmModel;
                     if (playerAvatar.rightArmModel(handArmModel)) {
-                        droppedItems.drawHeld(program, projection, view, textureAtlas, uiAtlas,
-                                              inventory.selectedStack(), handArmModel,
-                                              (g_tridentChargeSeconds > 0.12f ? 9 : bowHandFrame)); // BOW_PULLING, REDSTONE_TRIDENT_CHARGE: 9 = trident raised
+                        droppedItems.drawHeld(
+                            program, projection, view, textureAtlas, uiAtlas,
+                            inventory.selectedStack(), handArmModel,
+                            (g_tridentChargeSeconds > 0.12f
+                                 ? 9
+                                 : bowHandFrame)); // BOW_PULLING, REDSTONE_TRIDENT_CHARGE: 9 =
+                                                   // trident raised
                         const ItemStack& heldForShield = inventory.selectedStack();
                         if (heldForShield.isCraftItem() &&
                             heldForShield.craftItem == CraftItem::Shield) { // SHIELD_IN_HAND
@@ -14174,7 +14299,7 @@ int main() {
                 BlockBox shapeBoxes[MaxShapeBoxes]; // WOOD_FENCES
                 const int shapeCount =
                     (isFenceBlock(target.blockType) || isFenceGateBlock(target.blockType) ||
-                     isSignBlock(target.blockType)         /* WOOD_SIGNS */
+                     isSignBlock(target.blockType)        /* WOOD_SIGNS */
                      || isShapedPartial(target.blockType) // SHAPED_BLOCKS
                      || isBannerBlock(target.blockType) || isBellBlock(target.blockType))
                         ? blockShapeBoxes(world, target.blockType, target.block.x, target.block.y,
@@ -14273,7 +14398,8 @@ int main() {
                     rotationXMatrix(std::sin(swimHandPhase) * 12.0f * swimHandBlend);
                 handFrame.bob = bobMatrix * swimHandMatrix;
                 if (!thirdPerson) {
-                    HandRenderer::TridentCharge = std::min(1.0f, g_tridentChargeSeconds / 0.5f); // REDSTONE_TRIDENT_CHARGE
+                    HandRenderer::TridentCharge =
+                        std::min(1.0f, g_tridentChargeSeconds / 0.5f); // REDSTONE_TRIDENT_CHARGE
                     handRenderer.draw(inventory.selectedStack(), textureAtlas, uiAtlas, handFrame,
                                       uiAssets.enchantedGlintItem);
                 }
@@ -14344,7 +14470,7 @@ int main() {
                 inventoryUI.drawBrewingStand(width, height, inventory, carried, cursorX, cursorY,
                                              shownStand != nullptr ? *shownStand : emptyStand,
                                              brewingProgress, textureAtlas, uiAtlas);
-            } else if (merchantOpen) {   // VILLAGER_TRADES
+            } else if (merchantOpen) { // VILLAGER_TRADES
                 inventoryUI.drawMerchant(width, height, inventory, carried, cursorX, cursorY,
                                          tradeMenu.view(), textureAtlas, uiAtlas);
             } else if (stonecutterOpen) {
@@ -14352,8 +14478,8 @@ int main() {
                 const ChestState emptyStation{};
                 if (loomScreen) { // LOOM
                     inventoryUI.drawLoom(width, height, inventory, carried, cursorX, cursorY,
-                                         station != nullptr ? *station : emptyStation,
-                                         loomPattern, loomScroll, textureAtlas, uiAtlas);
+                                         station != nullptr ? *station : emptyStation, loomPattern,
+                                         loomScroll, textureAtlas, uiAtlas);
                 } else if (grindstoneScreen) { // REDSTONE_GRINDSTONE
                     inventoryUI.drawGrindstone(width, height, inventory, carried, cursorX, cursorY,
                                                station != nullptr ? *station : emptyStation,
@@ -14732,12 +14858,12 @@ int main() {
     illagerMagic.shutdown();
     ZombieModel::shutdown();
     VillagerModel::shutdown();
-    CreakingModel::shutdown(); // CREAKING
-    SkeletonModel::shutdown(); // SKELETON
-    PillagerModel::shutdown(); // PILLAGER
-    RavagerModel::shutdown(); // RAID
-    VexModel::shutdown();     // RAID
-    WitchModel::shutdown(); // REDSTONE_WITCH
+    CreakingModel::shutdown();    // CREAKING
+    SkeletonModel::shutdown();    // SKELETON
+    PillagerModel::shutdown();    // PILLAGER
+    RavagerModel::shutdown();     // RAID
+    VexModel::shutdown();         // RAID
+    WitchModel::shutdown();       // REDSTONE_WITCH
     Arrow::releaseTridentModel(); // REDSTONE_TRIDENT_MODEL
     SpiderModel::shutdown();
     CreeperModel::shutdown();
@@ -14756,8 +14882,8 @@ int main() {
     ChickenModel::shutdown();
     LlamaModel::shutdown();
     PolarBearModel::shutdown(); // POLAR_BEAR
-    ParrotModel::shutdown(); // PARROT_V1
-    OcelotModel::shutdown(); // OCELOT_V1
+    ParrotModel::shutdown();    // PARROT_V1
+    OcelotModel::shutdown();    // OCELOT_V1
     PandaModel::shutdown();     // PANDA_V1
     SlimeModel::shutdown();     // SLIME_FROG
     FrogModel::shutdown();
@@ -14765,10 +14891,10 @@ int main() {
     MinecartModel::shutdown(); // RAILS
     BoatModel::shutdown();     // BOAT
     DonkeyModel::shutdown();
-    SnowmanModel::shutdown(); // SNOWMAN
-    CatModel::shutdown(); // CAT
+    SnowmanModel::shutdown();    // SNOWMAN
+    CatModel::shutdown();        // CAT
     SilverfishModel::shutdown(); // SILVERFISH
-    IronGolemModel::shutdown(); // IRON_GOLEM
+    IronGolemModel::shutdown();  // IRON_GOLEM
     HorseModel::shutdown();
     ArmadilloModel::shutdown();
     FishModel::shutdown();

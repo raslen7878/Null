@@ -2090,6 +2090,21 @@ constexpr std::array<CraftRecipe, static_cast<std::size_t>(CraftRecipeId::Count)
       CraftItem::Paper,
       ToolType::None,
       3},
+     // MAPS
+     {CraftRecipeId::Compass,
+      "Compass",
+      {Block::Air, CraftItem::IronIngot, 4},
+      {Block::RedstoneBlock, CraftItem::None, 1},
+      CraftItem::Compass,
+      ToolType::None,
+      1},
+     {CraftRecipeId::EmptyMap,
+      "Empty Map",
+      {Block::Air, CraftItem::Paper, 8},
+      {Block::Air, CraftItem::Compass, 1},
+      CraftItem::EmptyMap,
+      ToolType::None,
+      1},
      {CraftRecipeId::CopperNuggetsFromIngot,
       "Copper Nuggets",
       {Block::Air, CraftItem::CopperIngot, 1},
@@ -2145,21 +2160,6 @@ constexpr std::array<CraftRecipe, static_cast<std::size_t>(CraftRecipeId::Count)
       ArmorType::None,
       {},
       Block::Lantern},
-     // MAPS
-     {CraftRecipeId::Compass,
-      "Compass",
-      {Block::Air, CraftItem::IronIngot, 4},
-      {Block::RedstoneBlock, CraftItem::None, 1},
-      CraftItem::Compass,
-      ToolType::None,
-      1},
-     {CraftRecipeId::EmptyMap,
-      "Empty Map",
-      {Block::Air, CraftItem::Paper, 8},
-      {Block::Air, CraftItem::Compass, 1},
-      CraftItem::EmptyMap,
-      ToolType::None,
-      1},
      {CraftRecipeId::RedstoneLever,
       "Lever",
       {Block::Air, CraftItem::Stick, 1},
@@ -2542,10 +2542,21 @@ constexpr std::array<CraftRecipe, static_cast<std::size_t>(CraftRecipeId::Count)
       CraftItem::Cookie,
       ToolType::None,
       8},
-    // SMITHING_TABLE
-    {CraftRecipeId::SmithingTable, "Smithing Table",
-     {Block::Air, CraftItem::IronIngot, 2}, {Block::Air, CraftItem::WoodenPlanks, 4},
-     CraftItem::None, ToolType::None, 1, ArmorType::None, {}, Block::SmithingTable}}};
+     // SMITHING_TABLE
+     {CraftRecipeId::SmithingTable,
+      "Smithing Table",
+      {Block::Air, CraftItem::IronIngot, 2},
+      {Block::Air, CraftItem::WoodenPlanks, 4},
+      CraftItem::None,
+      ToolType::None,
+      1,
+      ArmorType::None,
+      {},
+      Block::SmithingTable},
+     // NETHERITE: 4 scrap + 4 gold ingots
+     {CraftRecipeId::NetheriteIngot, "Netherite Ingot",
+      {Block::Air, CraftItem::NetheriteScrap, 4}, {Block::Air, CraftItem::GoldIngot, 4},
+      CraftItem::NetheriteIngot, ToolType::None, 1}}};
 
 #undef CONCRETE_POWDER_RECIPE
 #undef TERRACOTTA_DYE_RECIPE
@@ -2677,7 +2688,8 @@ constexpr RecipeIngredient CopperItem{Block::Air, CraftItem::CopperIngot, 1};
 constexpr RecipeIngredient WoolItem{Block::Air, CraftItem::Wool, 1};
 constexpr RecipeIngredient FlintItem{Block::Air, CraftItem::Flint, 1};
 constexpr RecipeIngredient StickItem{Block::Air, CraftItem::Stick, 1}; // BOW_RECIPES
-constexpr RecipeIngredient BlazeRodItem{Block::Air, CraftItem::BlazeRod, 1}; // REDSTONE_BLAZE_POWDER
+constexpr RecipeIngredient BlazeRodItem{Block::Air, CraftItem::BlazeRod,
+                                        1}; // REDSTONE_BLAZE_POWDER
 constexpr RecipeIngredient StringItem{Block::Air, CraftItem::String, 1};
 constexpr RecipeIngredient FeatherItem{Block::Air, CraftItem::Feather, 1};
 constexpr RecipeIngredient LeatherItem{Block::Air, CraftItem::Leather, 1};
@@ -2723,7 +2735,8 @@ constexpr RecipeIngredient DyeItemLime{Block::Air, CraftItem::LimeDye, 1};
 constexpr RecipeIngredient DyeItemLightGray{Block::Air, CraftItem::LightGrayDye, 1};
 constexpr RecipeIngredient DyeItemCyan{Block::Air, CraftItem::CyanDye, 1};
 constexpr RecipeIngredient DyeItemBrown{Block::Air, CraftItem::BrownDye, 1};
-constexpr RecipeIngredient CocoaBeanIngredient{Block::Air, CraftItem::CocoaBeans, 1}; // COCOA_RECIPES
+constexpr RecipeIngredient CocoaBeanIngredient{Block::Air, CraftItem::CocoaBeans,
+                                               1}; // COCOA_RECIPES
 constexpr RecipeIngredient CookieWheatIngredient{Block::Air, CraftItem::Wheat, 1};
 constexpr RecipeIngredient DyeFlowerPinkTulip{Block::PinkTulip, CraftItem::None, 1};
 constexpr RecipeIngredient DyeFlowerPeony{Block::Peony, CraftItem::None, 1};
@@ -3916,6 +3929,10 @@ constexpr std::array<CraftPattern, static_cast<std::size_t>(CraftRecipeId::Count
       {{{Block::Air, CraftItem::SugarCane, 1},
         {Block::Air, CraftItem::SugarCane, 1},
         {Block::Air, CraftItem::SugarCane, 1}}}},
+     // Compass (MAPS): four iron ingots around a redstone block
+     {3, 3, false, true, {{{}, {Block::Air, CraftItem::IronIngot, 1}, {}, {Block::Air, CraftItem::IronIngot, 1}, {Block::RedstoneBlock, CraftItem::None, 1}, {Block::Air, CraftItem::IronIngot, 1}, {}, {Block::Air, CraftItem::IronIngot, 1}, {}}}},
+     // Empty Map (MAPS): eight paper around a compass
+     {3, 3, false, true, {{{Block::Air, CraftItem::Paper, 1}, {Block::Air, CraftItem::Paper, 1}, {Block::Air, CraftItem::Paper, 1}, {Block::Air, CraftItem::Paper, 1}, {Block::Air, CraftItem::Compass, 1}, {Block::Air, CraftItem::Paper, 1}, {Block::Air, CraftItem::Paper, 1}, {Block::Air, CraftItem::Paper, 1}, {Block::Air, CraftItem::Paper, 1}}}},
      {1, 1, false, true, {{{Block::Air, CraftItem::CopperIngot, 1}}}},
      {3,
       3,
@@ -4265,7 +4282,10 @@ constexpr std::array<CraftPattern, static_cast<std::size_t>(CraftRecipeId::Count
                                        RecipeIngredient{Block::Air, CraftItem::IronIngot, 1},
                                        {},
                                        RecipeIngredient{Block::Air, CraftItem::IronIngot, 1}}}},
-     {3, 2, false, true,
+     {3,
+      2,
+      false,
+      true,
       {RecipeIngredient{Block::WaxedOxidizedCopper, CraftItem::None, 1},
        RecipeIngredient{Block::WaxedOxidizedCopper, CraftItem::None, 1},
        RecipeIngredient{Block::WaxedOxidizedCopper, CraftItem::None, 1},
@@ -4277,9 +4297,15 @@ constexpr std::array<CraftPattern, static_cast<std::size_t>(CraftRecipeId::Count
      // Cookie: wheat, cocoa beans, wheat in a row
      {3, 1, false, true, {CookieWheatIngredient, CocoaBeanIngredient, CookieWheatIngredient}},
      // Smithing Table: 2 iron ingots over 4 planks
-     {2, 3, false, true,
+     {2,
+      3,
+      false,
+      true,
       {RecipeIngredient{Block::Air, CraftItem::IronIngot, 1},
-       RecipeIngredient{Block::Air, CraftItem::IronIngot, 1}, Planks, Planks, Planks, Planks}}}};
+       RecipeIngredient{Block::Air, CraftItem::IronIngot, 1}, Planks, Planks, Planks, Planks}},
+     // Netherite Ingot (NETHERITE)
+     {3, 3, true, true,
+      {RecipeIngredient{Block::Air, CraftItem::NetheriteScrap, 1}, RecipeIngredient{Block::Air, CraftItem::NetheriteScrap, 1}, RecipeIngredient{Block::Air, CraftItem::NetheriteScrap, 1}, RecipeIngredient{Block::Air, CraftItem::NetheriteScrap, 1}, RecipeIngredient{Block::Air, CraftItem::GoldIngot, 1}, RecipeIngredient{Block::Air, CraftItem::GoldIngot, 1}, RecipeIngredient{Block::Air, CraftItem::GoldIngot, 1}, RecipeIngredient{Block::Air, CraftItem::GoldIngot, 1}}}}};
 
 #undef REDSTONE_BUTTON_PATTERN
 #undef REDSTONE_PLATE_PATTERN
@@ -4710,7 +4736,8 @@ const ShapedRecipeTable& shapedRecipeTable() {
             "Honey Bottle",
             {blockIngredient(Block::HoneyBlock), itemIngredient(CraftItem::EmptyGlassBottle)}, 5, 1,
             {{1, 2, 2, 2, 2, 0, 0, 0, 0}}, CraftItem::HoneyBottle, 4, true);
-        addExtraItem("Blaze Powder", {itemIngredient(CraftItem::BlazeRod)}, 1, 1, // REDSTONE_BLAZE_POWDER
+        addExtraItem("Blaze Powder", {itemIngredient(CraftItem::BlazeRod)}, 1,
+                     1, // REDSTONE_BLAZE_POWDER
                      {{1, 0, 0, 0, 0, 0, 0, 0, 0}}, CraftItem::BlazePowder, 2, true);
         addExtraItem("Minecart with Chest", // CHEST_MINECART
                      {itemIngredient(CraftItem::Minecart), itemIngredient(CraftItem::Chest)}, 2, 1,
@@ -4718,8 +4745,8 @@ const ShapedRecipeTable& shapedRecipeTable() {
         for (const BoatType& type : BoatTypes) { // BOAT: five planks of one wood
             RecipeIngredient planks = itemIngredient(type.planks);
             planks.exact = true; // oak must not accept every kind of planks
-            addExtraItem(type.boatName, {planks}, 3, 2, {{1, 0, 1, 1, 1, 1, 0, 0, 0}}, type.boat,
-                         1, false);
+            addExtraItem(type.boatName, {planks}, 3, 2, {{1, 0, 1, 1, 1, 1, 0, 0, 0}}, type.boat, 1,
+                         false);
             if (type.chestBoat == CraftItem::None)
                 continue;
             addExtraItem(type.chestBoatName,
