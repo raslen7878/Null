@@ -4,6 +4,7 @@
 
 #include "Math.hpp"
 
+#include <filesystem>
 #include <random>
 
 class EntityManager;
@@ -11,7 +12,7 @@ class World;
 
 class Raid {
   public:
-    static constexpr int WaveCount = 4;
+    static constexpr int MaxWaves = 7;
     static constexpr float BadOmenSeconds = 6000.0f;
     static constexpr float HeroSeconds = 2400.0f;
 
@@ -19,9 +20,20 @@ class Raid {
     struct Events {
         bool horn{false};
         bool bell{false};
+        bool victory{false}; // RAID_END
+        bool defeat{false};
     };
 
     Events update(float deltaTime, World& world, EntityManager& entities, Vec3 playerPosition);
+    // RAID_SAVE: raid.txt in the world folder. A raid in progress restarts its current wave.
+    // RAID_WAVES: easy 3, normal 5, hard 7. A running raid keeps the one it started with.
+    const char* cycleDifficulty() {
+        difficulty = (difficulty + 1) % 3;
+        constexpr const char* Names[3] = {"Easy (3 waves)", "Normal (5 waves)", "Hard (7 waves)"};
+        return Names[difficulty];
+    }
+    bool save(const std::filesystem::path& directory) const;
+    void load(const std::filesystem::path& directory);
     void giveBadOmen() {
         badOmen = BadOmenSeconds;
     }
@@ -31,6 +43,13 @@ class Raid {
 
     bool active() const {
         return running;
+    }
+    // RAID_END: the VICTORY / DEFEAT banner stays for a few seconds.
+    bool showsResult() const {
+        return resultSeconds > 0.0f;
+    }
+    bool won() const {
+        return lastWon;
     }
     bool hasBadOmen() const {
         return badOmen > 0.0f;
@@ -53,10 +72,15 @@ class Raid {
     bool running{false};
     int wave{0};
     int waveSize{0};
+    int difficulty{1};  // for the next raid: 0 easy, 1 normal, 2 hard
+    int totalWaves{5};  // of the running raid
+    float resultSeconds{0.0f};
+    bool lastWon{false};
     float waveDelay{0.0f};
     float awaySeconds{0.0f};
     float thinkSeconds{0.0f};
     float progressValue{0.0f};
+    float resumeSeconds{0.0f}; // after loading: time for the villagers to appear
     Vec3 center{};
     std::mt19937 random{std::random_device{}()};
 

@@ -25,9 +25,18 @@ class Pillager : public Mob {
         return value;
     }
     void castSpell(bool vexes) {
-        (vexes ? vexSpell : fangSpell) = true;
-        castPose = 1.5f;
+        // EVOKER_ANIM: the arms rise first; the magic is released in afterPhysics.
+        castingVex = vexes;
+        spellPending = true;
+        castPose = 2.0f;
         pendingSounds.push_back(MobSound::EvokerCast);
+    }
+    // EVOKER_ANIM: for the hand particles.
+    bool isCasting() const {
+        return castPose > 0.0f && !dying;
+    }
+    bool isCastingVex() const {
+        return castingVex;
     }
     bool isVindicator() const {
         return vindicator;
@@ -62,6 +71,9 @@ class Pillager : public Mob {
     bool fangSpell{false};
     bool vexSpell{false};
     float castPose{0.0f};
+    float castBlend{0.0f}; // 0 = arms down, 1 = arms raised
+    bool castingVex{false};
+    bool spellPending{false};
     float attackSwing{0.0f};
     float walkPhase{0.0f};
     float walkBlend{0.0f};

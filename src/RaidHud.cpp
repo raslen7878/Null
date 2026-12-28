@@ -33,6 +33,38 @@ GLuint loadIcon(const std::string& name, unsigned char r, unsigned char g, unsig
     return load(loadPngRgba(nested, probe) ? nested : "assets/textures/gui/" + name, r, g, b);
 }
 
+// RAID_END: a word drawn with 5 x 7 pixel letters (no picture file needed).
+GLuint word(const char* text, unsigned char r, unsigned char g, unsigned char b) {
+    constexpr const char* Letters = "VICTORYDEFA";
+    constexpr unsigned char Rows[11][7] = {
+        {17, 17, 17, 17, 17, 10, 4},  {31, 4, 4, 4, 4, 4, 31},      {14, 17, 16, 16, 16, 17, 14},
+        {31, 4, 4, 4, 4, 4, 4},       {14, 17, 17, 17, 17, 17, 14}, {30, 17, 17, 30, 20, 18, 17},
+        {17, 17, 10, 4, 4, 4, 4},     {30, 17, 17, 17, 17, 17, 30}, {31, 16, 16, 30, 16, 16, 31},
+        {31, 16, 16, 30, 16, 16, 16}, {14, 17, 17, 31, 17, 17, 17}};
+    const std::string value = text;
+    LoadedImage image;
+    image.width = static_cast<int>(value.size()) * 6;
+    image.height = 7;
+    image.rgba.assign(static_cast<std::size_t>(image.width) * 7 * 4, 0);
+    for (std::size_t i = 0; i < value.size(); ++i) {
+        const auto letter = std::string(Letters).find(value[i]);
+        if (letter == std::string::npos)
+            continue;
+        for (int y = 0; y < 7; ++y) {
+            for (int x = 0; x < 5; ++x) {
+                if ((Rows[letter][y] & (16 >> x)) == 0)
+                    continue;
+                const std::size_t at = (static_cast<std::size_t>(y) * image.width + i * 6 + x) * 4;
+                image.rgba[at] = r;
+                image.rgba[at + 1] = g;
+                image.rgba[at + 2] = b;
+                image.rgba[at + 3] = 255;
+            }
+        }
+    }
+    return createTexture(image);
+}
+
 } // namespace
 
 bool RaidHud::initialize() {
@@ -65,12 +97,15 @@ void main() { color = texture(picture, uv); })");
     barFill = load("assets/textures/gui/boss_bar/red_progress.png", 220, 40, 40);
     omenIcon = loadIcon("bad_omen.png", 90, 20, 90);
     heroIcon = loadIcon("hero_of_the_village.png", 40, 160, 60);
+    victoryText = word("VICTORY", 255, 215, 60);
+    defeatText = word("DEFEAT", 230, 60, 60);
     return true;
 }
 
 void RaidHud::shutdown() {
-    const GLuint textures[] = {barBack, barFill, omenIcon, heroIcon};
-    glDeleteTextures(4, textures);
+    const GLuint textures[] = {barBack, barFill, omenIcon,  heroIcon,
+                               victoryText, defeatText};
+    glDeleteTextures(6, textures);
     glDeleteVertexArrays(1, &vertexArray);
     glDeleteProgram(program);
     program = 0;
@@ -78,7 +113,7 @@ void RaidHud::shutdown() {
 
 void RaidHud::draw(int width, int height, const Raid& raid) const {
     if (program == 0 || width <= 0 || height <= 0 ||
-        !(raid.active() || raid.hasBadOmen() || raid.isHero()))
+        !(raid.active() || raid.hasBadOmen() || raid.isHero() || raid.showsResult()))
         return;
     GLint previousProgram = 0;
     GLint previousArray = 0;
@@ -111,6 +146,11 @@ void RaidHud::draw(int width, int height, const Raid& raid) const {
         quad(barBack, x, 12.0f * scale, 182.0f * scale, 5.0f * scale, 1.0f);
         const float part = std::clamp(raid.progress(), 0.0f, 1.0f);
         quad(barFill, x, 12.0f * scale, 182.0f * scale * part, 5.0f * scale, part);
+    }
+    if (raid.showsResult()) { // RAID_END: big word under the bar
+        const float wide = (raid.won() ? 7.0f : 6.0f) * 6.0f * 3.0f * scale;
+        quad(raid.won() ? victoryText : defeatText, (width - wide) * 0.5f, 40.0f * scale, wide,
+             21.0f * scale, 1.0f);
     }
     float iconX = width - 22.0f * scale;
     const auto icon = [&](GLuint texture) {

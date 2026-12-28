@@ -1,5 +1,6 @@
 #include "IllagerMagic.hpp"
 
+#include "TextureAtlas.hpp"
 #include "World.hpp"
 #include "entities/mobs/hostile/pillager/Pillager.hpp"
 #include "entities/mobs/hostile/vex/Vex.hpp"
@@ -22,10 +23,19 @@ constexpr int MaximumVexes = 6;
 bool IllagerMagic::initialize() {
     std::vector<ModelPart> parts(PartCount); // skin 64 x 32
     parts[Base] = {{0, 0, 0}, {-5, -12, -5}, {5, 0, 5}, 0, 0};
-    parts[FrontJaw] = {{0, 0, 2}, {-2, 0, -1}, {2, 14, 7}, 40, 0};
-    parts[BackJaw] = {{0, 0, -2}, {-2, 0, -7}, {2, 14, 1}, 40, 0};
+    // two jaws facing each other: 4 thick, 8 wide, hinged left and right
+    parts[FrontJaw] = {{-2, 0, 0}, {-2, 0, -4}, {2, 14, 4}, 40, 0};
+    parts[BackJaw] = {{2, 0, 0}, {-2, 0, -4}, {2, 14, 4}, 40, 0};
     fangModel = std::make_unique<SkinModel>("assets/textures/entity/illager/evoker_fangs.png",
                                             parts, 1.0f / 16.0f);
+    if (!fangModel->isValid()) { // no picture: plain bone colour, never invisible fangs
+        LoadedImage plain;
+        plain.width = 64;
+        plain.height = 32;
+        for (int i = 0; i < 64 * 32; ++i)
+            plain.rgba.insert(plain.rgba.end(), {190, 180, 160, 255});
+        fangModel = std::make_unique<SkinModel>(plain, parts, 1.0f / 16.0f);
+    }
     if (!fangModel->isValid()) {
         fangModel.reset();
         return false;
@@ -60,21 +70,30 @@ std::vector<IllagerMagic::Hit> IllagerMagic::update(float deltaTime, const World
             const float dx = playerPosition.x - from.x;
             const float dz = playerPosition.z - from.z;
             const float length = std::max(0.1f, std::hypot(dx, dz));
-            for (int i = 0; i < 14; ++i) { // a line towards the player
-                const float reach = 1.25f * static_cast<float>(i + 1);
-                Vec3 spot{from.x + dx / length * reach, from.y, from.z + dz / length * reach};
+            const float aim = std::atan2(dx, dz);
+            const int top = static_cast<int>(std::floor(std::max(from.y, playerPosition.y))) + 1;
+            // one fang on the ground at this angle and distance from the evoker
+            const auto place = [&](float angle, float reach, float delay) {
+                Vec3 spot{from.x + std::sin(angle) * reach, from.y,
+                          from.z + std::cos(angle) * reach};
                 const int x = static_cast<int>(std::floor(spot.x));
                 const int z = static_cast<int>(std::floor(spot.z));
-                const int top =
-                    static_cast<int>(std::floor(std::max(from.y, playerPosition.y))) + 1;
                 for (int y = top; y >= top - 5; --y) {
                     if (world.isSolidAtBlock(x, y - 1, z) && !world.isSolidAtBlock(x, y, z)) {
                         spot.y = static_cast<float>(y);
-                        fangs.push_back({spot, std::atan2(dx, dz) * 57.29577951f,
-                                         0.05f * static_cast<float>(i)});
+                        fangs.push_back({spot, angle * 57.29577951f, delay});
                         break;
                     }
                 }
+            };
+            if (length < 3.0f) { // player close: two rings around the evoker
+                for (int i = 0; i < 5; ++i)
+                    place(aim + static_cast<float>(i) * 1.2566371f, 1.5f, 0.0f);
+                for (int i = 0; i < 8; ++i)
+                    place(aim + static_cast<float>(i) * 0.7853982f + 1.2566371f, 2.5f, 0.15f);
+            } else { // a line towards the player
+                for (int i = 0; i < 16; ++i)
+                    place(aim, 1.25f * static_cast<float>(i + 1), 0.05f * static_cast<float>(i));
             }
         }
         if (illager->takeVexSpell()) {
@@ -120,15 +139,19 @@ void IllagerMagic::draw(GLuint shaderProgram) const {
         if (fang.delay > 0.0f)
             continue;
         std::array<float, PartCount> angles{};
-        const float open =
-            fang.age < 0.35f ? 1.0f : std::max(0.0f, 1.0f - (fang.age - 0.35f) * 8.0f);
-        angles[FrontJaw] = 35.0f * open;
-        angles[BackJaw] = -35.0f * open;
+        std::array<float, PartCount> roll{};
+        // wide open while rising, then they snap shut and cross a little
+        const float shut = std::clamp((fang.age - 0.28f) * 12.0f, 0.0f, 1.0f);
+        const float open = 40.0f - 47.0f * shut * shut;
+        roll[FrontJaw] = open;
+        roll[BackJaw] = -open;
+        std::array<float, PartCount> yaws{}; // turned around: its teeth face the other jaw
+        yaws[FrontJaw] = 180.0f;
         // rises out of the ground, then sinks back
         const float rise = std::min({1.0f, fang.age * 5.0f, (FangLife - fang.age) * 4.0f});
         Vec3 position = fang.position;
         position.y -= (1.0f - std::max(0.0f, rise)) * 0.9f;
         fangModel->draw(shaderProgram, position, fang.yaw, angles.data(), angles.size(), 0.0f, 0.0f,
-                        nullptr, nullptr);
+                        yaws.data(), roll.data());
     }
 }

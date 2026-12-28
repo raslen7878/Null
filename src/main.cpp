@@ -2785,6 +2785,7 @@ int main() {
     StructureLoot structureLoot;
     structureLoot.load(worldDirectory);
     Raid raid; // RAID
+    raid.load(worldDirectory); // RAID_SAVE
     RaidHud raidHud;
     if (!raidHud.initialize()) {
         std::cerr << "Raid bar unavailable\n";
@@ -5262,7 +5263,13 @@ int main() {
         {                                               // RAID
             const bool testKey = glfwGetKey(window, GLFW_KEY_HOME) == GLFW_PRESS;
             if (testKey && !raidTestKeyWasDown) {
-                raid.giveBadOmen(); // HOME: to test it
+                if (glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS ||
+                    glfwGetKey(window, GLFW_KEY_RIGHT_SHIFT) == GLFW_PRESS) {
+                    // RAID_WAVES: Shift+HOME picks the difficulty of the next raid
+                    std::cout << "Raid difficulty: " << raid.cycleDifficulty() << std::endl;
+                } else {
+                    raid.giveBadOmen(); // HOME: to test it
+                }
             }
             raidTestKeyWasDown = testKey;
             const Raid::Events raidEvents =
@@ -5273,12 +5280,22 @@ int main() {
             if (raidEvents.horn) {
                 soundManager.playRaidHorn();
             }
+            if (raidEvents.victory) { // RAID_END
+                soundManager.playGlobalSound(MobSound::VillagerYes, 1.0f);
+                soundManager.playBellRing();
+            }
+            if (raidEvents.defeat) {
+                soundManager.playGlobalSound(MobSound::VillagerNo, 1.0f);
+            }
         }
         entityManager.update(world, player.position(), deltaTime);
         if ((villagerAutosaveSeconds += deltaTime) >= 300.0f) {
             villagerAutosaveSeconds = 0.0f;
             if (!saveTime(worldDirectory, dayNight)) {
                 std::cerr << "Could not save the time of day\n";
+            }
+            if (!raid.save(worldDirectory)) { // RAID_SAVE
+                std::cerr << "Could not save the raid\n";
             }
             std::string villagerError;
             storeVehicles();
@@ -6443,6 +6460,34 @@ int main() {
             }
             survival.totemReady = holdsTotem;
             bool fangSound = false;
+            // EVOKER_ANIM: coloured swirls at both raised hands.
+            for (const auto& entity : entityManager.entities()) {
+                if (entity->mobType() != MobType::Pillager)
+                    continue;
+                const auto* evoker = static_cast<const Pillager*>(entity.get());
+                if (!evoker->isEvoker() || !evoker->isCasting() ||
+                    ambientParticles.random01() > deltaTime * 30.0f)
+                    continue;
+                const float turn = evoker->yaw * 0.01745329252f;
+                const bool vex = evoker->isCastingVex();
+                for (const float side : {-0.8f, 0.8f}) {
+                    const Vec3 hand{evoker->position.x + std::cos(turn) * side,
+                                    evoker->position.y + 1.55f,
+                                    evoker->position.z - std::sin(turn) * side};
+                    for (int n = 0; n < 2; ++n) { // like the potion swirls
+                        const auto jitter = [&]() {
+                            return (ambientParticles.random01() - 0.5f) * 0.3f;
+                        };
+                        spawnDescribedParticle(
+                            "effect", Vec3{hand.x + jitter(), hand.y + jitter(), hand.z + jitter()},
+                            Vec3{jitter() * 0.5f, 0.15f + ambientParticles.random01() * 0.3f,
+                                 jitter() * 0.5f},
+                            vex ? 0.7f : 0.55f, vex ? 0.7f : 0.3f, vex ? 0.85f : 0.6f,
+                            0.22f + ambientParticles.random01() * 0.1f,
+                            0.6f + ambientParticles.random01() * 0.6f, -0.05f);
+                    }
+                }
+            }
             for (const IllagerMagic::Hit& hit : illagerMagic.update(deltaTime, world, entityManager,
                                                                     player.position(), fangSound)) {
                 hurtPlayerFrom(hit.source, hit.damage);
@@ -13484,71 +13529,6 @@ int main() {
         leftMouseWasDown = leftMouseDown;
         rightMouseWasDown = rightMouseDown;
 
-        const auto spawnPoint = [&]() {
-            return Vec3{static_cast<float>(target.placement.x) + 0.5f,
-                        static_cast<float>(target.placement.y),
-                        static_cast<float>(target.placement.z) + 0.5f};
-        };
-        // VILLAGER: F9 puts a plains villager where the crosshair points.
-        {
-            static bool spawnVillagerKeyWasDown = false;
-            const bool spawnVillagerKeyDown = glfwGetKey(window, GLFW_KEY_F9) == GLFW_PRESS;
-            if (spawnVillagerKeyDown && !spawnVillagerKeyWasDown && hasTarget && !inventoryOpen &&
-                !craftingOpen && !signEditorOpen) {
-                const bool spawnFarmer =
-                    glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS ||
-                    glfwGetKey(window, GLFW_KEY_RIGHT_SHIFT) == GLFW_PRESS; // Shift+F2: a farmer
-                entityManager.spawn(
-                    std::make_unique<Villager>(spawnPoint(), false,
-                                               spawnFarmer ? VillagerModel::Profession::Farmer
-                                                           : VillagerModel::Profession::None));
-            }
-            spawnVillagerKeyWasDown = spawnVillagerKeyDown;
-        }
-        // REDSTONE_WITCH: the frog key spawns a witch ahead of the camera (REDSTONE_WITCH_KEY)
-        {
-            static bool spawnWitchKeyWasDown = false;
-            const bool spawnWitchKeyDown = glfwGetKey(window, GLFW_KEY_MINUS) == GLFW_PRESS;
-            if (spawnWitchKeyDown && !spawnWitchKeyWasDown && !inventoryOpen && !craftingOpen &&
-                !signEditorOpen) {
-                const Vec3 camFwd = camera.forward();
-                entityManager.spawn(std::make_unique<Witch>(
-                    Vec3{camera.position.x + camFwd.x * 5.0f, player.position().y + 1.0f,
-                         camera.position.z + camFwd.z * 5.0f}));
-            }
-            spawnWitchKeyWasDown = spawnWitchKeyDown;
-        }
-        // REDSTONE_PHANTOM_KEY2: F12 spawns a phantom above and ahead of the camera
-        // (no block target needed).
-        {
-            static bool spawnPhantomKeyWasDown = false;
-            const bool spawnPhantomKeyDown =
-                glfwGetKey(window, GLFW_KEY_F12) == GLFW_PRESS &&
-                glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) != GLFW_PRESS &&
-                glfwGetKey(window, GLFW_KEY_RIGHT_SHIFT) !=
-                    GLFW_PRESS; // STRUCTURE_TELEPORT: Shift+F12
-            if (spawnPhantomKeyDown && !spawnPhantomKeyWasDown && !inventoryOpen && !craftingOpen &&
-                !signEditorOpen) {
-                const Vec3 camFwd = camera.forward();
-                Vec3 phantomPoint{camera.position.x + camFwd.x * 6.0f, camera.position.y + 6.0f,
-                                  camera.position.z + camFwd.z * 6.0f};
-                entityManager.spawn(std::make_unique<Phantom>(phantomPoint));
-                std::cout << "Phantom spawned at " << phantomPoint.x << ' ' << phantomPoint.y << ' '
-                          << phantomPoint.z << std::endl;
-            }
-            spawnPhantomKeyWasDown = spawnPhantomKeyDown;
-        }
-        // REDSTONE_ENDERMAN: F1 puts an enderman where you look
-        // (REDSTONE_ENDERMAN_BLOCKS).
-        {
-            static bool spawnEndermanKeyWasDown = false;
-            const bool spawnEndermanKeyDown = glfwGetKey(window, GLFW_KEY_F1) == GLFW_PRESS;
-            if (spawnEndermanKeyDown && !spawnEndermanKeyWasDown && hasTarget && !inventoryOpen &&
-                !craftingOpen && !signEditorOpen) {
-                entityManager.spawn(std::make_unique<Enderman>(spawnPoint()));
-            }
-            spawnEndermanKeyWasDown = spawnEndermanKeyDown;
-        }
         // SIT: T sits on the ground; a move key, jumping, falling or water stands
         // you up.
         {
@@ -13570,23 +13550,6 @@ int main() {
             }
             sitKeyWasDown = sitKeyDown;
         }
-        // TEST: F spawns a pufferfish 2.5 blocks in front of the player (it needs
-        // water). (In the other main.cpp this key was X, which is also the slime
-        // key: moved to F.)
-        static bool spawnPufferfishKeyWasDown = false;
-        const bool spawnPufferfishKeyDown = glfwGetKey(window, GLFW_KEY_F) == GLFW_PRESS;
-        if (spawnPufferfishKeyDown && !spawnPufferfishKeyWasDown && !inventoryOpen &&
-            !craftingOpen && !signEditorOpen) {
-            const Vec3 f = camera.forward();
-            const float length = std::sqrt(f.x * f.x + f.z * f.z);
-            const float fx = length > 0.001f ? f.x / length : 1.0f;
-            const float fz = length > 0.001f ? f.z / length : 0.0f;
-            const Vec3 feet = player.position();
-            entityManager.spawn(
-                std::make_unique<Fish>(Vec3{feet.x + fx * 2.5f, feet.y + 0.5f, feet.z + fz * 2.5f},
-                                       FishModel::Variant::Pufferfish));
-        }
-        spawnPufferfishKeyWasDown = spawnPufferfishKeyDown;
         // TEST (remove later): B gives a saddle, pufferfish and raw cod for the
         // nautilus.
         static bool giveFishKeyWasDown = false;
@@ -13598,157 +13561,9 @@ int main() {
             inventory.add(CraftItem::RawCod, 4);
         }
         giveFishKeyWasDown = giveFishKeyDown;
-        // TURTLE: 0 puts a turtle 2.5 blocks in front of the player (Left Shift:
-        // baby).
-        {
-            static bool spawnTurtleKeyWasDown = false;
-            const bool spawnTurtleKeyDown = glfwGetKey(window, GLFW_KEY_0) == GLFW_PRESS;
-            if (spawnTurtleKeyDown && !spawnTurtleKeyWasDown && !inventoryOpen && !craftingOpen &&
-                !signEditorOpen) {
-                const Vec3 f = camera.forward();
-                const float length = std::sqrt(f.x * f.x + f.z * f.z);
-                const float fx = length > 0.001f ? f.x / length : 1.0f;
-                const float fz = length > 0.001f ? f.z / length : 0.0f;
-                const Vec3 feet = player.position();
-                const bool babyTurtle = glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS;
-                entityManager.spawn(std::make_unique<Turtle>(
-                    Vec3{feet.x + fx * 2.5f, feet.y + 0.5f, feet.z + fz * 2.5f}, babyTurtle));
-            }
-            spawnTurtleKeyWasDown = spawnTurtleKeyDown;
-        }
-        // PARROT_SPAWN_KEY: gives the parrots the player's camera yaw and sneak key every frame.
-        // The key puts a parrot 2.5 blocks in front of the player; every press picks the next
-        // colour (red-blue, blue, green, yellow-blue, grey).
-        {
-            Parrot::playerYaw = camera.yaw;
-            Parrot::playerSneaking = player.isSneaking();
-            static bool spawnParrotKeyWasDown = false;
-            static int nextParrotVariant = 0;
-            const bool spawnParrotKeyDown = glfwGetKey(window, GLFW_KEY_APOSTROPHE) == GLFW_PRESS;
-            if (spawnParrotKeyDown && !spawnParrotKeyWasDown && !inventoryOpen && !craftingOpen &&
-                !signEditorOpen) {
-                const Vec3 f = camera.forward();
-                const float length = std::sqrt(f.x * f.x + f.z * f.z);
-                const float fx = length > 0.001f ? f.x / length : 1.0f;
-                const float fz = length > 0.001f ? f.z / length : 0.0f;
-                const Vec3 feet = player.position();
-                entityManager.spawn(std::make_unique<Parrot>(
-                    Vec3{feet.x + fx * 2.5f, feet.y + 1.5f, feet.z + fz * 2.5f},
-                    static_cast<Parrot::Variant>(nextParrotVariant)));
-                nextParrotVariant =
-                    (nextParrotVariant + 1) % static_cast<int>(Parrot::Variant::Count);
-            }
-            spawnParrotKeyWasDown = spawnParrotKeyDown;
-        }
-        // OCELOT_SPAWN_KEY: this key puts an ocelot 2.5 blocks in front of the player
-        // (hold Left Shift for a cub).
-        {
-            static bool spawnOcelotKeyWasDown = false;
-            const bool spawnOcelotKeyDown = glfwGetKey(window, GLFW_KEY_EQUAL) == GLFW_PRESS;
-            if (spawnOcelotKeyDown && !spawnOcelotKeyWasDown && !inventoryOpen && !craftingOpen &&
-                !signEditorOpen) {
-                const Vec3 f = camera.forward();
-                const float length = std::sqrt(f.x * f.x + f.z * f.z);
-                const float fx = length > 0.001f ? f.x / length : 1.0f;
-                const float fz = length > 0.001f ? f.z / length : 0.0f;
-                const Vec3 feet = player.position();
-                const bool babyOcelot = glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS;
-                entityManager.spawn(std::make_unique<Ocelot>(
-                    Vec3{feet.x + fx * 2.5f, feet.y + 0.5f, feet.z + fz * 2.5f}, babyOcelot));
-            }
-            spawnOcelotKeyWasDown = spawnOcelotKeyDown;
-        }
-        // PANDA_SPAWN_KEY: this key puts a panda 2.5 blocks in front of the player. Every press
-        // picks the next personality (normal, lazy, worried, playful, brown, weak,
-        // aggressive); hold Left Shift for a cub.
-        {
-            static bool spawnPandaKeyWasDown = false;
-            static int nextPandaVariant = 0;
-            const bool spawnPandaKeyDown = glfwGetKey(window, GLFW_KEY_Z) == GLFW_PRESS;
-            if (spawnPandaKeyDown && !spawnPandaKeyWasDown && !inventoryOpen && !craftingOpen &&
-                !signEditorOpen) {
-                const Vec3 f = camera.forward();
-                const float length = std::sqrt(f.x * f.x + f.z * f.z);
-                const float fx = length > 0.001f ? f.x / length : 1.0f;
-                const float fz = length > 0.001f ? f.z / length : 0.0f;
-                const Vec3 feet = player.position();
-                const bool babyPanda = glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS;
-                entityManager.spawn(std::make_unique<Panda>(
-                    Vec3{feet.x + fx * 2.5f, feet.y + 0.5f, feet.z + fz * 2.5f}, babyPanda,
-                    static_cast<Panda::Variant>(nextPandaVariant)));
-                nextPandaVariant = (nextPandaVariant + 1) % static_cast<int>(Panda::Variant::Count);
-            }
-            spawnPandaKeyWasDown = spawnPandaKeyDown;
-        }
-        // AXOLOTL: F11 puts an axolotl 2.5 blocks in front of the player. Every
-        // press picks the next variant (lucy, wild, gold, cyan, blue); Left Shift:
-        // baby. It needs water.
-        {
-            static bool spawnAxolotlKeyWasDown = false;
-            static int nextAxolotlVariant = 0;
-            const bool spawnAxolotlKeyDown =
-                glfwGetKey(window, GLFW_KEY_F11) == GLFW_PRESS &&
-                glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) != GLFW_PRESS &&
-                glfwGetKey(window, GLFW_KEY_RIGHT_SHIFT) !=
-                    GLFW_PRESS; // STRUCTURE_TELEPORT: Shift+F11
-            if (spawnAxolotlKeyDown && !spawnAxolotlKeyWasDown && !inventoryOpen && !craftingOpen &&
-                !signEditorOpen) {
-                const Vec3 f = camera.forward();
-                const float length = std::sqrt(f.x * f.x + f.z * f.z);
-                const float fx = length > 0.001f ? f.x / length : 1.0f;
-                const float fz = length > 0.001f ? f.z / length : 0.0f;
-                const Vec3 feet = player.position();
-                const bool babyAxolotl = glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS;
-                entityManager.spawn(std::make_unique<Axolotl>(
-                    Vec3{feet.x + fx * 2.5f, feet.y + 0.5f, feet.z + fz * 2.5f},
-                    static_cast<AxolotlModel::Variant>(nextAxolotlVariant), babyAxolotl));
-                nextAxolotlVariant = (nextAxolotlVariant + 1) % AxolotlModel::VariantCount;
-            }
-            spawnAxolotlKeyWasDown = spawnAxolotlKeyDown;
-        }
-        // GLOW_SQUID: F10 puts a glow squid 2.5 blocks in front of the player (Left
-        // Shift: baby). It needs water.
-        {
-            static bool spawnGlowSquidKeyWasDown = false;
-            const bool spawnGlowSquidKeyDown =
-                glfwGetKey(window, GLFW_KEY_F10) == GLFW_PRESS &&
-                glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) != GLFW_PRESS &&
-                glfwGetKey(window, GLFW_KEY_RIGHT_SHIFT) != GLFW_PRESS;
-            if (spawnGlowSquidKeyDown && !spawnGlowSquidKeyWasDown && !inventoryOpen &&
-                !craftingOpen && !signEditorOpen) {
-                const Vec3 f = camera.forward();
-                const float length = std::sqrt(f.x * f.x + f.z * f.z);
-                const float fx = length > 0.001f ? f.x / length : 1.0f;
-                const float fz = length > 0.001f ? f.z / length : 0.0f;
-                const Vec3 feet = player.position();
-                const bool babyGlowSquid = glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS;
-                entityManager.spawn(std::make_unique<Squid>(
-                    Vec3{feet.x + fx * 2.5f, feet.y + 0.5f, feet.z + fz * 2.5f}, babyGlowSquid,
-                    true));
-            }
-            spawnGlowSquidKeyWasDown = spawnGlowSquidKeyDown;
-        }
-        // SLIME_FROG: quick previews, the mob appears 2.5 blocks in front of the
-        // player. frog key = witch   X = large slime (Shift medium,
-        // Ctrl small)
-        static bool spawnSlimeKeyWasDown = false;
-        const bool frogSlimeShift = glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS;
-        const bool frogSlimeControl = glfwGetKey(window, GLFW_KEY_LEFT_CONTROL) == GLFW_PRESS;
-        const auto frogSlimeSpot = [&]() {
-            const Vec3 f = camera.forward();
-            const float length = std::sqrt(f.x * f.x + f.z * f.z);
-            const float fx = length > 0.001f ? f.x / length : 1.0f;
-            const float fz = length > 0.001f ? f.z / length : 0.0f;
-            const Vec3 feet = player.position();
-            return Vec3{feet.x + fx * 2.5f, feet.y + 0.5f, feet.z + fz * 2.5f};
-        };
-        const bool spawnSlimeKeyDown = glfwGetKey(window, GLFW_KEY_X) == GLFW_PRESS;
-        if (spawnSlimeKeyDown && !spawnSlimeKeyWasDown && !inventoryOpen && !craftingOpen &&
-            !signEditorOpen) {
-            entityManager.spawn(std::make_unique<Slime>(
-                frogSlimeSpot(), frogSlimeShift ? 2 : (frogSlimeControl ? 1 : 4)));
-        }
-        spawnSlimeKeyWasDown = spawnSlimeKeyDown;
+        // The parrots need the camera yaw and the sneak key every frame.
+        Parrot::playerYaw = camera.yaw;
+        Parrot::playerSneaking = player.isSneaking();
         // BREEDING: . (period) = every adult breedable animal within 12 blocks
         // falls in love.   // KEY_FIX
         static bool breedKeyWasDown = false;
@@ -13764,136 +13579,45 @@ int main() {
             }
         }
         breedKeyWasDown = breedKeyDown;
-        static bool spawnGoatKeyWasDown = false;
-        const bool spawnGoatKeyDown = glfwGetKey(window, GLFW_KEY_U) == GLFW_PRESS;
-        if (spawnGoatKeyDown && !spawnGoatKeyWasDown && !inventoryOpen && !craftingOpen &&
-            !signEditorOpen) {
-            // The goat appears 2.5 blocks in front of the player.
-            const Vec3 f = camera.forward();
-            const float length = std::sqrt(f.x * f.x + f.z * f.z);
-            const float fx = length > 0.001f ? f.x / length : 1.0f;
-            const float fz = length > 0.001f ? f.z / length : 0.0f;
-            const Vec3 feet = player.position();
-            const bool babyGoat = glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS;
-            entityManager.spawn(std::make_unique<Goat>(
-                Vec3{feet.x + fx * 2.5f, feet.y + 0.5f, feet.z + fz * 2.5f}, babyGoat));
+        // RAID_PREVIEW: U pillager, I vindicator, N evoker, K ravager, H witch.
+        // The mob appears 5 blocks in front of the player.
+        {
+            static std::array<bool, 5> wasDown{};
+            constexpr int previewKeys[5] = {GLFW_KEY_U, GLFW_KEY_I, GLFW_KEY_N, GLFW_KEY_K,
+                                            GLFW_KEY_H};
+            for (std::size_t i = 0; i < wasDown.size(); ++i) {
+                const bool down = glfwGetKey(window, previewKeys[i]) == GLFW_PRESS;
+                if (down && !wasDown[i] && !inventoryOpen && !craftingOpen && !chestOpen &&
+                    !signEditorOpen) {
+                    const Vec3 f = camera.forward();
+                    const float length = std::sqrt(f.x * f.x + f.z * f.z);
+                    const float fx = length > 0.001f ? f.x / length : 1.0f;
+                    const float fz = length > 0.001f ? f.z / length : 0.0f;
+                    const Vec3 at = player.position();
+                    const Vec3 feet{at.x + fx * 5.0f, at.y + 0.5f, at.z + fz * 5.0f};
+                    std::unique_ptr<Entity> mob;
+                    switch (i) {
+                    case 0: // U: Pillager
+                        mob = std::make_unique<Pillager>(feet);
+                        break;
+                    case 1: // I: Vindicator
+                        mob = std::make_unique<Pillager>(feet, true);
+                        break;
+                    case 2: // N: Evoker
+                        mob = std::make_unique<Pillager>(feet, false, true);
+                        break;
+                    case 3: // K: Ravager
+                        mob = std::make_unique<Ravager>(feet);
+                        break;
+                    default: // H: Witch
+                        mob = std::make_unique<Witch>(feet);
+                        break;
+                    }
+                    entityManager.spawn(std::move(mob));
+                }
+                wasDown[i] = down;
+            }
         }
-        spawnGoatKeyWasDown = spawnGoatKeyDown;
-        // MOO_SPAWN_KEY: B spawns a red Mooshroom 2.5 blocks in front of the
-        // player, Y a brown one (hold Left Shift for a baby), like the nautilus (V)
-        // and goat (U) keys.
-        static bool spawnMooshroomKeyWasDown = false;
-        static bool spawnBrownMooshroomKeyWasDown = false;
-        const bool spawnMooshroomKeyDown = glfwGetKey(window, GLFW_KEY_R) == GLFW_PRESS;
-        const bool spawnBrownMooshroomKeyDown =
-            glfwGetKey(window, GLFW_KEY_COMMA) == GLFW_PRESS; // KEY_FIX
-        if (((spawnMooshroomKeyDown && !spawnMooshroomKeyWasDown) ||
-             (spawnBrownMooshroomKeyDown && !spawnBrownMooshroomKeyWasDown)) &&
-            !inventoryOpen && !craftingOpen && !signEditorOpen) {
-            const Vec3 f = camera.forward();
-            const float length = std::sqrt(f.x * f.x + f.z * f.z);
-            const float fx = length > 0.001f ? f.x / length : 1.0f;
-            const float fz = length > 0.001f ? f.z / length : 0.0f;
-            const Vec3 feet = player.position();
-            const bool babyMooshroom = glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS;
-            entityManager.spawn(
-                std::make_unique<Cow>(Vec3{feet.x + fx * 2.5f, feet.y + 0.5f, feet.z + fz * 2.5f},
-                                      spawnBrownMooshroomKeyDown ? CowModel::Variant::MooshroomBrown
-                                                                 : CowModel::Variant::MooshroomRed,
-                                      babyMooshroom));
-        }
-        spawnMooshroomKeyWasDown = spawnMooshroomKeyDown;
-        spawnBrownMooshroomKeyWasDown = spawnBrownMooshroomKeyDown;
-        // DOLPHIN: K puts a dolphin 2.5 blocks in front of the player (Left Shift:
-        // baby). It needs water.
-        static bool spawnDolphinKeyWasDown = false;
-        const bool spawnDolphinKeyDown = glfwGetKey(window, GLFW_KEY_K) == GLFW_PRESS;
-        if (spawnDolphinKeyDown && !spawnDolphinKeyWasDown && !inventoryOpen && !craftingOpen &&
-            !signEditorOpen) {
-            const Vec3 f = camera.forward();
-            const float length = std::sqrt(f.x * f.x + f.z * f.z);
-            const float fx = length > 0.001f ? f.x / length : 1.0f;
-            const float fz = length > 0.001f ? f.z / length : 0.0f;
-            const Vec3 feet = player.position();
-            const bool babyDolphin = glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS;
-            entityManager.spawn(std::make_unique<Dolphin>(
-                Vec3{feet.x + fx * 2.5f, feet.y + 0.5f, feet.z + fz * 2.5f}, babyDolphin));
-        }
-        spawnDolphinKeyWasDown = spawnDolphinKeyDown;
-        static bool spawnChickenKeyWasDown = false;
-        const bool spawnChickenKeyDown = glfwGetKey(window, GLFW_KEY_H) == GLFW_PRESS;
-        if (spawnChickenKeyDown && !spawnChickenKeyWasDown && hasTarget && !inventoryOpen &&
-            !craftingOpen && !signEditorOpen) {
-            entityManager.spawn(std::make_unique<Chicken>(spawnPoint(), false));
-        }
-        spawnChickenKeyWasDown = spawnChickenKeyDown;
-        // PALE_GARDEN_KEY: the baby chicken key (J) was removed; breed chickens
-        // with the . key. Quick entity previews: aim at a block, then spawn the mob
-        // in the adjacent cell selected by the outline.
-        static bool spawnBeeKeyWasDown = false;
-        const bool spawnBeeKeyDown = glfwGetKey(window, GLFW_KEY_G) == GLFW_PRESS;
-        if (spawnBeeKeyDown && !spawnBeeKeyWasDown && hasTarget && !inventoryOpen &&
-            !craftingOpen && !signEditorOpen) {
-            Vec3 point = spawnPoint();
-            point.y += 1.5f;
-            entityManager.spawn(std::make_unique<Bee>(point));
-        }
-        spawnBeeKeyWasDown = spawnBeeKeyDown;
-        // SILVERFISH: N spawns a silverfish, SEMICOLON an endermite (debug keys).
-        static bool spawnSilverfishKeyWasDown = false;
-        const bool spawnSilverfishKeyDown = glfwGetKey(window, GLFW_KEY_N) == GLFW_PRESS;
-        if (spawnSilverfishKeyDown && !spawnSilverfishKeyWasDown && hasTarget && !inventoryOpen &&
-            !craftingOpen && !signEditorOpen) {
-            entityManager.spawn(std::make_unique<Silverfish>(spawnPoint()));
-        }
-        spawnSilverfishKeyWasDown = spawnSilverfishKeyDown;
-        static bool spawnEndermiteKeyWasDown = false;
-        const bool spawnEndermiteKeyDown = glfwGetKey(window, GLFW_KEY_SEMICOLON) == GLFW_PRESS;
-        if (spawnEndermiteKeyDown && !spawnEndermiteKeyWasDown && hasTarget && !inventoryOpen &&
-            !craftingOpen && !signEditorOpen) {
-            entityManager.spawn(std::make_unique<Endermite>(spawnPoint()));
-        }
-        spawnEndermiteKeyWasDown = spawnEndermiteKeyDown;
-        // SNOWMAN: LEFT_BRACKET spawns a snowman where you aim (debug key).
-        static bool spawnSnowmanKeyWasDown = false;
-        const bool spawnSnowmanKeyDown = glfwGetKey(window, GLFW_KEY_LEFT_BRACKET) == GLFW_PRESS;
-        if (spawnSnowmanKeyDown && !spawnSnowmanKeyWasDown && hasTarget && !inventoryOpen &&
-            !craftingOpen && !signEditorOpen) {
-            entityManager.spawn(std::make_unique<Snowman>(spawnPoint()));
-        }
-        spawnSnowmanKeyWasDown = spawnSnowmanKeyDown;
-        // CAT: I spawns a cat where you aim (debug key).
-        static bool spawnCatKeyWasDown = false;
-        const bool spawnCatKeyDown = glfwGetKey(window, GLFW_KEY_I) == GLFW_PRESS;
-        if (spawnCatKeyDown && !spawnCatKeyWasDown && hasTarget && !inventoryOpen &&
-            !craftingOpen && !signEditorOpen) {
-            entityManager.spawn(std::make_unique<Cat>(spawnPoint(), false, Cat::randomVariant()));
-        }
-        spawnCatKeyWasDown = spawnCatKeyDown;
-        // IRON_GOLEM: V spawns an iron golem where you aim (debug key).
-        static bool spawnIronGolemKeyWasDown = false;
-        const bool spawnIronGolemKeyDown = glfwGetKey(window, GLFW_KEY_V) == GLFW_PRESS;
-        if (spawnIronGolemKeyDown && !spawnIronGolemKeyWasDown && hasTarget && !inventoryOpen &&
-            !craftingOpen && !signEditorOpen) {
-            entityManager.spawn(std::make_unique<IronGolem>(spawnPoint()));
-        }
-        spawnIronGolemKeyWasDown = spawnIronGolemKeyDown;
-        // MULE: F7 spawns a mule where you aim (debug key).
-        static bool spawnMuleKeyWasDown = false;
-        const bool spawnMuleKeyDown = glfwGetKey(window, GLFW_KEY_F7) == GLFW_PRESS;
-        if (spawnMuleKeyDown && !spawnMuleKeyWasDown && hasTarget && !inventoryOpen &&
-            !craftingOpen && !signEditorOpen) {
-            entityManager.spawn(std::make_unique<Pillager>(spawnPoint())); // PILLAGER
-        }
-        spawnMuleKeyWasDown = spawnMuleKeyDown;
-        // CAVE_SPIDER: F6 spawns a cave spider where you aim (debug key).
-        static bool spawnCaveSpiderKeyWasDown = false;
-        const bool spawnCaveSpiderKeyDown = glfwGetKey(window, GLFW_KEY_F6) == GLFW_PRESS;
-        if (spawnCaveSpiderKeyDown && !spawnCaveSpiderKeyWasDown && hasTarget && !inventoryOpen &&
-            !craftingOpen && !signEditorOpen) {
-            entityManager.spawn(std::make_unique<Spider>(spawnPoint(), true));
-        }
-        spawnCaveSpiderKeyWasDown = spawnCaveSpiderKeyDown;
 
         int width = 0;
         int height = 0;
@@ -14925,6 +14649,9 @@ int main() {
     outline.clear();
     signRenderer.clear(); // WOOD_SIGN_TEXT
     storeVehicles();
+    if (!raid.save(worldDirectory)) { // RAID_SAVE
+        std::cerr << "Could not save the raid\n";
+    }
     if (!saveTime(worldDirectory, dayNight)) { // TIME-SAVE
         std::cerr << "Could not save the time of day\n";
     }

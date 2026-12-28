@@ -186,17 +186,23 @@ std::unique_ptr<SkinModel> makeVindicatorModel() {
     if (!buildSkinWithVoxels(voxels, image, skinPath))
         return nullptr;
     std::vector<ModelPart> parts = pillagerParts(nullptr);
+    // AXE_POSE: the unused CrossbowTurn node becomes the grip in the right hand. It is
+    // pitched 45 degrees (drawVindicator), so the icon's diagonal handle points forward.
+    parts[PillagerModel::CrossbowTurn] = {
+        {-6.0f, 13.0f, 0.0f}, {-0.5f, -0.5f, -0.5f}, {0.5f, 0.5f, 0.5f}, 0, 0, -0.5f,
+        false, 1.0f, PillagerModel::RightArm};
     for (std::size_t i = 0; i < voxels.size(); ++i) {
         // the handle's end (near the icon's bottom left) sits in the hand
         const float forward = static_cast<float>(voxels[i].column) - 4.0f;
         const float up = 11.0f - static_cast<float>(voxels[i].row);
-        ModelPart cube = {{-6.0f, 13.0f + up * CrossbowPixel, forward * CrossbowPixel},
+        // mirrored along the handle (forward and up swapped): the blade leads the chop
+        ModelPart cube = {{-6.0f, 13.0f + forward * CrossbowPixel, up * CrossbowPixel},
                           {-0.5f, -0.5f, -0.5f},
                           {0.5f, 0.5f, 0.5f},
                           static_cast<int>(i % VoxelsPerRow) * 4,
                           VoxelFirstV + static_cast<int>(i / VoxelsPerRow) * 2};
         cube.inflate = -VoxelGap;
-        cube.parent = PillagerModel::RightArm;
+        cube.parent = PillagerModel::CrossbowTurn;
         parts.push_back(cube);
     }
     auto model = std::make_unique<SkinModel>(image, parts, PixelScale);

@@ -9,14 +9,17 @@
 
 #include <algorithm>
 #include <cmath>
+#include <fstream>
 #include <memory>
 
 namespace {
-constexpr int Pillagers[Raid::WaveCount] = {4, 4, 5, 6};
-constexpr int Witches[Raid::WaveCount] = {0, 1, 1, 2};
-constexpr int Vindicators[Raid::WaveCount] = {0, 1, 2, 3};
-constexpr int Ravagers[Raid::WaveCount] = {0, 0, 1, 1};
-constexpr int Evokers[Raid::WaveCount] = {0, 0, 1, 1};
+// Minecraft Java's base raiders for waves 1..7
+constexpr int Pillagers[Raid::MaxWaves] = {4, 3, 3, 4, 4, 4, 2};
+constexpr int Witches[Raid::MaxWaves] = {0, 0, 0, 3, 0, 0, 1};
+constexpr int Vindicators[Raid::MaxWaves] = {0, 2, 0, 1, 4, 2, 5};
+constexpr int Ravagers[Raid::MaxWaves] = {0, 0, 1, 0, 1, 0, 2};
+constexpr int Evokers[Raid::MaxWaves] = {0, 0, 0, 0, 1, 1, 2};
+constexpr int WavesFor[3] = {3, 5, 7};
 
 float flatDistance(Vec3 a, Vec3 b) {
     return std::hypot(a.x - b.x, a.z - b.z);
@@ -28,6 +31,7 @@ Raid::Events Raid::update(float deltaTime, World& world, EntityManager& entities
     Events events;
     badOmen = std::max(0.0f, badOmen - deltaTime);
     hero = std::max(0.0f, hero - deltaTime);
+    resultSeconds = std::max(0.0f, resultSeconds - deltaTime);
 
     Vec3 villagers{};
     int villagerCount = 0;
@@ -60,6 +64,7 @@ Raid::Events Raid::update(float deltaTime, World& world, EntityManager& entities
         center = {villagers.x * share, villagers.y * share, villagers.z * share};
         badOmen = 0.0f;
         running = true;
+        totalWaves = WavesFor[difficulty];
         wave = 0;
         waveSize = 0;
         waveDelay = 5.0f;
@@ -69,16 +74,29 @@ Raid::Events Raid::update(float deltaTime, World& world, EntityManager& entities
         return events;
     }
 
+    // just loaded: wait for the villagers before judging the raid
+    if (resumeSeconds > 0.0f) {
+        resumeSeconds = villagerCount > 0 ? 0.0f : resumeSeconds - deltaTime;
+        if (resumeSeconds > 0.0f)
+            return events;
+    }
+
     // the raid is lost when no villager is left, or the player stays away for a minute
     awaySeconds = flatDistance(playerPosition, center) > 96.0f ? awaySeconds + deltaTime : 0.0f;
     if (villagerCount == 0 || awaySeconds > 60.0f) {
+        events.defeat = true;
+        lastWon = false;
+        resultSeconds = 6.0f;
         stop(entities);
         return events;
     }
 
     if (waveSize == 0 || alive == 0) { // between two waves
-        if (wave >= WaveCount) {
+        if (wave >= totalWaves) {
             hero = HeroSeconds;
+            events.victory = true;
+            lastWon = true;
+            resultSeconds = 6.0f;
             stop(entities);
             return events;
         }
@@ -132,6 +150,44 @@ Raid::Events Raid::update(float deltaTime, World& world, EntityManager& entities
         }
     }
     return events;
+}
+
+bool Raid::save(const std::filesystem::path& directory) const {
+    std::error_code code;
+    std::filesystem::create_directories(directory, code);
+    std::ofstream file(directory / "raid.txt", std::ios::trunc);
+    file.precision(9);
+    // the raiders themselves are not saved, so a wave still being fought is not counted
+    const int finished = running && waveSize > 0 ? wave - 1 : wave;
+    file << badOmen << ' ' << hero << ' ' << running << ' ' << finished << ' ' << center.x << ' '
+         << center.y << ' ' << center.z << ' ' << difficulty << ' ' << totalWaves << '\n';
+    return static_cast<bool>(file.flush());
+}
+
+void Raid::load(const std::filesystem::path& directory) {
+    std::ifstream file(directory / "raid.txt");
+    float omen = 0.0f;
+    float heroLeft = 0.0f;
+    bool wasRunning = false;
+    int finished = 0;
+    Vec3 at{};
+    if (!(file >> omen >> heroLeft >> wasRunning >> finished >> at.x >> at.y >> at.z))
+        return; // no file yet, or a damaged one
+    int level = 1;
+    int total = 4; // a file from before this change: that raid had 4 waves
+    if (file >> level >> total) {
+        difficulty = std::clamp(level, 0, 2);
+    }
+    totalWaves = std::clamp(total, 1, MaxWaves);
+    badOmen = std::clamp(omen, 0.0f, BadOmenSeconds);
+    hero = std::clamp(heroLeft, 0.0f, HeroSeconds);
+    running = wasRunning;
+    wave = std::clamp(finished, 0, totalWaves);
+    center = at;
+    waveSize = 0;
+    waveDelay = 0.0f;
+    progressValue = 0.0f;
+    resumeSeconds = running ? 30.0f : 0.0f;
 }
 
 int Raid::spawnWave(World& world, EntityManager& entities) {

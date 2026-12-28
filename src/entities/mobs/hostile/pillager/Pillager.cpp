@@ -287,6 +287,12 @@ void Pillager::afterPhysics(float deltaTime) {
     animTime += deltaTime;
     attackSwing = std::max(0.0f, attackSwing - 3.0f * deltaTime);
     castPose = std::max(0.0f, castPose - deltaTime);
+    // EVOKER_ANIM: release the spell after 1 s of wind-up, ease the arms up and down.
+    if (spellPending && castPose <= 1.0f) {
+        (castingVex ? vexSpell : fangSpell) = true;
+        spellPending = false;
+    }
+    castBlend += ((castPose > 0.0f ? 1.0f : 0.0f) - castBlend) * std::min(1.0f, 7.0f * deltaTime);
     // CROSSBOW_ANIM: ease into the loading pose when the charge starts and out when it ends.
     chargePose += ((crossbowChargeTicks > 0 ? 1.0f : 0.0f) - chargePose) *
                   std::min(1.0f, 12.0f * deltaTime);
@@ -313,8 +319,9 @@ void Pillager::drawVindicator(GLuint shaderProgram) const {
     angles[PillagerModel::LeftLeg] = -swing;
     // hunting: the axe is raised, and chops on each hit
     const bool hunting = !dying && hasTarget();
-    angles[PillagerModel::RightArm] = hunting ? -130.0f + 90.0f * attackSwing : -swing * 0.6f;
+    angles[PillagerModel::RightArm] = hunting ? -148.0f + 108.0f * attackSwing : -swing * 0.6f;
     angles[PillagerModel::LeftArm] = hunting ? -20.0f : swing * 0.6f;
+    angles[PillagerModel::CrossbowTurn] = 45.0f; // AXE_POSE
     angles[PillagerModel::Head] = dying ? 0.0f : modelHeadPitch();
     yawAngles[PillagerModel::Head] = dying ? 0.0f : relativeHeadYaw();
     const float progress = deathProgress();
@@ -334,17 +341,23 @@ void Pillager::draw(GLuint shaderProgram) const {
         const float swing = std::sin(walkPhase) * 45.0f * (dying ? 0.0f : walkBlend);
         angles[PillagerModel::RightLeg] = swing;
         angles[PillagerModel::LeftLeg] = -swing;
-        const bool casting = !dying && castPose > 0.0f;
-        angles[PillagerModel::RightArm] = casting ? -150.0f + std::sin(animTime * 12.0f) * 15.0f
-                                                  : -swing * 0.6f;
-        angles[PillagerModel::LeftArm] = casting ? -150.0f - std::sin(animTime * 12.0f) * 15.0f
-                                                 : swing * 0.6f;
-        angles[PillagerModel::Head] = dying ? 0.0f : modelHeadPitch();
+        // EVOKER_ANIM: arms spread up and out, hands drawing small circles.
+        std::array<float, PillagerModel::PartCount> rollAngles{};
+        const float cast = dying ? 0.0f : castBlend;
+        const float wave = std::sin(animTime * 13.0f);
+        const float circle = std::cos(animTime * 13.0f);
+        const float walkArm = swing * 0.6f * (1.0f - cast);
+        angles[PillagerModel::RightArm] = -walkArm + cast * 20.0f * circle;
+        angles[PillagerModel::LeftArm] = walkArm - cast * 20.0f * circle;
+        rollAngles[PillagerModel::RightArm] = -cast * (125.0f + 12.0f * wave);
+        rollAngles[PillagerModel::LeftArm] = cast * (125.0f + 12.0f * wave);
+        angles[PillagerModel::Head] = dying ? 0.0f : modelHeadPitch() - 8.0f * cast;
         yawAngles[PillagerModel::Head] = dying ? 0.0f : relativeHeadYaw();
         const float fallen = deathProgress();
         robe->draw(shaderProgram, position, yaw, angles.data(), angles.size(),
                    dying ? 0.3f + 0.7f * (1.0f - fallen) : hurtTimer / Entity::HurtDuration,
-                   -90.0f * std::sqrt(std::min(1.0f, fallen * 1.6f)), yawAngles.data(), nullptr);
+                   -90.0f * std::sqrt(std::min(1.0f, fallen * 1.6f)), yawAngles.data(),
+                   rollAngles.data());
         return;
     }
     if (vindicator) {

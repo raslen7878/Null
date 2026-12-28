@@ -18,4 +18,6 @@ class RaidHud {
     unsigned int barFill{0};
     unsigned int omenIcon{0};
     unsigned int heroIcon{0};
+    unsigned int victoryText{0};
+    unsigned int defeatText{0};
 };
