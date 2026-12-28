@@ -1,4 +1,5 @@
 #include "Crafting.hpp"
+#include "NetheriteUpgrade.hpp"
 #include "BoatTypes.hpp"
 
 #include <algorithm>
@@ -4997,9 +4998,33 @@ bool prepareCraftingRecipe(Inventory& inventory, std::array<ItemStack, 9>& grid,
     return true;
 }
 
+// NETHERITE: one diamond tool / armour piece and one netherite ingot, anywhere in the grid.
+static ItemStack netheriteUpgradeResult(const std::array<ItemStack, 9>& grid, int gridSize) {
+    ItemStack gear{};
+    int ingots = 0;
+    int others = 0;
+    for (int index = 0; index < gridSize * gridSize; ++index) {
+        const ItemStack& stack = grid[static_cast<std::size_t>(index)];
+        if (stack.empty())
+            continue;
+        if (stack.craftItem == CraftItem::NetheriteIngot)
+            ++ingots;
+        else if ((stack.isTool() || stack.isArmor()) && gear.empty())
+            gear = stack;
+        else
+            ++others;
+    }
+    if (ingots != 1 || others != 0 || gear.empty() || !toNetherite(gear))
+        return {};
+    return gear;
+}
+
 ItemStack craftingGridResult(const std::array<ItemStack, 9>& grid, int gridSize) {
     if (gridSize != 2 && gridSize != 3)
         return {};
+
+    if (const ItemStack upgraded = netheriteUpgradeResult(grid, gridSize); !upgraded.empty())
+        return upgraded;
 
     for (std::size_t index = 0; index < craftRecipeCount(); ++index) {
         const CraftRecipeId id = static_cast<CraftRecipeId>(index);
@@ -5029,7 +5054,16 @@ bool craftFromGrid(Inventory& inventory, std::array<ItemStack, 9>& grid, int gri
     std::array<ItemStack, 9> candidateGrid = grid;
 
     int remainder = 0;
-    if (output.isTool()) {
+    if (!netheriteUpgradeResult(grid, gridSize).empty()) {
+        remainder = 1;
+        for (std::size_t slot = 0; slot < Inventory::SlotCount; ++slot) {
+            if (candidateInventory.slot(slot).empty() &&
+                candidateInventory.setSlot(slot, output)) {
+                remainder = 0;
+                break;
+            }
+        }
+    } else if (output.isTool()) {
         remainder = candidateInventory.addTool(output.tool) ? 0 : 1;
     } else if (output.isArmor()) {
         remainder = candidateInventory.addArmor(output.armor) ? 0 : 1;

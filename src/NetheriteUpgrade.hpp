@@ -4,10 +4,8 @@
 #include "Inventory.hpp"
 #include "Tools.hpp"
 
-inline bool upgradeHeldToNetherite(Inventory& inventory) {
-    if (inventory.count(CraftItem::NetheriteIngot) < 1)
-        return false;
-    ItemStack stack = inventory.selectedStack();
+// Turns a diamond tool or armour piece into netherite, keeping enchantments and damage.
+inline bool toNetherite(ItemStack& stack) {
     if (stack.isTool()) {
         const ToolType from = stack.tool;
         ToolType to = ToolType::None;
@@ -40,6 +38,15 @@ inline bool upgradeHeldToNetherite(Inventory& inventory) {
     } else {
         return false;
     }
+    return true;
+}
+
+inline bool upgradeHeldToNetherite(Inventory& inventory) {
+    if (inventory.count(CraftItem::NetheriteIngot) < 1)
+        return false;
+    ItemStack stack = inventory.selectedStack();
+    if (!toNetherite(stack))
+        return false;
     if (!inventory.setSlot(Inventory::MainSlotCount + inventory.selectedHotbar(), stack))
         return false;
     inventory.remove(CraftItem::NetheriteIngot, 1);
