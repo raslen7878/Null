@@ -10759,7 +10759,18 @@ int main() {
             }
         }
         for (const auto& entity : entityManager.entities()) {
-            for (const ItemStack& drop : entity->pendingDrops) {
+            // LOOTING: 0..level extra of each stackable drop of a mob you are killing
+            const ItemStack& lootWeapon = inventory.selectedStack();
+            const int looting =
+                lootWeapon.isTool() && entity.get() == lastHitMob &&
+                        (entity->dying || entity->dead) && glfwGetTime() - lastHitTime < 6.0
+                    ? lootWeapon.extraEnchantments[enchantmentIndex(EnchantmentId::Looting)]
+                    : 0;
+            for (ItemStack drop : entity->pendingDrops) {
+                if (looting > 0 && !drop.isTool() && !drop.isArmor() &&
+                    drop.craftItem != CraftItem::Saddle)
+                    drop.count += static_cast<int>(naturalMobSpawnRandom() %
+                                                   static_cast<unsigned>(looting + 1));
                 if (!droppedItems.spawnCraftStack(
                         drop.craftItem, drop.count,
                         {entity->position.x, entity->position.y + 0.45f, entity->position.z})) {

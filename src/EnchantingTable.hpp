@@ -23,6 +23,7 @@ enum class EnchantingChoice : std::uint8_t {
     Impaling,
     Respiration,
     Thorns,
+    Looting,
     Riptide /* REDSTONE_TRIDENT_RIPTIDE */ /* REDSTONE_TRIDENT_ENCHANTS */ // fall damage / arrows
                                                                            // (Arrow, main.cpp)
 };
@@ -33,7 +34,7 @@ struct EnchantmentEntry {
     EnchantingChoice choice{EnchantingChoice::Efficiency};
     int level{0};
 };
-inline constexpr int MaxOfferEnchantments = 16;
+inline constexpr int MaxOfferEnchantments = 32;
 
 struct EnchantmentOffer {
     int levelCost{0};

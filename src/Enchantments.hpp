@@ -24,13 +24,14 @@ enum class EnchantmentId : std::uint8_t {
     Riptide,        // REDSTONE_TRIDENT_RIPTIDE
     Respiration,
     Thorns,
+    Looting,
     Count
 };
 
 inline constexpr std::size_t EnchantmentCount = static_cast<std::size_t>(EnchantmentId::Count);
 // REDSTONE_TRIDENT_RIPTIDE: save files always hold this many enchantment bytes per item, so adding
 // an enchantment never changes a file layout again (unused bytes are 0).
-inline constexpr std::size_t SavedEnchantmentSlots = 16;
+inline constexpr std::size_t SavedEnchantmentSlots = 32; // LOOTING: saves made with 16 are not supported
 static_assert(EnchantmentCount <= SavedEnchantmentSlots, "raise SavedEnchantmentSlots");
 using EnchantmentLevels = std::array<std::uint8_t, EnchantmentCount>;
 
@@ -39,7 +40,7 @@ inline constexpr std::size_t enchantmentIndex(EnchantmentId id) {
 }
 
 inline constexpr EnchantmentLevels EnchantmentMaximumLevels{
-    {3, 1, 5, 4, 5, 2, 2, 4, 1, 1, 2, 3, 5, 3, 3, 3}}; /* REDSTONE_TRIDENT_ENCHANTS */
+    {3, 1, 5, 4, 5, 2, 2, 4, 1, 1, 2, 3, 5, 3, 3, 3, 3}}; /* REDSTONE_TRIDENT_ENCHANTS */
 
 inline bool validEnchantmentLevels(const EnchantmentLevels& levels) {
     for (std::size_t index = 0; index < levels.size(); ++index) {

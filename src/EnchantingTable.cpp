@@ -44,7 +44,8 @@ constexpr Definition Definitions[] = {
     // REDSTONE_TRIDENT_RIPTIDE: weight 2, cost 17 + 7 per level (to 50)
     {EnchantingChoice::Riptide, 3, 2, 17, 7, 50, 0},
     {EnchantingChoice::Respiration, 3, 2, 10, 10, 40, 10},
-    {EnchantingChoice::Thorns, 3, 1, 10, 20, 60, 20}
+    {EnchantingChoice::Thorns, 3, 1, 10, 20, 60, 20},
+    {EnchantingChoice::Looting, 3, 2, 15, 9, 65, 9}
 };
 
 bool isBook(const ItemStack& item) {
@@ -166,6 +167,7 @@ bool supports(const ItemStack& item, EnchantingChoice choice) {
     case EnchantingChoice::Sharpness:
         return isSword(item) || isAxe(item);
     case EnchantingChoice::Knockback:
+    case EnchantingChoice::Looting:
         return isSword(item);
     case EnchantingChoice::Power:
         return isBow(item);
@@ -229,6 +231,8 @@ int currentLevel(const ItemStack& item, EnchantingChoice choice) {
         return item.extraEnchantments[enchantmentIndex(EnchantmentId::Respiration)];
     case EnchantingChoice::Thorns:
         return item.extraEnchantments[enchantmentIndex(EnchantmentId::Thorns)];
+    case EnchantingChoice::Looting:
+        return item.extraEnchantments[enchantmentIndex(EnchantmentId::Looting)];
     }
     return 0;
 }
@@ -396,6 +400,9 @@ void setEnchantmentLevel(ItemStack& item, const EnchantmentEntry& entry) {
     case EnchantingChoice::Thorns:
         item.extraEnchantments[enchantmentIndex(EnchantmentId::Thorns)] = level;
         break;
+    case EnchantingChoice::Looting:
+        item.extraEnchantments[enchantmentIndex(EnchantmentId::Looting)] = level;
+        break;
     }
 }
 
@@ -498,7 +505,7 @@ bool canReceiveEnchantment(const ItemStack& item, int bit) {
         EnchantingChoice::Protection, EnchantingChoice::Power, EnchantingChoice::FireAspect,
         EnchantingChoice::Knockback, EnchantingChoice::FeatherFalling, EnchantingChoice::Flame,
         EnchantingChoice::Infinity, EnchantingChoice::Punch, EnchantingChoice::Loyalty, EnchantingChoice::Impaling, EnchantingChoice::Riptide, /* REDSTONE_TRIDENT_ENCHANTS */ EnchantingChoice::Respiration, EnchantingChoice::Thorns,
-        EnchantingChoice::Efficiency,
+        EnchantingChoice::Looting, EnchantingChoice::Efficiency,
         EnchantingChoice::Unbreaking};
     constexpr int count = static_cast<int>(sizeof(order) / sizeof(order[0]));
     if (bit >= 0 && bit < count) return supports(item, order[bit]);
