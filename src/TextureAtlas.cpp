@@ -1904,6 +1904,12 @@ GLuint createTexture(const LoadedImage& image) {
         image.rgba.size() < static_cast<std::size_t>(image.width) * image.height * 4) {
         return 0;
     }
+    // TEXTURE_ERROR_FIX: an older error (from drawing code) must not be blamed on this upload
+    for (GLenum stale = glGetError(), n = 0; stale != GL_NO_ERROR && n < 16;
+         stale = glGetError(), ++n) {
+        std::cerr << "Earlier OpenGL error 0x" << std::hex << stale << std::dec
+                  << " (found before uploading a texture)\n";
+    }
     GLuint texture = 0;
     glGenTextures(1, &texture);
     glBindTexture(GL_TEXTURE_2D, texture);
@@ -1918,8 +1924,9 @@ GLuint createTexture(const LoadedImage& image) {
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    if (glGetError() != GL_NO_ERROR) {
-        std::cerr << "OpenGL could not upload a texture\n";
+    if (const GLenum error = glGetError(); error != GL_NO_ERROR) {
+        std::cerr << "OpenGL could not upload a texture: error 0x" << std::hex << error
+                  << std::dec << ", size " << image.width << "x" << image.height << "\n";
         glDeleteTextures(1, &texture);
         return 0;
     }

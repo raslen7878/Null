@@ -1,10 +1,12 @@
 #include "PlayerAvatar.hpp"
 
+#include "TextureAtlas.hpp"
 #include "entities/render/SkinModel.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <fstream>
+#include <iostream>
 #include <utility>
 #include <vector>
 
@@ -48,6 +50,73 @@ int pngHeight(const std::string& path) {
     return (header[20] << 24) | (header[21] << 16) | (header[22] << 8) | header[23];
 }
 
+// ----- ARMOR ------------------------------------------------------------------
+// Texture name of an armour piece (the folder says which layer), or "".
+std::string armorMaterial(ArmorType armor) {
+    if (armor == ArmorType::None)
+        return {};
+    const std::string name = armorDisplayName(armor);
+    for (const char* material : {"Leather", "Chainmail", "Iron", "Gold", "Diamond", "Copper",
+                                 "Netherite", "Turtle"}) {
+        if (name.rfind(material, 0) == 0) {
+            std::string file = material;
+            file[0] = static_cast<char>(file[0] - 'A' + 'a');
+            return file == "turtle" ? "turtle_scute" : file;
+        }
+    }
+    return {};
+}
+
+// slot: 0 helmet, 1 chestplate, 2 leggings, 3 boots. The six parts match the body's, so the
+// same pose moves them; a part the slot does not cover is an empty box.
+std::vector<ModelPart> armorParts(int slot) {
+    const auto box = [](bool used, Vec3 low, Vec3 high, Vec3 pivot, int u, int v, float inflate) {
+        ModelPart part = used ? makePart(low, high, pivot, u, v)
+                              : makePart(point(0, 0, 0), point(0, 0, 0), pivot, 0, 0);
+        part.inflate = used ? inflate : 0.0f;
+        return part;
+    };
+    const bool helmet = slot == 0, chest = slot == 1, legs = slot == 2, boots = slot == 3;
+    const float body = legs ? 0.5f : 1.0f; // leggings sit under the chestplate and boots
+    return {box(helmet, point(-4, 0, -4), point(4, 8, 4), point(0, 24, 0), 0, 0, 1.0f),
+            box(chest || legs, point(-4, 0, -2), point(4, 12, 2), point(0, 12, 0), 16, 16, body),
+            box(chest, point(-3, -10, -2), point(1, 2, 2), point(-5, 22, 0), 40, 16, 1.0f),
+            box(chest, point(-1, -10, -2), point(3, 2, 2), point(5, 22, 0), 40, 16, 1.0f),
+            box(legs || boots, point(-2, -12, -2), point(2, 0, 2), point(-2, 12, 0), 0, 16, body),
+            box(legs || boots, point(-2, -12, -2), point(2, 0, 2), point(2, 12, 0), 0, 16, body)};
+}
+
+std::unique_ptr<SkinModel> makeArmorLayer(int slot, const std::string& material) {
+    const std::string folder = std::string("assets/textures/entity/") +
+                               (slot == 2 ? "humanoid_leggings/" : "humanoid/");
+    LoadedImage image;
+    if (!loadPngRgba(folder + material + ".png", image)) {
+        std::cerr << "Missing armour texture " << folder << material << ".png\n";
+        return nullptr;
+    }
+    if (material == "leather") { // the file is grey: dye it brown, then add the undyed overlay
+        constexpr int brown[3] = {0xA0, 0x65, 0x40};
+        for (std::size_t i = 0; i + 3 < image.rgba.size(); i += 4) {
+            for (std::size_t c = 0; c < 3; ++c)
+                image.rgba[i + c] =
+                    static_cast<unsigned char>(image.rgba[i + c] * brown[c] / 255);
+        }
+        LoadedImage overlay;
+        if (loadPngRgba(folder + "leather_overlay.png", overlay) &&
+            overlay.rgba.size() == image.rgba.size()) {
+            for (std::size_t i = 0; i + 3 < image.rgba.size(); i += 4) {
+                if (overlay.rgba[i + 3] > 127)
+                    std::copy_n(overlay.rgba.begin() + static_cast<std::ptrdiff_t>(i), 4,
+                                image.rgba.begin() + static_cast<std::ptrdiff_t>(i));
+            }
+        }
+    }
+    auto layer = std::make_unique<SkinModel>(image, armorParts(slot), 1.0f / 16.0f);
+    if (!layer->isValid())
+        layer.reset();
+    return layer;
+}
+
 } // namespace
 
 PlayerAvatar::PlayerAvatar() = default;
@@ -75,6 +144,8 @@ bool PlayerAvatar::initialize(const std::string& skinPath) {
 
 void PlayerAvatar::clear() {
     model.reset();
+    wornArmor.fill(nullptr);
+    armorModels.clear();
     yawKnown = false;
     walkSpeed = 0.0f;
     walkPos = 0.0f;
@@ -92,6 +163,26 @@ void PlayerAvatar::clear() {
 
 bool PlayerAvatar::isValid() const {
     return model != nullptr;
+}
+
+void PlayerAvatar::setArmor(const std::array<ItemStack, ArmorSlotCount>& equipped) {
+    for (std::size_t slot = 0; slot < wornArmor.size(); ++slot) {
+        wornArmor[slot] = nullptr;
+        const ItemStack& stack = equipped[slot];
+        if (stack.empty() || !stack.isArmor())
+            continue;
+        const int key = static_cast<int>(stack.armor) * 4 + static_cast<int>(slot);
+        auto found = armorModels.find(key);
+        if (found == armorModels.end()) { // a missing texture is remembered too
+            const std::string material = armorMaterial(stack.armor);
+            found = armorModels
+                        .emplace(key, material.empty()
+                                          ? nullptr
+                                          : makeArmorLayer(static_cast<int>(slot), material))
+                        .first;
+        }
+        wornArmor[slot] = found->second.get();
+    }
 }
 
 void PlayerAvatar::flashHurt() {
@@ -324,4 +415,13 @@ void PlayerAvatar::draw(GLuint program, Vec3 feetPosition) const {
                 90.0f * flip, yawAngles.data(), rollAngles.data(), bodyPitch, Vec3{0.0f, 0.75f, 0.0f},
                 Vec3{0.0f, 0.30f * swimBlend - 0.62f * sitBlend, 0.0f}, Vec3{1.0f, 1.0f, 1.0f},
                 Vec3{1.0f, 0.1f, 0.1f}, partOffsets.data(), &partModels);
+    for (const SkinModel* layer : wornArmor) { // ARMOR: same pose as the body
+        if (layer == nullptr)
+            continue;
+        layer->draw(program, drawFeet, 90.0f - bodyYaw, angles.data(), angles.size(),
+                    (hurtTime > 0.0f || deathTime > 0.0f) ? 1.0f : 0.0f, 90.0f * flip,
+                    yawAngles.data(), rollAngles.data(), bodyPitch, Vec3{0.0f, 0.75f, 0.0f},
+                    Vec3{0.0f, 0.30f * swimBlend - 0.62f * sitBlend, 0.0f},
+                    Vec3{1.0f, 1.0f, 1.0f}, Vec3{1.0f, 0.1f, 0.1f}, partOffsets.data());
+    }
 }

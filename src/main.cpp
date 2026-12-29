@@ -1418,15 +1418,12 @@ int main() {
                           4 - inventory.count(
                                   redstone::redstoneTorchBlock(redstone::TorchMount::Floor, true)));
     }
-    // RAIL_KIT: keep enough of each rail type available to try connections and
-    // redstone.
-    for (const auto& rail : {std::pair<Block, int>{railBlock(RailKind::Normal, 0), 16},
-                             {railBlock(RailKind::Powered, 0), 6},
-                             {railBlock(RailKind::Detector, 0), 6},
-                             {railBlock(RailKind::Activator, 0), 6}}) {
-        const int missing = rail.second - inventory.count(rail.first);
+    // SMITHING_KIT: what a smithing table is made of (2 iron ingots over 4 planks)
+    for (const auto& [item, wanted] : {std::pair{CraftItem::IronIngot, 2},
+                                       std::pair{CraftItem::WoodenPlanks, 4}}) {
+        const int missing = wanted - inventory.count(item);
         if (missing > 0)
-            inventory.add(rail.first, missing);
+            inventory.add(item, missing);
     }
     if (inventory.count(CraftItem::Minecart) < 1)
         inventory.add(CraftItem::Minecart, 10);
@@ -14116,6 +14113,7 @@ if (batKeyDown) std::cerr << "[BAT] G pressed\n";
                                     player.isSeated());
                 if (thirdPerson &&
                     !statusEffects.active(EffectType::Invisibility)) { // INVISIBILITY
+                    playerAvatar.setArmor(inventory.equippedArmorView()); // ARMOR
                     playerAvatar.draw(program, player.position());
                     // ITEM_IN_HAND: the held item in the right hand
                     Mat4 handArmModel;

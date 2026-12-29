@@ -6,9 +6,11 @@
 
 #include <GL/glew.h>
 
+#include "Inventory.hpp"
 #include "Math.hpp"
 
 #include <array>
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -71,10 +73,15 @@ class PlayerAvatar {
         out = partModels[2];
         return true;
     }
+    // ARMOR: helmet, chestplate, leggings, boots (call every frame).
+    void setArmor(const std::array<ItemStack, ArmorSlotCount>& equipped);
     void draw(GLuint program, Vec3 feetPosition) const;
 
   private:
     std::unique_ptr<SkinModel> model;
+    // ARMOR: one layer per slot and material, made the first time it is worn.
+    std::map<int, std::unique_ptr<SkinModel>> armorModels;
+    std::array<const SkinModel*, ArmorSlotCount> wornArmor{};
     bool yawKnown{false};
     float bodyYaw{0.0f};
     float ageTicks{0.0f}; // time in Minecraft ticks (20 per second), drives the idle bob
