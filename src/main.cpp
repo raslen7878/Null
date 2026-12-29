@@ -850,7 +850,7 @@ int main() {
         char* end = nullptr;
         errno = 0;
         const unsigned long long parsed = std::strtoull(configuredSeed, &end, 10);
-        if (configuredSeed[0] != '-' && errno != ERANGE && end != configuredSeed && *end == '\0') {
+        if (errno != ERANGE && end != configuredSeed && *end == '\0') {
             requestedSeed = static_cast<std::uint64_t>(parsed);
         } else {
             std::cerr << "Ignoring invalid MINI_VOXEL_SEED value\n";
@@ -3232,7 +3232,7 @@ int main() {
                 {GLFW_KEY_F12, &structureOutpostKeyWasDown, &structureOutpostVisited,
                  "pillager_outpost", "pillager outpost", 24},
                 {GLFW_KEY_F10, &structureVillageKeyWasDown, &structureVillageVisited, "village",
-                 "village", 26}, // VILLAGE_V1: Shift+F10
+                 "village", 52}, // VILLAGE_V1: Shift+F10
                 {GLFW_KEY_F6, &structureMoreKeyWasDown[0], &structureMoreVisited[0], "igloo",
                  "igloo", 10},
                 {GLFW_KEY_F9, &structureMoreKeyWasDown[1], &structureMoreVisited[1], "shipwreck",
@@ -3852,6 +3852,7 @@ int main() {
                 };
                 nether::NetherLink netherLink; // REDSTONE_NETHER_LINK2
                 netherLink.hasEntry = true;
+                netherLink.saveDirectory = worldDirectory.string(); // NETHER_SAVE
                 netherLink.entryX = player.position().x;
                 netherLink.entryY = player.position().y;
                 netherLink.entryZ = player.position().z;

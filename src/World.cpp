@@ -1,6 +1,7 @@
 #include "World.hpp"
 #include "StructureData.hpp"
 #include "VillageStructure.hpp"
+#include "StructurePlacement.hpp"
 #include "ShipwreckChests.inc"
 #include <cstring>
 #include "biomes/Biome.hpp"
@@ -8551,12 +8552,21 @@ struct StructureRule {
     int reach;          // how far (blocks) from the site centre a structure may reach
     std::uint32_t since{WorldSave::StructuresGeneratorVersion}; // first generator with it
     StructureGround ground{StructureGround::Land};
+    std::uint32_t until{UINT32_MAX}; // VILLAGE_SPACING: last generator with this rule
+    bool javaSpread{false};          // VILLAGE_SPACING: cells are Java's regions
 };
+
+bool ruleActive(const StructureRule& rule, std::uint32_t generatorVersion) {
+    return generatorVersion >= rule.since && generatorVersion <= rule.until;
+}
 
 constexpr StructureRule StructureRules[] = {
     {"desert_well", 6101, 64, 12, 0.14f, 48, 2, 12},
     {"pillager_outpost", 6201, 512, 48, 0.5f, 160, 7, 48}, // OUTPOSTS_WIKI: one per 512 x 512, 50%
-    {"village", 6301, 384, 64, 0.7f, 96, 8, 48}, // VILLAGE_V1
+    {"village", 6301, 384, 64, 0.7f, 96, 8, 48, WorldSave::StructuresGeneratorVersion,
+     StructureGround::Land, WorldSave::MoreStructuresGeneratorVersion}, // VILLAGE_V1
+    {"village", 6301, placement::VillageSpacing * ChunkSize, 0, 1.0f, 0, 8, 48,
+     WorldSave::VillageSpacingGeneratorVersion, StructureGround::Land, UINT32_MAX, true},
     {"igloo", 6701, 384, 32, 0.6f, 48, 3, 16, WorldSave::MoreStructuresGeneratorVersion},
     {"ruined_portal", 6401, 320, 32, 0.6f, 48, 4, 20, WorldSave::MoreStructuresGeneratorVersion},
     {"shipwreck", 6501, 256, 32, 0.6f, 48, 6, 24, WorldSave::MoreStructuresGeneratorVersion,
@@ -8637,7 +8647,7 @@ const structures::Kind* villageStyle(BiomeType biome, const structures::Kind& fa
 
 bool findStructureSite(std::uint64_t seed, std::uint32_t generatorVersion, const StructureRule& rule,
                        const structures::Kind& kind, int cellX, int cellZ, StructureSite& site) {
-    if (generatorVersion < rule.since)
+    if (!ruleActive(rule, generatorVersion))
         return false;
     const std::uint64_t base = fieldSeed(seed, rule.salt);
     const std::uint32_t h = seededHash(base, cellX, 0, cellZ);
@@ -8646,8 +8656,15 @@ bool findStructureSite(std::uint64_t seed, std::uint32_t generatorVersion, const
     const std::uint32_t hx = seededHash(base + 1, cellX, 1, cellZ);
     const std::uint32_t hz = seededHash(base + 2, cellX, 2, cellZ);
     const int span = rule.cellSize - 2 * rule.margin;
-    const int centerX = cellX * rule.cellSize + rule.margin + static_cast<int>(hx % static_cast<std::uint32_t>(span));
-    const int centerZ = cellZ * rule.cellSize + rule.margin + static_cast<int>(hz % static_cast<std::uint32_t>(span));
+    int centerX = cellX * rule.cellSize + rule.margin + static_cast<int>(hx % static_cast<std::uint32_t>(span));
+    int centerZ = cellZ * rule.cellSize + rule.margin + static_cast<int>(hz % static_cast<std::uint32_t>(span));
+    if (rule.javaSpread) { // VILLAGE_SPACING: the position /locate shows in Java
+        const placement::ChunkPos chunk = placement::randomSpreadChunk(
+            seed, cellX, cellZ, placement::VillageSpacing, placement::VillageSeparation,
+            placement::VillageSalt);
+        centerX = chunk.x * ChunkSize;
+        centerZ = chunk.z * ChunkSize;
+    }
     const int turn = static_cast<int>((h >> 16U) & 3U);
     const structures::Kind* style = &kind;
     if (std::strcmp(rule.kind, "village") == 0) // VILLAGE_V1: the style follows the biome
@@ -8817,7 +8834,8 @@ bool World::findNearestStructure(const char* kindName, int fromX, int fromZ, int
         return false; // a world made before the structures patch has none
     const StructureRule* rule = nullptr;
     for (const StructureRule& candidate : StructureRules) {
-        if (std::strcmp(candidate.kind, kindName) == 0)
+        if (std::strcmp(candidate.kind, kindName) == 0 &&
+            ruleActive(candidate, worldGeneratorVersion))
             rule = &candidate;
     }
     const structures::Kind* kind = lookupStructure(kindName);
@@ -8879,7 +8897,8 @@ void World::findStructuresNear(const char* kindName, int centerX, int centerZ, i
         return;
     const StructureRule* rule = nullptr;
     for (const StructureRule& candidate : StructureRules) {
-        if (std::strcmp(candidate.kind, kindName) == 0)
+        if (std::strcmp(candidate.kind, kindName) == 0 &&
+            ruleActive(candidate, worldGeneratorVersion))
             rule = &candidate;
     }
     const structures::Kind* kind = lookupStructure(kindName);

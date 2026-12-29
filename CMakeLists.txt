@@ -154,6 +154,10 @@ add_subdirectory(end)
 
 enable_testing()
 
+add_executable(village_placement_tests tests/VillagePlacementTests.cpp) # VILLAGE_SPACING
+target_include_directories(village_placement_tests PRIVATE src)
+add_test(NAME village_placement_tests COMMAND village_placement_tests)
+
 add_executable(redstone_infrastructure_tests
     tests/RedstoneInfrastructureTests.cpp
     src/redstone/Redstone.cpp
