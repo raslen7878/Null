@@ -4,299 +4,62 @@
 #include <algorithm>
 #include <cctype>
 
-RecipeTab recipeTabOf(CraftRecipeId id) {
-    if (id >= CraftRecipeId::Count)
-        return RecipeTab::Building; // SHAPED_BLOCKS
-    if (id >= CraftRecipeId::ConcretePowderWhite && id <= CraftRecipeId::ConcretePowderBlack) {
-        return RecipeTab::Building;
+namespace {
+
+bool isRedstoneRecipe(const CraftRecipe& recipe) { // RECIPE_BOOK_UI
+    const Block b = recipe.outputBlock;
+    if (b != Block::Air) {
+        return redstone::isRedstoneLever(b) || redstone::isRedstoneLamp(b) ||
+               redstone::isRepeater(b) || redstone::isRedstoneTorch(b) ||
+               redstone::isRedstoneButton(b) || redstone::isRedstonePressurePlate(b) ||
+               redstone::isPiston(b) || redstone::isHopper(b) || redstone::isNoteBlock(b) ||
+               redstone::isDaylightSensor(b) || redstone::isObserver(b) ||
+               redstone::isCrafter(b) || redstone::isDispenser(b) || redstone::isTargetBlock(b) ||
+               redstone::isComparator(b) || redstone::isTrappedChest(b) ||
+               redstone::isTripwireHook(b) || redstone::isCopperBulb(b) || isRailBlock(b) ||
+               b == Block::Tnt || b == Block::RedstoneBlock;
     }
-    switch (id) {
-    case CraftRecipeId::CraftingTable:
-    case CraftRecipeId::Chest:
-    case CraftRecipeId::Furnace:
-    case CraftRecipeId::Stonecutter:
-    case CraftRecipeId::CartographyTable:
-    case CraftRecipeId::SmithingTable: // CARTOGRAPHY_TABLE
-    case CraftRecipeId::Bookshelf:
-    case CraftRecipeId::Lantern:
-    case CraftRecipeId::HayBlock: // HAY_BALE
-    case CraftRecipeId::WheatFromHayBlock:
-    case CraftRecipeId::BrewingStand:
-    case CraftRecipeId::Bed:
-    case CraftRecipeId::SnowBlock: // SNOWBALL_THROW
-    case CraftRecipeId::BrickBlock:
-    case CraftRecipeId::FlowerPot:
-    case CraftRecipeId::RedstoneComparator:   // REDSTONE_COMPARATOR
-    case CraftRecipeId::PrismarineFromShards: // PRISMARINE
-    case CraftRecipeId::PrismarineBricksFromShards:
-    case CraftRecipeId::DarkPrismarineFromShards:
-    case CraftRecipeId::SeaLanternFromMaterials:
-    case CraftRecipeId::OakDoor:
-    case CraftRecipeId::OakTrapdoor:
-    case CraftRecipeId::SpruceDoor:
-    case CraftRecipeId::SpruceTrapdoor:
-    case CraftRecipeId::BirchDoor:
-    case CraftRecipeId::BirchTrapdoor:
-    case CraftRecipeId::JungleDoor:
-    case CraftRecipeId::JungleTrapdoor:
-    case CraftRecipeId::AcaciaDoor:
-    case CraftRecipeId::AcaciaTrapdoor:
-    case CraftRecipeId::DarkOakDoor:
-    case CraftRecipeId::DarkOakTrapdoor:
-    case CraftRecipeId::MangroveDoor:
-    case CraftRecipeId::MangroveTrapdoor:
-    case CraftRecipeId::CherryDoor:
-    case CraftRecipeId::CherryTrapdoor:
-    case CraftRecipeId::PaleOakDoor:
-    case CraftRecipeId::PaleOakTrapdoor:
-    case CraftRecipeId::BambooDoor:
-    case CraftRecipeId::BambooTrapdoor:
-    case CraftRecipeId::CrimsonDoor:
-    case CraftRecipeId::CrimsonTrapdoor:
-    case CraftRecipeId::WarpedDoor:
-    case CraftRecipeId::WarpedTrapdoor:
-    case CraftRecipeId::PoplarDoor:
-    case CraftRecipeId::PoplarTrapdoor:
-    case CraftRecipeId::OakFence:          // WOOD_FENCES
-    case CraftRecipeId::SpruceFence:       // WOOD_FENCES
-    case CraftRecipeId::BirchFence:        // WOOD_FENCES
-    case CraftRecipeId::JungleFence:       // WOOD_FENCES
-    case CraftRecipeId::AcaciaFence:       // WOOD_FENCES
-    case CraftRecipeId::DarkOakFence:      // WOOD_FENCES
-    case CraftRecipeId::MangroveFence:     // WOOD_FENCES
-    case CraftRecipeId::CherryFence:       // WOOD_FENCES
-    case CraftRecipeId::PaleOakFence:      // WOOD_FENCES
-    case CraftRecipeId::BambooFence:       // WOOD_FENCES
-    case CraftRecipeId::CrimsonFence:      // WOOD_FENCES
-    case CraftRecipeId::WarpedFence:       // WOOD_FENCES
-    case CraftRecipeId::PoplarFence:       // WOOD_FENCES
-    case CraftRecipeId::OakFenceGate:      // WOOD_FENCES
-    case CraftRecipeId::SpruceFenceGate:   // WOOD_FENCES
-    case CraftRecipeId::BirchFenceGate:    // WOOD_FENCES
-    case CraftRecipeId::JungleFenceGate:   // WOOD_FENCES
-    case CraftRecipeId::AcaciaFenceGate:   // WOOD_FENCES
-    case CraftRecipeId::DarkOakFenceGate:  // WOOD_FENCES
-    case CraftRecipeId::MangroveFenceGate: // WOOD_FENCES
-    case CraftRecipeId::CherryFenceGate:   // WOOD_FENCES
-    case CraftRecipeId::PaleOakFenceGate:  // WOOD_FENCES
-    case CraftRecipeId::BambooFenceGate:   // WOOD_FENCES
-    case CraftRecipeId::CrimsonFenceGate:  // WOOD_FENCES
-    case CraftRecipeId::WarpedFenceGate:   // WOOD_FENCES
-    case CraftRecipeId::PoplarFenceGate:   // WOOD_FENCES
-    case CraftRecipeId::OakSign:           // WOOD_SIGNS
-    case CraftRecipeId::SpruceSign:        // WOOD_SIGNS
-    case CraftRecipeId::BirchSign:         // WOOD_SIGNS
-    case CraftRecipeId::JungleSign:        // WOOD_SIGNS
-    case CraftRecipeId::AcaciaSign:        // WOOD_SIGNS
-    case CraftRecipeId::DarkOakSign:       // WOOD_SIGNS
-    case CraftRecipeId::MangroveSign:      // WOOD_SIGNS
-    case CraftRecipeId::CherrySign:        // WOOD_SIGNS
-    case CraftRecipeId::PaleOakSign:       // WOOD_SIGNS
-    case CraftRecipeId::BambooSign:        // WOOD_SIGNS
-    case CraftRecipeId::CrimsonSign:       // WOOD_SIGNS
-    case CraftRecipeId::WarpedSign:        // WOOD_SIGNS
-    case CraftRecipeId::PoplarSign:        // WOOD_SIGNS
-    case CraftRecipeId::IronDoor:
-    case CraftRecipeId::IronTrapdoor:
-    case CraftRecipeId::CopperDoor:
-    case CraftRecipeId::CopperTrapdoor:
-    case CraftRecipeId::CopperBlock:
-    case CraftRecipeId::CutCopper:
-    case CraftRecipeId::ChiseledCopper:
-    case CraftRecipeId::RedSandstone:
-    case CraftRecipeId::Torch:
-    case CraftRecipeId::DiamondBlock:
-    case CraftRecipeId::DiamondFromBlock:
-    case CraftRecipeId::CoalBlock:
-    case CraftRecipeId::CoalFromBlock:
-    case CraftRecipeId::SlimeBlock: // SLIME_BLOCK
-    case CraftRecipeId::SlimeBallsFromBlock:
-    case CraftRecipeId::IronBlock:
-    case CraftRecipeId::IronFromBlock:
-    case CraftRecipeId::RawIronBlock:
-    case CraftRecipeId::RawIronFromBlock:
-    case CraftRecipeId::LapisBlock:
-    case CraftRecipeId::LapisFromBlock:
-    case CraftRecipeId::RedstoneBlock:
-    case CraftRecipeId::RedstoneFromBlock:
-    case CraftRecipeId::IronBars:
-    case CraftRecipeId::IronChain:
-    case CraftRecipeId::WhiteBedDye:
-    case CraftRecipeId::OrangeBedDye:
-    case CraftRecipeId::MagentaBedDye:
-    case CraftRecipeId::LightBlueBedDye:
-    case CraftRecipeId::YellowBedDye:
-    case CraftRecipeId::LimeBedDye:
-    case CraftRecipeId::PinkBedDye:
-    case CraftRecipeId::GrayBedDye:
-    case CraftRecipeId::LightGrayBedDye:
-    case CraftRecipeId::CyanBedDye:
-    case CraftRecipeId::PurpleBedDye:
-    case CraftRecipeId::BlueBedDye:
-    case CraftRecipeId::BrownBedDye:
-    case CraftRecipeId::GreenBedDye:
-    case CraftRecipeId::RedBedDye:
-    case CraftRecipeId::BlackBedDye:
-    case CraftRecipeId::DyeWhiteWool:
-    case CraftRecipeId::DyeOrangeWool:
-    case CraftRecipeId::DyeMagentaWool:
-    case CraftRecipeId::DyeLightBlueWool:
-    case CraftRecipeId::DyeYellowWool:
-    case CraftRecipeId::DyeLimeWool:
-    case CraftRecipeId::DyePinkWool:
-    case CraftRecipeId::DyeGrayWool:
-    case CraftRecipeId::DyeLightGrayWool:
-    case CraftRecipeId::DyeCyanWool:
-    case CraftRecipeId::DyePurpleWool:
-    case CraftRecipeId::DyeBlueWool:
-    case CraftRecipeId::DyeBrownWool:
-    case CraftRecipeId::DyeGreenWool:
-    case CraftRecipeId::DyeRedWool:
-    case CraftRecipeId::DyeBlackWool:
+    const CraftItem item = recipe.outputItem;
+    return item == CraftItem::RedstoneDust || item == CraftItem::Comparator ||
+           item == CraftItem::Hopper || item == CraftItem::Minecart ||
+           item == CraftItem::ChestMinecart;
+}
+
+} // namespace
+
+RecipeTab recipeTabOf(CraftRecipeId id) {
+    const CraftRecipe& recipe = craftRecipeDefinition(id);
+    if (recipe.outputTool != ToolType::None || recipe.outputArmor != ArmorType::None)
+        return RecipeTab::Tools;
+    if (isRedstoneRecipe(recipe))
+        return RecipeTab::Redstone;
+    if (recipe.outputBlock != Block::Air)
         return RecipeTab::Building;
-
-    case CraftRecipeId::WoodenPickaxe:
-    case CraftRecipeId::WoodenAxe:
-    case CraftRecipeId::StonePickaxe:
-    case CraftRecipeId::StoneAxe:
-    case CraftRecipeId::IronPickaxe:
-    case CraftRecipeId::IronAxe:
-    case CraftRecipeId::IronSword:
-    case CraftRecipeId::DiamondPickaxe:
-    case CraftRecipeId::DiamondAxe:
-    case CraftRecipeId::DiamondSword:
-    case CraftRecipeId::GoldPickaxe:
-    case CraftRecipeId::GoldAxe:
-    case CraftRecipeId::GoldShovel:
-    case CraftRecipeId::GoldHoe:
-    case CraftRecipeId::GoldSword:
-    case CraftRecipeId::CopperPickaxe:
-    case CraftRecipeId::CopperAxe:
-    case CraftRecipeId::CopperShovel:
-    case CraftRecipeId::CopperHoe:
-    case CraftRecipeId::CopperSword:
+    switch (recipe.outputItem) {
+    case CraftItem::Bow:
+    case CraftItem::Arrow:
+    case CraftItem::Shield:
+    case CraftItem::FlintAndSteel:
+    case CraftItem::Bucket:
+    case CraftItem::Clock:
+    case CraftItem::Compass:
+    case CraftItem::EmptyMap:
+    case CraftItem::Saddle:
         return RecipeTab::Tools;
-
-    case CraftRecipeId::IronHelmet:
-    case CraftRecipeId::IronChestplate:
-    case CraftRecipeId::IronLeggings:
-    case CraftRecipeId::IronBoots:
-    case CraftRecipeId::DiamondHelmet:
-    case CraftRecipeId::DiamondChestplate:
-    case CraftRecipeId::DiamondLeggings:
-    case CraftRecipeId::DiamondBoots:
-    case CraftRecipeId::Shield:
-    case CraftRecipeId::FlintAndSteel:
-    case CraftRecipeId::Shears:
-    case CraftRecipeId::Bucket:
-    case CraftRecipeId::Brush:
-    case CraftRecipeId::WoodenShovel:
-    case CraftRecipeId::WoodenHoe:
-    case CraftRecipeId::WoodenSword:
-    case CraftRecipeId::StoneShovel:
-    case CraftRecipeId::StoneHoe:
-    case CraftRecipeId::StoneSword:
-    case CraftRecipeId::IronShovel:
-    case CraftRecipeId::IronHoe:
-    case CraftRecipeId::DiamondShovel:
-    case CraftRecipeId::DiamondHoe:
-    case CraftRecipeId::LeatherHelmet:
-    case CraftRecipeId::LeatherChestplate:
-    case CraftRecipeId::LeatherLeggings:
-    case CraftRecipeId::LeatherBoots:
-    case CraftRecipeId::CopperHelmet:
-    case CraftRecipeId::CopperChestplate:
-    case CraftRecipeId::CopperLeggings:
-    case CraftRecipeId::CopperBoots:
-    case CraftRecipeId::GoldHelmet:
-    case CraftRecipeId::GoldChestplate:
-    case CraftRecipeId::GoldLeggings:
-    case CraftRecipeId::GoldBoots:
-    case CraftRecipeId::HorseArmorLeather:
-    case CraftRecipeId::HorseArmorCopper:
-    case CraftRecipeId::HorseArmorIron:
-    case CraftRecipeId::HorseArmorGold:
-    case CraftRecipeId::HorseArmorDiamond:
-        return RecipeTab::Tools;
-
-    case CraftRecipeId::WoodenPlanks:
-    case CraftRecipeId::Sticks:
-    case CraftRecipeId::EmptyGlassBottle:
-    case CraftRecipeId::JunglePlanks:
-    case CraftRecipeId::AcaciaPlanks:
-    case CraftRecipeId::BirchPlanks:
-    case CraftRecipeId::DarkOakPlanks:
-    case CraftRecipeId::SprucePlanks:
-    case CraftRecipeId::MangrovePlanks:
-    case CraftRecipeId::CherryPlanks:
-    case CraftRecipeId::PaleOakPlanks:
-    case CraftRecipeId::BambooPlanks:
-    case CraftRecipeId::CrimsonPlanks:
-    case CraftRecipeId::WarpedPlanks:
-    case CraftRecipeId::PoplarPlanks:
-    case CraftRecipeId::DriedKelpBlock:
-    case CraftRecipeId::RedDyeFromPoppy:
-    case CraftRecipeId::RedDyeFromRedTulip:
-    case CraftRecipeId::RedDyeFromRoseBush:
-    case CraftRecipeId::YellowDyeFromDandelion:
-    case CraftRecipeId::YellowDyeFromSunflower:
-    case CraftRecipeId::OrangeDyeFromOrangeTulip:
-    case CraftRecipeId::OrangeDyeFromMix:
-    case CraftRecipeId::PinkDyeFromPinkTulip:
-    case CraftRecipeId::PinkDyeFromPeony:
-    case CraftRecipeId::PinkDyeFromMix:
-    case CraftRecipeId::MagentaDyeFromAllium:
-    case CraftRecipeId::MagentaDyeFromLilac:
-    case CraftRecipeId::MagentaDyeFromMix:
-    case CraftRecipeId::BlueDyeFromCornflower:
-    case CraftRecipeId::LightGrayDyeFromAzureBluet:
-    case CraftRecipeId::LightGrayDyeFromOxeyeDaisy:
-    case CraftRecipeId::LightGrayDyeFromWhiteTulip:
-    case CraftRecipeId::LightGrayDyeFromMix:
-    case CraftRecipeId::WhiteDyeFromLilyOfTheValley:
-    case CraftRecipeId::LightBlueDyeFromMix:
-    case CraftRecipeId::LimeDyeFromMix:
-    case CraftRecipeId::GrayDyeFromMix:
-    case CraftRecipeId::CyanDyeFromMix:
-    case CraftRecipeId::PurpleDyeFromMix:
-    case CraftRecipeId::BlackDyeFromInkSac:
-    case CraftRecipeId::Bread:
-    case CraftRecipeId::BrownDyeFromCocoa: // COCOA_RECIPES
-    case CraftRecipeId::Cookie:
-    case CraftRecipeId::DyeTerracottaOrange:
-    case CraftRecipeId::DyeTerracottaYellow:
-    case CraftRecipeId::DyeTerracottaWhite:
-    case CraftRecipeId::DyeTerracottaRed:
-    case CraftRecipeId::DyeTerracottaBrown:
-    case CraftRecipeId::DyeTerracottaLightGray:
-    case CraftRecipeId::DyeTerracottaMagenta:
-    case CraftRecipeId::DyeTerracottaLightBlue:
-    case CraftRecipeId::DyeTerracottaLime:
-    case CraftRecipeId::DyeTerracottaPink:
-    case CraftRecipeId::DyeTerracottaGray:
-    case CraftRecipeId::DyeTerracottaCyan:
-    case CraftRecipeId::DyeTerracottaPurple:
-    case CraftRecipeId::DyeTerracottaBlue:
-    case CraftRecipeId::DyeTerracottaGreen:
-    case CraftRecipeId::DyeTerracottaBlack:
-    case CraftRecipeId::CopperNuggetsFromIngot:
-    case CraftRecipeId::CopperIngotFromNuggets:
-    case CraftRecipeId::IronNuggetsFromIngot:
-    case CraftRecipeId::IronIngotFromNuggets:
-    case CraftRecipeId::Book:
-    case CraftRecipeId::Paper:
-    case CraftRecipeId::Arrow:
-    case CraftRecipeId::GoldenApple:
-    case CraftRecipeId::Count:
-        return RecipeTab::Materials;
-
-    case CraftRecipeId::Bow:
-        return RecipeTab::Tools;
+    case CraftItem::WoodenPlanks:
+    case CraftItem::JunglePlanks:
+    case CraftItem::AcaciaPlanks:
+    case CraftItem::BirchPlanks:
+    case CraftItem::DarkOakPlanks:
+    case CraftItem::CraftingTable:
+    case CraftItem::Chest:
+    case CraftItem::Furnace:
+    case CraftItem::Bed:
+    case CraftItem::OakDoor:
+        return RecipeTab::Building;
     default:
         return RecipeTab::Materials;
     }
-
-    return RecipeTab::Materials;
 }
 
 const char* recipeTabName(int tab) {
@@ -309,6 +72,8 @@ const char* recipeTabName(int tab) {
         return "Tools";
     case RecipeTab::Materials:
         return "Materials";
+    case RecipeTab::Redstone:
+        return "Redstone";
     }
     return "";
 }

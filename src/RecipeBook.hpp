@@ -8,9 +8,11 @@
 #include <vector>
 
 // Tabs shown at the top of the recipe book.
-enum class RecipeTab : int { All = 0, Building = 1, Tools = 2, Materials = 3 };
+enum class RecipeTab : int { All = 0, Building = 1, Tools = 2, Materials = 3, Redstone = 4 };
+// RECIPE_BOOK_UI: the tabs from top to bottom, in Minecraft's order.
+constexpr int RecipeBookTabOrder[] = {0, 2, 1, 3, 4};
 
-constexpr int RecipeBookTabCount = 4;
+constexpr int RecipeBookTabCount = 5;
 constexpr int RecipeBookColumns = 5;
 constexpr int RecipeBookRows = 4;
 constexpr int RecipesPerPage = RecipeBookColumns * RecipeBookRows;

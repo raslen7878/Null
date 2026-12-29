@@ -1352,7 +1352,9 @@ inline bool isBannerDesign(Block block) {
     return block >= Block::BannerDesign0 && block <= Block::BannerDesignLast;
 }
 inline bool isBannerBlock(Block block) {
-    return block >= Block::BannerState0 && block <= Block::BannerDesignLast;
+    // two ranges: the anvil and the smithing table sit between them
+    return (block >= Block::BannerState0 && block <= Block::BannerStateLast) ||
+           isBannerDesign(block);
 }
 inline int bannerDesignIndex(Block block) {
     return static_cast<int>(block) - static_cast<int>(Block::BannerDesign0);

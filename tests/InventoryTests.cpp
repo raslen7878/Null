@@ -623,16 +623,16 @@ int main() {
                      && ui.slotAt(960, 540, 336.0, 288.0, true, true) == -1
                      && ui.craftingSlotAt(960, 540, 665.0, 156.0, true, false, 2, true) == 0
                      && ui.panelContains(960, 540, 200.0, 300.0, true)
-                     && !ui.panelContains(960, 540, 100.0, 300.0, true)
+                     && !ui.panelContains(960, 540, 80.0, 300.0, true)
                      && ui.panelContains(960, 540, 320.0, 300.0, false),
                      "the inventory panel shifts right while the recipe book is open");
-    passed &= expect(ui.recipeTabAt(960, 540, 200.0, 132.0, true) == 0
-                     && ui.recipeTabAt(960, 540, 268.0, 132.0, true) == 1
-                     && ui.recipeTabAt(960, 540, 404.0, 132.0, true) == 3
-                     && ui.recipeTabAt(960, 540, 200.0, 132.0, false) == -1
-                     && ui.recipeSearchBoxAt(960, 540, 265.0, 174.0, true)
-                     && ui.recipeFilterButtonAt(960, 540, 401.0, 174.0, true)
-                     && !ui.recipeFilterButtonAt(960, 540, 401.0, 174.0, false),
+    passed &= expect(ui.recipeTabAt(960, 540, 125.0, 142.0, true) == 0
+                     && ui.recipeTabAt(960, 540, 125.0, 198.0, true) == 2
+                     && ui.recipeTabAt(960, 540, 125.0, 254.0, true) == 1
+                     && ui.recipeTabAt(960, 540, 125.0, 142.0, false) == -1
+                     && ui.recipeSearchBoxAt(960, 540, 265.0, 146.0, true)
+                     && ui.recipeFilterButtonAt(960, 540, 401.0, 146.0, true)
+                     && !ui.recipeFilterButtonAt(960, 540, 401.0, 146.0, false),
                      "recipe book tabs, search box and filter button hit-test");
     passed &= expect(ui.recipeAt(960, 540, 202.0, 221.0, true, 6, 0) == 0
                      && ui.recipeAt(960, 540, 252.0, 221.0, true, 6, 0) == 1

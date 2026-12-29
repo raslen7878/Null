@@ -175,7 +175,7 @@ std::string durabilityTooltip(const ItemStack& item) {
 // pair is centred together, exactly like Minecraft shifts the inventory.
 Layout makeLayout(int width, int height, bool bookOpen) {
     Layout layout;
-    const float scale = std::clamp(std::floor(std::min((static_cast<float>(width) - 8.0f) / 325.0f,
+    const float scale = std::clamp(std::floor(std::min((static_cast<float>(width) - 8.0f) / 385.0f,
                                                        static_cast<float>(height) / 190.0f)),
                                    1.0f, 6.0f);
     layout.s = scale;
@@ -290,13 +290,13 @@ Rect bookGuiRect(const Layout& layout, float x, float y, float w, float h) {
 }
 
 Rect tabRect(const Layout& layout, int index) {
-    return bookGuiRect(layout, 6.0f + 34.0f * static_cast<float>(index), 3.0f, 33.0f, 22.0f);
+    return bookGuiRect(layout, -30.0f, 6.0f + 28.0f * static_cast<float>(index), 31.0f, 27.0f);
 }
 Rect searchRect(const Layout& layout) {
-    return bookGuiRect(layout, 7.0f, 28.0f, 96.0f, 14.0f);
+    return bookGuiRect(layout, 22.0f, 14.0f, 82.0f, 14.0f);
 }
 Rect filterRect(const Layout& layout) {
-    return bookGuiRect(layout, 110.0f, 27.0f, 26.0f, 16.0f);
+    return bookGuiRect(layout, 110.0f, 13.0f, 26.0f, 16.0f);
 }
 Rect recipeSlotRect(const Layout& layout, int slot) {
     return bookGuiRect(layout, 11.0f + 25.0f * static_cast<float>(slot % RecipeBookColumns),
@@ -340,29 +340,18 @@ bool ghostIngredient(CraftRecipeId id, int gridSize, int cell, ItemStack& out) {
     return true;
 }
 
-std::string recipeSummary(const CraftRecipe& recipe) {
-    const auto ingredientName = [](const RecipeIngredient& ingredient) {
-        return ingredient.craftItem != CraftItem::None
-                   ? std::string(craftItemDisplayName(ingredient.craftItem))
-                   : std::string(blockDisplayName(ingredient.block));
-    };
-    std::string summary =
-        std::to_string(recipe.first.quantity) + " " + ingredientName(recipe.first);
-    if (recipe.second.quantity > 0) {
-        summary +=
-            "  " + std::to_string(recipe.second.quantity) + " " + ingredientName(recipe.second);
+// RECIPE_BOOK_UI: what a recipe makes, as a stack (tools, armor, items and blocks).
+ItemStack recipeOutputStack(const CraftRecipe& recipe) {
+    if (recipe.outputTool != ToolType::None) {
+        const ToolDefinition* definition = toolDefinition(recipe.outputTool);
+        return {Block::Air, 1, recipe.outputTool,
+                definition != nullptr ? definition->maximumDurability : 1};
     }
-    if (recipe.outputArmor != ArmorType::None) {
-        summary += "  1 ";
-        summary += armorDisplayName(recipe.outputArmor);
-    } else if (recipe.outputTool != ToolType::None) {
-        summary += "  1 ";
-        summary += toolDisplayName(recipe.outputTool);
-    } else {
-        summary += "  " + std::to_string(recipe.outputQuantity) + " " +
-                   craftItemDisplayName(recipe.outputItem);
-    }
-    return summary;
+    if (recipe.outputArmor != ArmorType::None)
+        return {Block::Air, 1, ToolType::None, 0, CraftItem::None, recipe.outputArmor};
+    if (recipe.outputItem != CraftItem::None)
+        return {Block::Air, 1, ToolType::None, 0, recipe.outputItem};
+    return {recipe.outputBlock, 1};
 }
 
 GLuint compile(GLenum type, const char* source) {
@@ -1924,7 +1913,10 @@ bool InventoryUI::panelContains(int width, int height, double cursorX, double cu
     const Layout layout = makeLayout(width, height, recipeBookOpen);
     const float x = static_cast<float>(cursorX);
     const float y = static_cast<float>(cursorY);
-    return layout.panel.contains(x, y) || (recipeBookOpen && layout.book.contains(x, y));
+    return layout.panel.contains(x, y) || (recipeBookOpen && (layout.book.contains(x, y) ||
+                              (x >= layout.book.x - 30.0f * layout.s && x < layout.book.x &&
+                               y >= layout.book.y &&
+                               y < layout.book.y + layout.book.height)));
 }
 
 int InventoryUI::craftingSlotAt(int width, int height, double cursorX, double cursorY,
@@ -1992,7 +1984,7 @@ int InventoryUI::recipeTabAt(int width, int height, double cursorX, double curso
     for (int tab = 0; tab < RecipeBookTabCount; ++tab) {
         if (tabRect(layout, tab)
                 .contains(static_cast<float>(cursorX), static_cast<float>(cursorY))) {
-            return tab;
+            return RecipeBookTabOrder[tab];
         }
     }
     return -1;
@@ -2368,19 +2360,64 @@ void InventoryUI::draw(int width, int height, const Inventory& inventory, const 
                 addBlockIcon(x, y, size, stack.type);
             }
         };
-        const ToolDefinition* pickaxe = toolDefinition(ToolType::WoodenPickaxe);
-        const ItemStack tabIcons[RecipeBookTabCount] = {
-            {Block::Air, 1, ToolType::None, 0, CraftItem::CraftingTable},
-            {Block::Air, 1, ToolType::None, 0, CraftItem::Chest},
-            {Block::Air, 1, ToolType::WoodenPickaxe,
-             pickaxe != nullptr ? pickaxe->maximumDurability : 1},
-            {Block::Air, 1, ToolType::None, 0, CraftItem::Stick}};
-        for (int tab = 0; tab < RecipeBookTabCount; ++tab) {
-            const Rect r = tabRect(layout, tab);
+        const auto toolStack = [](ToolType type) {
+            const ToolDefinition* definition = toolDefinition(type);
+            return ItemStack{Block::Air, 1, type,
+                             definition != nullptr ? definition->maximumDurability : 1};
+        };
+        const auto itemStack = [](CraftItem item) {
+            return ItemStack{Block::Air, 1, ToolType::None, 0, item};
+        };
+        // one or two icons per tab, like Minecraft
+        const ItemStack tabIcons[RecipeBookTabCount][2] = {
+            {itemStack(CraftItem::Compass), {}},                                     // all
+            {ItemStack{Block::BrickBlock, 1}, {}},                                   // building
+            {toolStack(ToolType::IronPickaxe), toolStack(ToolType::IronSword)},      // equipment
+            {itemStack(CraftItem::LavaBucket), itemStack(CraftItem::Apple)},         // misc
+            {itemStack(CraftItem::RedstoneDust), {}}};                               // redstone
+        for (int position = 0; position < RecipeBookTabCount; ++position) {
+            const int tab = RecipeBookTabOrder[position];
+            Rect r = tabRect(layout, position);
             const bool selected = recipeBook.tab == tab;
-            const float shade = selected ? 0.82f : (hoverTab == tab ? 0.62f : 0.50f);
-            frame(r, shade, shade, shade);
-            flatIcon(r, 18.0f * s, tabIcons[tab]);
+            if (selected) { // sticks out and joins the book
+                r.x -= 2.0f * s;
+                r.width += 5.0f * s;
+            }
+            const float shade = selected ? 0.776f : (hoverTab == tab ? 0.66f : 0.545f);
+            const float right = selected ? 0.0f : s;
+            addQuad(r.x, r.y, r.width, r.height, 0.0f, 0.0f, 0.0f, 1.0f, false);
+            addQuad(r.x + s, r.y + s, r.width - s - right, r.height - 2.0f * s, shade, shade,
+                    shade, 1.0f, false);
+            addQuad(r.x + s, r.y + s, r.width - s - right, s, 1.0f, 1.0f, 1.0f, 0.75f, false);
+            addQuad(r.x + s, r.y + s, s, r.height - 2.0f * s, 1.0f, 1.0f, 1.0f, 0.75f, false);
+            addQuad(r.x + s, r.y + r.height - 2.0f * s, r.width - s - right, s, 0.0f, 0.0f, 0.0f,
+                    0.35f, false);
+            const Rect face = tabRect(layout, position);
+            if (tabIcons[tab][1].empty()) {
+                flatIcon(face, 18.0f * s, tabIcons[tab][0]);
+            } else {
+                Rect half = face;
+                half.width = face.width * 0.5f;
+                half.x += s;
+                flatIcon(half, 14.0f * s, tabIcons[tab][0]);
+                half.x += half.width - 2.0f * s;
+                flatIcon(half, 14.0f * s, tabIcons[tab][1]);
+            }
+        }
+
+        { // magnifier left of the search box
+            const Rect r = searchRect(layout);
+            const float x = r.x - 12.0f * s;
+            const float y = r.y + 3.0f * s;
+            const auto pixel = [&](float px, float py, float w, float h) {
+                addQuad(x + px * s, y + py * s, w * s, h * s, 0.22f, 0.22f, 0.22f, 1.0f, false);
+            };
+            pixel(1, 0, 4, 1);
+            pixel(1, 5, 4, 1);
+            pixel(0, 1, 1, 4);
+            pixel(5, 1, 1, 4);
+            pixel(5, 5, 2, 2);
+            pixel(7, 7, 2, 2);
         }
 
         {
@@ -2443,18 +2480,7 @@ void InventoryUI::draw(int width, int height, const Inventory& inventory, const 
                 addQuad(r.x, r.y + r.height - s, r.width, s, 1.0f, 1.0f, 1.0f, 1.0f, false);
                 addQuad(r.x + r.width - s, r.y, s, r.height, 1.0f, 1.0f, 1.0f, 1.0f, false);
             }
-            ItemStack icon{};
-
-            if (recipe.outputTool != ToolType::None) {
-                const ToolDefinition* definition = toolDefinition(recipe.outputTool);
-
-                icon = {Block::Air, 1, recipe.outputTool,
-                        definition != nullptr ? definition->maximumDurability : 1};
-            } else if (recipe.outputArmor != ArmorType::None) {
-                icon = {Block::Air, 1, ToolType::None, 0, CraftItem::None, recipe.outputArmor};
-            } else {
-                icon = {Block::Air, 1, ToolType::None, 0, recipe.outputItem};
-            }
+            const ItemStack icon = recipeOutputStack(recipe);
 
             flatIcon(r, 18.0f * s, icon);
             if (selected) {
@@ -2618,10 +2644,10 @@ void InventoryUI::draw(int width, int height, const Inventory& inventory, const 
         const CraftRecipeId id = recipes[static_cast<std::size_t>(hoverRecipe)];
         const CraftRecipe& hoveredRecipe = craftRecipeDefinition(id);
         showTooltip = true;
-        first = hoveredRecipe.displayName;
-        second = recipeSummary(hoveredRecipe);
+        // like Minecraft: the name of the item, then what is needed
+        first = tooltipItemName(recipeOutputStack(hoveredRecipe));
         if (!recipeIsCraftable(inventory, id, gridSize)) {
-            second += craftRecipeFitsGrid(id, gridSize) ? "  Missing items" : "  Needs 3x3 grid";
+            second = craftRecipeFitsGrid(id, gridSize) ? "Missing items" : "Needs 3x3 grid";
         }
     } else if (carried.empty() && hoverTab >= 0) {
         showTooltip = true;

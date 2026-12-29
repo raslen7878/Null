@@ -1246,6 +1246,7 @@ const char* blockDisplayName(Block block) {
     case Block::PotentSulfer:
         return "Potent Sulfer";
     case Block::SmitingTable:
+    case Block::SmithingTable:
         return "Smithing Table";
     case Block::SmoothQuartz:
         return "Smooth Quartz";
