@@ -21,6 +21,8 @@ enum class EnchantingChoice : std::uint8_t {
     Punch,
     Loyalty,
     Impaling,
+    Respiration,
+    Thorns,
     Riptide /* REDSTONE_TRIDENT_RIPTIDE */ /* REDSTONE_TRIDENT_ENCHANTS */ // fall damage / arrows
                                                                            // (Arrow, main.cpp)
 };

@@ -42,7 +42,9 @@ constexpr Definition Definitions[] = {
     {EnchantingChoice::Loyalty, 3, 5, 12, 7, 50, 0},
     {EnchantingChoice::Impaling, 5, 2, 1, 8, 21, 8},
     // REDSTONE_TRIDENT_RIPTIDE: weight 2, cost 17 + 7 per level (to 50)
-    {EnchantingChoice::Riptide, 3, 2, 17, 7, 50, 0}
+    {EnchantingChoice::Riptide, 3, 2, 17, 7, 50, 0},
+    {EnchantingChoice::Respiration, 3, 2, 10, 10, 40, 10},
+    {EnchantingChoice::Thorns, 3, 1, 10, 20, 60, 20}
 };
 
 bool isBook(const ItemStack& item) {
@@ -179,6 +181,10 @@ bool supports(const ItemStack& item, EnchantingChoice choice) {
     case EnchantingChoice::Infinity:
     case EnchantingChoice::Punch:
         return isBow(item);
+    case EnchantingChoice::Respiration:
+        return item.isArmor() && armorSlotFor(item.armor) == ArmorSlot::Helmet;
+    case EnchantingChoice::Thorns:
+        return item.isArmor() && armorSlotFor(item.armor) == ArmorSlot::Chestplate;
     case EnchantingChoice::Loyalty:   // REDSTONE_TRIDENT_ENCHANTS
     case EnchantingChoice::Impaling:
         case EnchantingChoice::Riptide:   // REDSTONE_TRIDENT_RIPTIDE
@@ -219,6 +225,10 @@ int currentLevel(const ItemStack& item, EnchantingChoice choice) {
         return item.extraEnchantments[enchantmentIndex(EnchantmentId::Impaling)];
     case EnchantingChoice::Riptide:   // REDSTONE_TRIDENT_RIPTIDE
         return item.extraEnchantments[enchantmentIndex(EnchantmentId::Riptide)];
+    case EnchantingChoice::Respiration:
+        return item.extraEnchantments[enchantmentIndex(EnchantmentId::Respiration)];
+    case EnchantingChoice::Thorns:
+        return item.extraEnchantments[enchantmentIndex(EnchantmentId::Thorns)];
     }
     return 0;
 }
@@ -380,6 +390,12 @@ void setEnchantmentLevel(ItemStack& item, const EnchantmentEntry& entry) {
     case EnchantingChoice::Riptide:   // REDSTONE_TRIDENT_RIPTIDE
         item.extraEnchantments[enchantmentIndex(EnchantmentId::Riptide)] = level;
         break;
+    case EnchantingChoice::Respiration:
+        item.extraEnchantments[enchantmentIndex(EnchantmentId::Respiration)] = level;
+        break;
+    case EnchantingChoice::Thorns:
+        item.extraEnchantments[enchantmentIndex(EnchantmentId::Thorns)] = level;
+        break;
     }
 }
 
@@ -481,7 +497,8 @@ bool canReceiveEnchantment(const ItemStack& item, int bit) {
         EnchantingChoice::Fortune, EnchantingChoice::SilkTouch, EnchantingChoice::Sharpness,
         EnchantingChoice::Protection, EnchantingChoice::Power, EnchantingChoice::FireAspect,
         EnchantingChoice::Knockback, EnchantingChoice::FeatherFalling, EnchantingChoice::Flame,
-        EnchantingChoice::Infinity, EnchantingChoice::Punch, EnchantingChoice::Loyalty, EnchantingChoice::Impaling, EnchantingChoice::Riptide, /* REDSTONE_TRIDENT_ENCHANTS */ EnchantingChoice::Efficiency,
+        EnchantingChoice::Infinity, EnchantingChoice::Punch, EnchantingChoice::Loyalty, EnchantingChoice::Impaling, EnchantingChoice::Riptide, /* REDSTONE_TRIDENT_ENCHANTS */ EnchantingChoice::Respiration, EnchantingChoice::Thorns,
+        EnchantingChoice::Efficiency,
         EnchantingChoice::Unbreaking};
     constexpr int count = static_cast<int>(sizeof(order) / sizeof(order[0]));
     if (bit >= 0 && bit < count) return supports(item, order[bit]);

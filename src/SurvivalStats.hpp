@@ -65,7 +65,7 @@ class SurvivalStats {
     bool headSubmerged() const {
         return submerged;
     }
-    AirTickResult updateAir(float deltaTime, bool headUnderwater);
+    AirTickResult updateAir(float deltaTime, bool headUnderwater, int respiration = 0);
     bool restore(float health, float hunger, float saturation);
 
     // Experience: vanilla level curve.

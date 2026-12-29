@@ -6378,6 +6378,20 @@ int main() {
             } else if (survival.damage(amount, inventory)) {
                 soundManager.playGlobalSound(MobSound::PlayerHurt);
                 survival.addExhaustion(0.1f);
+                // THORNS: 15 % per level to hurt the attacker standing at `source` (1 to 4).
+                const int thorns = inventory.equippedArmor(ArmorSlot::Chestplate)
+                                       .extraEnchantments[enchantmentIndex(EnchantmentId::Thorns)];
+                if (thorns > 0 && std::rand() % 100 < 15 * thorns) {
+                    for (const auto& entity : entityManager.entities()) {
+                        const float dx = entity->position.x - source.x;
+                        const float dz = entity->position.z - source.z;
+                        if (entity->dying || entity->dead || dx * dx + dz * dz > 2.25f ||
+                            std::fabs(entity->position.y - source.y) > 3.0f)
+                            continue;
+                        entity->hurt(static_cast<float>(1 + std::rand() % 4), {0.0f, 2.0f, 0.0f});
+                        break;
+                    }
+                }
                 if (knockback > 0.0f) {
                     const Vec3 feet = player.position();
                     const Vec3 away = normalize(Vec3{feet.x - source.x, 0.0f, feet.z - source.z});
@@ -9329,7 +9343,9 @@ int main() {
         }
         // AIR_UPDATE: breath meter and drowning.
         const AirTickResult airEvents = survival.updateAir(
-            deltaTime, player.headUnderwater() && !statusEffects.canBreatheUnderwater());
+            deltaTime, player.headUnderwater() && !statusEffects.canBreatheUnderwater(),
+            inventory.equippedArmor(ArmorSlot::Helmet)
+                .extraEnchantments[enchantmentIndex(EnchantmentId::Respiration)]);
         if (airEvents.drowned)
             soundManager.playGlobalSound(MobSound::PlayerHurt, 0.55f);
         if (airEvents.bubbleLost)

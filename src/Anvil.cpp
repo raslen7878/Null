@@ -9,7 +9,7 @@ constexpr int Total = AnvilMending + 1;
 using Levels = std::array<int, Total>;
 
 // Vanilla item multipliers, in EnchantmentId order, then Efficiency, Unbreaking, Mending.
-constexpr std::array<int, Total> Multiplier{{4, 8, 1, 1, 1, 4, 2, 2, 4, 8, 4, 2, 4, 4, 1, 2, 4}} /* REDSTONE_TRIDENT_RIPTIDE: Riptide 4 */ /* REDSTONE_TRIDENT_ENCHANTS: Loyalty 2, Impaling 4 */;
+constexpr std::array<int, Total> Multiplier{{4, 8, 1, 1, 1, 4, 2, 2, 4, 8, 4, 2, 4, 4, 4, 8, 1, 2, 4}} /* REDSTONE_TRIDENT_RIPTIDE: Riptide 4 */ /* REDSTONE_TRIDENT_ENCHANTS: Loyalty 2, Impaling 4 */;
 
 Levels levelsOf(const AnvilItem& item) {
     Levels levels{};

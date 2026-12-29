@@ -22,6 +22,8 @@ enum class EnchantmentId : std::uint8_t {
     Loyalty,        // REDSTONE_TRIDENT_ENCHANTS
     Impaling,       // REDSTONE_TRIDENT_ENCHANTS
     Riptide,        // REDSTONE_TRIDENT_RIPTIDE
+    Respiration,
+    Thorns,
     Count
 };
 
@@ -37,7 +39,7 @@ inline constexpr std::size_t enchantmentIndex(EnchantmentId id) {
 }
 
 inline constexpr EnchantmentLevels EnchantmentMaximumLevels{
-    {3, 1, 5, 4, 5, 2, 2, 4, 1, 1, 2, 3, 5, 3}}; /* REDSTONE_TRIDENT_ENCHANTS */
+    {3, 1, 5, 4, 5, 2, 2, 4, 1, 1, 2, 3, 5, 3, 3, 3}}; /* REDSTONE_TRIDENT_ENCHANTS */
 
 inline bool validEnchantmentLevels(const EnchantmentLevels& levels) {
     for (std::size_t index = 0; index < levels.size(); ++index) {

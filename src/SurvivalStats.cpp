@@ -324,14 +324,14 @@ SurvivalTickResult SurvivalStats::update(float deltaTime) {
     return result;
 }
 
-AirTickResult SurvivalStats::updateAir(float deltaTime, bool headUnderwater) {
+AirTickResult SurvivalStats::updateAir(float deltaTime, bool headUnderwater, int respiration) {
     AirTickResult result;
     submerged = headUnderwater;
     if (!std::isfinite(deltaTime) || deltaTime <= 0.0f)
         return result;
     const float ticks = std::min(deltaTime, 0.25f) * 20.0f;
     if (headUnderwater) {
-        currentAir -= ticks;
+        currentAir -= ticks / static_cast<float>(1 + std::max(0, respiration)); // RESPIRATION
         while (currentAir <= -20.0f) { // vanilla: out of air for one second = one hit
             currentAir += 20.0f;
             if (damage(2.0f, 0))
