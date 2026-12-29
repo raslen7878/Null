@@ -84,6 +84,25 @@ inline void appendSignWorldText(std::vector<float>& out, const SignKey& key, Blo
                     corners[corner][1] = static_cast<float>(key.y) + heights[corner];
                     corners[corner][2] = static_cast<float>(key.z) + worldZ;
                 }
+                if (text.glowing) { // GLOW_INK: a bright outline just behind the letter
+                    constexpr float glow[4] = {0.55f, 1.0f, 0.9f, 1.0f};
+                    constexpr float shift[4][2] = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
+                    for (const auto& offset : shift) {
+                        float outline[4][3];
+                        for (int corner = 0; corner < 4; ++corner) {
+                            float worldX = 0.0f;
+                            float worldZ = 0.0f;
+                            signRotatePoint(steps, localX[sides[corner]] + offset[0] * unit,
+                                            frontZ - 0.001f, worldX, worldZ);
+                            outline[corner][0] = static_cast<float>(key.x) + worldX;
+                            outline[corner][1] = static_cast<float>(key.y) + heights[corner] +
+                                                 offset[1] * unit;
+                            outline[corner][2] = static_cast<float>(key.z) + worldZ;
+                        }
+                        signPushQuad(out, outline, column / 16.0f, row / 16.0f,
+                                     (column + glyph / 8.0f) / 16.0f, (row + 1.0f) / 16.0f, glow);
+                    }
+                }
                 signPushQuad(out, corners, column / 16.0f, row / 16.0f,
                              (column + glyph / 8.0f) / 16.0f, (row + 1.0f) / 16.0f, color);
             }

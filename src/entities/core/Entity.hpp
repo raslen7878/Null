@@ -62,6 +62,7 @@ enum class MobType {
     Boat, // BOAT
     Ravager, // RAID
     Vex,     // RAID
+    Bat,     // BAT
     Unknown
 };
 

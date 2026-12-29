@@ -2373,6 +2373,8 @@ const char* craftItemDisplayName(CraftItem item) {
         return "Cooked Salmon"; // FISH_ITEMS
     case CraftItem::InkSac:
         return "Ink Sac"; // FISH_ITEMS
+    case CraftItem::GlowInkSac:
+        return "Glow Ink Sac"; // GLOW_INK
     case CraftItem::LapisLazuli:
         return "Lapis Lazuli";
     case CraftItem::RedstoneDust:

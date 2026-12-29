@@ -324,5 +324,9 @@ enum class MobSound : std::uint16_t {
     VexDeath,
     VexCharge,
     TotemUse,
+    BatIdle, // BAT
+    BatHurt,
+    BatDeath,
+    BatTakeoff,
     Count
 };

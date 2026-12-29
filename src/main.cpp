@@ -153,6 +153,7 @@ template <class Animal> bool animalIsBaby(const Animal&, long) {
 #include "entities/mobs/passive/sheep/SheepModel.hpp"
 #include "entities/mobs/passive/snowman/Snowman.hpp"      // SNOWMAN
 #include "entities/mobs/passive/snowman/SnowmanModel.hpp" // SNOWMAN
+#include "entities/mobs/passive/bat/Bat.hpp"
 #include "entities/mobs/passive/squid/Squid.hpp"
 #include "entities/mobs/passive/squid/SquidModel.hpp"
 #include "entities/mobs/passive/turtle/Turtle.hpp"     // TURTLE
@@ -1091,6 +1092,8 @@ int main() {
         std::cerr << "Fish model unavailable\n";
     if (!AxolotlModel::initialize())
         std::cerr << "Axolotl model unavailable\n"; // AXOLOTL
+    if (!Bat::initialize())
+        std::cerr << "Bat model unavailable\n";
     if (!SquidModel::initialize())
         std::cerr << "Squid model unavailable\n";
     if (!TurtleModel::initialize())
@@ -1997,6 +2000,7 @@ int main() {
     float fishSpawnTimer = 8.0f;
     float axolotlSpawnTimer = 20.0f;   // AXOLOTL
     float glowSquidSpawnTimer = 25.0f; // GLOW_SQUID
+    float batSpawnTimer = 10.0f;       // BAT
     float squidSpawnTimer = 14.0f;
     float turtleSpawnTimer = 12.0f;     // TURTLE
     TurtleEggs::State turtleEggState;   // TURTLE_EGGS
@@ -7690,6 +7694,58 @@ int main() {
                 }
             }
         }
+        // BAT_KEY: G puts a bat in front of the player (for testing).
+        {
+            static bool batKeyWasDown = false;
+            const bool batKeyDown = glfwGetKey(window, GLFW_KEY_G) == GLFW_PRESS;
+            if (batKeyDown && !batKeyWasDown && !inventoryOpen && !craftingOpen &&
+                !signEditorOpen && sleepTimer < 0.0f) {
+                const Vec3 look = camera.forward();
+                const Vec3 feet = player.position();
+                entityManager.spawn(std::make_unique<Bat>(
+                    Vec3{feet.x + look.x * 2.5f, feet.y + 1.2f, feet.z + look.z * 2.5f}));
+            }
+if (batKeyDown) std::cerr << "[BAT] G pressed\n";
+            batKeyWasDown = batKeyDown;
+        }
+        // BAT: small groups in caves, at least 8 blocks under the terrain surface.
+        batSpawnTimer -= deltaTime;
+        if (batSpawnTimer <= 0.0f) {
+            batSpawnTimer = 12.0f;
+            constexpr int MaximumNaturalBats = 8;
+            int batCount = 0;
+            for (const auto& entity : entityManager.entities()) {
+                if (entity->mobType() == MobType::Bat)
+                    ++batCount;
+            }
+            std::uniform_real_distribution<float> batAngle(0.0f, 6.28318530718f);
+            std::uniform_real_distribution<float> batDistance(10.0f, 40.0f);
+            const Vec3 batPlayer = player.position();
+            for (int attempt = 0; attempt < 40 && batCount < MaximumNaturalBats; ++attempt) {
+                const float angle = batAngle(naturalMobSpawnRandom);
+                const float distance = batDistance(naturalMobSpawnRandom);
+                const int x = static_cast<int>(std::floor(batPlayer.x + std::cos(angle) * distance));
+                const int z = static_cast<int>(std::floor(batPlayer.z + std::sin(angle) * distance));
+                if (!world.isChunkLoadedAt(x, z))
+                    continue;
+                const int surface = world.terrainHeightAt(x, z);
+                const int y = surface - 8 - static_cast<int>(naturalMobSpawnRandom() % 48U);
+                Block low = Block::Air;
+                Block high = Block::Air;
+                if (!world.tryGetBlockAtWorld(x, y, z, low) ||
+                    !world.tryGetBlockAtWorld(x, y + 1, z, high) || low != Block::Air ||
+                    high != Block::Air)
+                    continue;
+                const int group = 1 + static_cast<int>(naturalMobSpawnRandom() % 3U);
+                for (int member = 0; member < group && batCount < MaximumNaturalBats; ++member) {
+                    entityManager.spawn(std::make_unique<Bat>(
+                        Vec3{static_cast<float>(x) + 0.5f, static_cast<float>(y),
+                             static_cast<float>(z) + 0.5f}));
+                    ++batCount;
+                }
+                break;
+            }
+        }
         // AXOLOTL: 1-3 axolotls in water over clay (like the pools of the lush
         // caves).
         axolotlSpawnTimer -= deltaTime;
@@ -13163,7 +13219,25 @@ int main() {
                 if (bellAnimation.ring(world, target.block.x, target.block.y, target.block.z))
                     soundManager.playBellRing();
             } else if (isSignBlock(target.blockType)) { // WOOD_SIGN_TEXT
-                openSignEditor(target.block.x, target.block.y, target.block.z, false);
+                // GLOW_INK: a glow ink sac in hand makes a written sign glow
+                const SignText* written =
+                    signs.find(target.block.x, target.block.y, target.block.z);
+                ItemStack held = inventory.selectedStack();
+                if (written != nullptr && !written->glowing &&
+                    held.craftItem == CraftItem::GlowInkSac && held.count > 0) {
+                    SignText glowingText = *written;
+                    glowingText.glowing = true;
+                    signs.set(target.block.x, target.block.y, target.block.z, glowingText);
+                    std::string glowError;
+                    if (!saveSigns(worldDirectory, signs, glowError))
+                        std::cerr << glowError << '\n';
+                    if (--held.count == 0)
+                        held = {};
+                    (void)inventory.setSlot(
+                        Inventory::MainSlotCount + inventory.selectedHotbar(), held);
+                } else {
+                    openSignEditor(target.block.x, target.block.y, target.block.z, false);
+                }
             } else if (isFenceGateBlock(target.blockType)) { // WOOD_FENCES
                 const bool wasOpen = isFenceGateOpen(target.blockType);
                 const int gateWood = fenceGateWoodType(target.blockType); // WOOD_FENCE_ITEMS
@@ -14736,6 +14810,7 @@ int main() {
     AxolotlModel::shutdown(); // AXOLOTL
     MapSystem::shutdown();    // MAPS
     SquidModel::shutdown();
+    Bat::shutdown(); // BAT
     TurtleModel::shutdown();  // TURTLE
     DolphinModel::shutdown(); // DOLPHIN
     soundManager.shutdown();

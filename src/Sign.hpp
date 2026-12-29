@@ -18,6 +18,7 @@ constexpr float SignMaxLineWidth = 90.0f;     // glyph pixels; the board is 96 p
 
 struct SignText {
     std::array<std::string, SignLineCount> lines;
+    bool glowing{false}; // GLOW_INK
     bool empty() const {
         for (const std::string& line : lines) {
             if (!line.empty())
@@ -131,7 +132,7 @@ inline void signEditMove(SignEditState& state, int delta) {
 namespace signsave {
 
 constexpr std::array<unsigned char, 8> Magic{{'M', 'V', 'S', 'I', 'G', 'N', 'S', '1'}};
-constexpr std::uint32_t FileVersion = 1;
+constexpr std::uint32_t FileVersion = 2; // GLOW_INK: one flag byte after the lines; 1 still loads
 constexpr std::size_t HeaderSize = 8 + 4 + 4;
 constexpr std::uint32_t MaximumSigns = 1000000;
 constexpr std::size_t MaximumStoredLine = 32;
@@ -183,6 +184,7 @@ inline bool saveSigns(const std::filesystem::path& worldDirectory, const SignMan
             bytes.push_back(static_cast<unsigned char>(line.size()));
             bytes.insert(bytes.end(), line.begin(), line.end());
         }
+        bytes.push_back(entry.second.glowing ? 1 : 0);
     }
     std::error_code ec;
     std::filesystem::create_directories(worldDirectory, ec);
@@ -241,7 +243,7 @@ inline bool loadSigns(const std::filesystem::path& worldDirectory, SignManager& 
     std::uint32_t version = 0;
     std::uint32_t count = 0;
     if (!read32(bytes, offset, version) || !read32(bytes, offset, count) ||
-        version != FileVersion || count > MaximumSigns) {
+        (version != 1 && version != FileVersion) || count > MaximumSigns) {
         error = "Unsupported or damaged sign file";
         return false;
     }
@@ -272,6 +274,13 @@ inline bool loadSigns(const std::filesystem::path& worldDirectory, SignManager& 
                 error = "Invalid sign data";
                 return false;
             }
+        }
+        if (version >= 2) {
+            if (offset >= bytes.size()) {
+                error = "Invalid sign data";
+                return false;
+            }
+            text.glowing = bytes[offset++] != 0;
         }
         loaded.set(static_cast<int>(rawX), static_cast<int>(rawY), static_cast<int>(rawZ), text);
     }

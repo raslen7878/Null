@@ -476,6 +476,8 @@ int craftItemTile(CraftItem item) {
         return static_cast<int>(UiTextureTile::AncientDebris);
     case CraftItem::NetheriteScrap: // NETHERITE
         return static_cast<int>(UiTextureTile::NetheriteScrap);
+    case CraftItem::GlowInkSac: // GLOW_INK
+        return static_cast<int>(UiTextureTile::GlowInkSac);
     case CraftItem::NetheriteIngot: // NETHERITE
         return static_cast<int>(UiTextureTile::NetheriteIngot);
     case CraftItem::TotemOfUndying:

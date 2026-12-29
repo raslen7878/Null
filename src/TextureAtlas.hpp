@@ -363,6 +363,7 @@ enum class UiTextureTile : int {
     NetheriteIngot = 1368,
     StrengthPotion = 1369,       // REDSTONE_STRENGTH_POTION
     SplashStrengthPotion = 1370, // REDSTONE_STRENGTH_POTION
+    GlowInkSac = 1371, // GLOW_INK
 };
 
 // BOW_ANIM: which picture the bow in the hand shows: 0 = at rest, 1..3 = being drawn.

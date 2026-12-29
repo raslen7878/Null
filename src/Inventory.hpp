@@ -382,7 +382,8 @@ enum class CraftItem : std::uint16_t {
     NetheriteIngot = 273,
     StrengthPotion = 274,       // REDSTONE_STRENGTH_POTION
     SplashStrengthPotion = 275, // REDSTONE_STRENGTH_POTION
-    Count = 276
+    GlowInkSac = 276, // GLOW_INK
+    Count = 277
 };
 
 inline bool isValidCraftItem(CraftItem item) {

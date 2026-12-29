@@ -1694,6 +1694,13 @@ float mobBaseGain(MobSound sound) {
         return 0.25f;
     case MobSound::ChickenPlop:
         return 0.7f;
+    case MobSound::BatIdle: // BAT
+        return 0.25f;
+    case MobSound::BatTakeoff:
+        return 0.3f;
+    case MobSound::BatHurt:
+    case MobSound::BatDeath:
+        return 0.5f;
     case MobSound::SquidHurt:
         return 0.6f;
     case MobSound::SquidDeath:
@@ -2207,6 +2214,10 @@ void SoundManager::loadMobSounds(const std::filesystem::path& audioDirectory) {
         {MobSound::ChickenBabyDeath, "entities/chicken/baby_chicken", {"death.ogg"}},
         {MobSound::ChickenBabyStep, "entities/chicken/baby_chicken", {"step.ogg"}},
         {MobSound::ChickenPlop, "entities/chicken", {"plop.ogg"}},
+        {MobSound::BatIdle, "entities/bat", numberedNames("idle", 4)}, // BAT
+        {MobSound::BatHurt, "entities/bat", numberedNames("hurt", 4)},
+        {MobSound::BatDeath, "entities/bat", {"death.ogg"}},
+        {MobSound::BatTakeoff, "entities/bat", {"takeoff.ogg"}},
         {MobSound::SquidHurt, "entities/squid", numberedNames("hurt", 4)},
         {MobSound::SquidDeath, "entities/squid", numberedNames("death", 3)},
         {MobSound::SquidSwim, "entities/squid", numberedNames("ambient", 5)},

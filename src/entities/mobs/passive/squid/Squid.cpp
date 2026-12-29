@@ -46,9 +46,9 @@ Squid::Squid(Vec3 feetPosition, bool baby, bool glow) // GLOW_SQUID
 
 void Squid::onHurt(bool died) {
     pendingSounds.push_back(died ? MobSound::SquidDeath : MobSound::SquidHurt);
-    if (died && !isBaby() && !glowing) { // FISH_ITEMS: 1-3 ink sacs (GLOW_SQUID: none)
+    if (died && !isBaby()) { // FISH_ITEMS: 1-3 ink sacs (GLOW_SQUID: glow ink sacs)
         ItemStack drop;
-        drop.craftItem = CraftItem::InkSac;
+        drop.craftItem = glowing ? CraftItem::GlowInkSac : CraftItem::InkSac;
         drop.count = static_cast<int>(randomRange(1.0f, 3.999f));
         pendingDrops.push_back(drop);
     }

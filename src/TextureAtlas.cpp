@@ -1301,7 +1301,8 @@ bool patchUiAtlas(LoadedImage& atlas, const std::filesystem::path& directory) {
     // NETHERITE: item icons
     for (const auto& [file, tile] : {std::pair{"ancient_debris.png", UiTextureTile::AncientDebris},
                                      std::pair{"netherite_scrap.png", UiTextureTile::NetheriteScrap},
-                                     std::pair{"netherite_ingot.png", UiTextureTile::NetheriteIngot}}) {
+                                     std::pair{"netherite_ingot.png", UiTextureTile::NetheriteIngot},
+                                     std::pair{"glow_ink_sac.png", UiTextureTile::GlowInkSac}}) {
         LoadedImage icon;
         const std::filesystem::path iconPath = directory / (tile == UiTextureTile::AncientDebris ? "block_icons" : "items") / file;
         if (!loadPngRgba(iconPath.string(), icon)
