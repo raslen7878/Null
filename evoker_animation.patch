@@ -1,0 +1,114 @@
+diff --git a/src/entities/mobs/hostile/pillager/Pillager.cpp b/src/entities/mobs/hostile/pillager/Pillager.cpp
+index 685925e..46a126e 100644
+--- a/src/entities/mobs/hostile/pillager/Pillager.cpp
++++ b/src/entities/mobs/hostile/pillager/Pillager.cpp
+@@ -287,6 +287,12 @@ void Pillager::afterPhysics(float deltaTime) {
+     animTime += deltaTime;
+     attackSwing = std::max(0.0f, attackSwing - 3.0f * deltaTime);
+     castPose = std::max(0.0f, castPose - deltaTime);
++    // EVOKER_ANIM: release the spell after 1 s of wind-up, ease the arms up and down.
++    if (spellPending && castPose <= 1.0f) {
++        (castingVex ? vexSpell : fangSpell) = true;
++        spellPending = false;
++    }
++    castBlend += ((castPose > 0.0f ? 1.0f : 0.0f) - castBlend) * std::min(1.0f, 7.0f * deltaTime);
+     // CROSSBOW_ANIM: ease into the loading pose when the charge starts and out when it ends.
+     chargePose += ((crossbowChargeTicks > 0 ? 1.0f : 0.0f) - chargePose) *
+                   std::min(1.0f, 12.0f * deltaTime);
+@@ -334,17 +340,23 @@ void Pillager::draw(GLuint shaderProgram) const {
+         const float swing = std::sin(walkPhase) * 45.0f * (dying ? 0.0f : walkBlend);
+         angles[PillagerModel::RightLeg] = swing;
+         angles[PillagerModel::LeftLeg] = -swing;
+-        const bool casting = !dying && castPose > 0.0f;
+-        angles[PillagerModel::RightArm] = casting ? -150.0f + std::sin(animTime * 12.0f) * 15.0f
+-                                                  : -swing * 0.6f;
+-        angles[PillagerModel::LeftArm] = casting ? -150.0f - std::sin(animTime * 12.0f) * 15.0f
+-                                                 : swing * 0.6f;
+-        angles[PillagerModel::Head] = dying ? 0.0f : modelHeadPitch();
++        // EVOKER_ANIM: arms spread up and out, hands drawing small circles.
++        std::array<float, PillagerModel::PartCount> rollAngles{};
++        const float cast = dying ? 0.0f : castBlend;
++        const float wave = std::sin(animTime * 13.0f);
++        const float circle = std::cos(animTime * 13.0f);
++        const float walkArm = swing * 0.6f * (1.0f - cast);
++        angles[PillagerModel::RightArm] = -walkArm + cast * 20.0f * circle;
++        angles[PillagerModel::LeftArm] = walkArm - cast * 20.0f * circle;
++        rollAngles[PillagerModel::RightArm] = -cast * (125.0f + 12.0f * wave);
++        rollAngles[PillagerModel::LeftArm] = cast * (125.0f + 12.0f * wave);
++        angles[PillagerModel::Head] = dying ? 0.0f : modelHeadPitch() - 8.0f * cast;
+         yawAngles[PillagerModel::Head] = dying ? 0.0f : relativeHeadYaw();
+         const float fallen = deathProgress();
+         robe->draw(shaderProgram, position, yaw, angles.data(), angles.size(),
+                    dying ? 0.3f + 0.7f * (1.0f - fallen) : hurtTimer / Entity::HurtDuration,
+-                   -90.0f * std::sqrt(std::min(1.0f, fallen * 1.6f)), yawAngles.data(), nullptr);
++                   -90.0f * std::sqrt(std::min(1.0f, fallen * 1.6f)), yawAngles.data(),
++                   rollAngles.data());
+         return;
+     }
+     if (vindicator) {
+diff --git a/src/entities/mobs/hostile/pillager/Pillager.hpp b/src/entities/mobs/hostile/pillager/Pillager.hpp
+index 37176d7..75dbe27 100644
+--- a/src/entities/mobs/hostile/pillager/Pillager.hpp
++++ b/src/entities/mobs/hostile/pillager/Pillager.hpp
+@@ -25,10 +25,19 @@ class Pillager : public Mob {
+         return value;
+     }
+     void castSpell(bool vexes) {
+-        (vexes ? vexSpell : fangSpell) = true;
+-        castPose = 1.5f;
++        // EVOKER_ANIM: the arms rise first; the magic is released in afterPhysics.
++        castingVex = vexes;
++        spellPending = true;
++        castPose = 2.0f;
+         pendingSounds.push_back(MobSound::EvokerCast);
+     }
++    // EVOKER_ANIM: for the hand particles.
++    bool isCasting() const {
++        return castPose > 0.0f && !dying;
++    }
++    bool isCastingVex() const {
++        return castingVex;
++    }
+     bool isVindicator() const {
+         return vindicator;
+     }
+@@ -62,6 +71,9 @@ class Pillager : public Mob {
+     bool fangSpell{false};
+     bool vexSpell{false};
+     float castPose{0.0f};
++    float castBlend{0.0f}; // 0 = arms down, 1 = arms raised
++    bool castingVex{false};
++    bool spellPending{false};
+     float attackSwing{0.0f};
+     float walkPhase{0.0f};
+     float walkBlend{0.0f};
+diff --git a/src/main.cpp b/src/main.cpp
+index df6f064..d4ea530 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -6443,6 +6443,25 @@ int main() {
+             }
+             survival.totemReady = holdsTotem;
+             bool fangSound = false;
++            // EVOKER_ANIM: coloured swirls at both raised hands.
++            for (const auto& entity : entityManager.entities()) {
++                if (entity->mobType() != MobType::Pillager)
++                    continue;
++                const auto* evoker = static_cast<const Pillager*>(entity.get());
++                if (!evoker->isEvoker() || !evoker->isCasting() ||
++                    ambientParticles.random01() > deltaTime * 25.0f)
++                    continue;
++                const float turn = evoker->yaw * 0.01745329252f;
++                const bool vex = evoker->isCastingVex();
++                for (const float side : {-0.8f, 0.8f}) {
++                    const Vec3 hand{evoker->position.x + std::cos(turn) * side,
++                                    evoker->position.y + 1.55f,
++                                    evoker->position.z - std::sin(turn) * side};
++                    ambientParticles.spawn(AmbientParticleKind::Spell, hand, {0.0f, 0.4f, 0.0f},
++                                           vex ? 0.7f : 0.4f, vex ? 0.7f : 0.3f,
++                                           vex ? 0.8f : 0.35f, 0.15f, 0.6f, 0.0f);
++                }
++            }
+             for (const IllagerMagic::Hit& hit : illagerMagic.update(deltaTime, world, entityManager,
+                                                                     player.position(), fangSound)) {
+                 hurtPlayerFrom(hit.source, hit.damage);

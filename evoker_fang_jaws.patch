@@ -1,0 +1,39 @@
+diff --git a/src/IllagerMagic.cpp b/src/IllagerMagic.cpp
+index 5aa3a94..3364b5e 100644
+--- a/src/IllagerMagic.cpp
++++ b/src/IllagerMagic.cpp
+@@ -23,8 +23,9 @@ constexpr int MaximumVexes = 6;
+ bool IllagerMagic::initialize() {
+     std::vector<ModelPart> parts(PartCount); // skin 64 x 32
+     parts[Base] = {{0, 0, 0}, {-5, -12, -5}, {5, 0, 5}, 0, 0};
+-    parts[FrontJaw] = {{0, 0, 2}, {-2, 0, -1}, {2, 14, 7}, 40, 0};
+-    parts[BackJaw] = {{0, 0, -2}, {-2, 0, -7}, {2, 14, 1}, 40, 0};
++    // two jaws facing each other: 4 thick, 8 wide, hinged left and right
++    parts[FrontJaw] = {{-2, 0, 0}, {-2, 0, -4}, {2, 14, 4}, 40, 0};
++    parts[BackJaw] = {{2, 0, 0}, {-2, 0, -4}, {2, 14, 4}, 40, 0};
+     fangModel = std::make_unique<SkinModel>("assets/textures/entity/illager/evoker_fangs.png",
+                                             parts, 1.0f / 16.0f);
+     if (!fangModel->isValid()) { // no picture: plain bone colour, never invisible fangs
+@@ -138,15 +139,17 @@ void IllagerMagic::draw(GLuint shaderProgram) const {
+         if (fang.delay > 0.0f)
+             continue;
+         std::array<float, PartCount> angles{};
+-        const float open =
+-            fang.age < 0.35f ? 1.0f : std::max(0.0f, 1.0f - (fang.age - 0.35f) * 8.0f);
+-        angles[FrontJaw] = 35.0f * open;
+-        angles[BackJaw] = -35.0f * open;
++        std::array<float, PartCount> roll{};
++        // wide open while rising, then they snap shut and cross a little
++        const float shut = std::clamp((fang.age - 0.28f) * 12.0f, 0.0f, 1.0f);
++        const float open = 40.0f - 47.0f * shut * shut;
++        roll[FrontJaw] = open;
++        roll[BackJaw] = -open;
+         // rises out of the ground, then sinks back
+         const float rise = std::min({1.0f, fang.age * 5.0f, (FangLife - fang.age) * 4.0f});
+         Vec3 position = fang.position;
+         position.y -= (1.0f - std::max(0.0f, rise)) * 0.9f;
+         fangModel->draw(shaderProgram, position, fang.yaw, angles.data(), angles.size(), 0.0f, 0.0f,
+-                        nullptr, nullptr);
++                        nullptr, roll.data());
+     }
+ }

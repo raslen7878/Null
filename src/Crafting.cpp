@@ -2556,7 +2556,11 @@ constexpr std::array<CraftRecipe, static_cast<std::size_t>(CraftRecipeId::Count)
      // NETHERITE: 4 scrap + 4 gold ingots
      {CraftRecipeId::NetheriteIngot, "Netherite Ingot",
       {Block::Air, CraftItem::NetheriteScrap, 4}, {Block::Air, CraftItem::GoldIngot, 4},
-      CraftItem::NetheriteIngot, ToolType::None, 1}}};
+      CraftItem::NetheriteIngot, ToolType::None, 1},
+     // ARMOR_STAND: 6 sticks and a smooth stone slab
+     {CraftRecipeId::ArmorStand, "Armor Stand",
+      {Block::Air, CraftItem::Stick, 6}, {Block::SmoothStoneSlab, CraftItem::None, 1},
+      CraftItem::ArmorStand, ToolType::None, 1}}};
 
 #undef CONCRETE_POWDER_RECIPE
 #undef TERRACOTTA_DYE_RECIPE
@@ -4305,7 +4309,10 @@ constexpr std::array<CraftPattern, static_cast<std::size_t>(CraftRecipeId::Count
        RecipeIngredient{Block::Air, CraftItem::IronIngot, 1}, Planks, Planks, Planks, Planks}},
      // Netherite Ingot (NETHERITE)
      {3, 3, true, true,
-      {RecipeIngredient{Block::Air, CraftItem::NetheriteScrap, 1}, RecipeIngredient{Block::Air, CraftItem::NetheriteScrap, 1}, RecipeIngredient{Block::Air, CraftItem::NetheriteScrap, 1}, RecipeIngredient{Block::Air, CraftItem::NetheriteScrap, 1}, RecipeIngredient{Block::Air, CraftItem::GoldIngot, 1}, RecipeIngredient{Block::Air, CraftItem::GoldIngot, 1}, RecipeIngredient{Block::Air, CraftItem::GoldIngot, 1}, RecipeIngredient{Block::Air, CraftItem::GoldIngot, 1}}}}};
+      {RecipeIngredient{Block::Air, CraftItem::NetheriteScrap, 1}, RecipeIngredient{Block::Air, CraftItem::NetheriteScrap, 1}, RecipeIngredient{Block::Air, CraftItem::NetheriteScrap, 1}, RecipeIngredient{Block::Air, CraftItem::NetheriteScrap, 1}, RecipeIngredient{Block::Air, CraftItem::GoldIngot, 1}, RecipeIngredient{Block::Air, CraftItem::GoldIngot, 1}, RecipeIngredient{Block::Air, CraftItem::GoldIngot, 1}, RecipeIngredient{Block::Air, CraftItem::GoldIngot, 1}}},
+     // Armor Stand (ARMOR_STAND)
+     {3, 3, false, true,
+      {RecipeIngredient{Block::Air, CraftItem::Stick, 1}, RecipeIngredient{Block::Air, CraftItem::Stick, 1}, RecipeIngredient{Block::Air, CraftItem::Stick, 1}, RecipeIngredient{}, RecipeIngredient{Block::Air, CraftItem::Stick, 1}, RecipeIngredient{}, RecipeIngredient{Block::Air, CraftItem::Stick, 1}, RecipeIngredient{Block::SmoothStoneSlab, CraftItem::None, 1}, RecipeIngredient{Block::Air, CraftItem::Stick, 1}}}}};
 
 #undef REDSTONE_BUTTON_PATTERN
 #undef REDSTONE_PLATE_PATTERN

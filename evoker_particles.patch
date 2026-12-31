@@ -1,0 +1,35 @@
+diff --git a/src/main.cpp b/src/main.cpp
+index d4ea530..bf829f0 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -6449,7 +6449,7 @@ int main() {
+                     continue;
+                 const auto* evoker = static_cast<const Pillager*>(entity.get());
+                 if (!evoker->isEvoker() || !evoker->isCasting() ||
+-                    ambientParticles.random01() > deltaTime * 25.0f)
++                    ambientParticles.random01() > deltaTime * 30.0f)
+                     continue;
+                 const float turn = evoker->yaw * 0.01745329252f;
+                 const bool vex = evoker->isCastingVex();
+@@ -6457,9 +6457,18 @@ int main() {
+                     const Vec3 hand{evoker->position.x + std::cos(turn) * side,
+                                     evoker->position.y + 1.55f,
+                                     evoker->position.z - std::sin(turn) * side};
+-                    ambientParticles.spawn(AmbientParticleKind::Spell, hand, {0.0f, 0.4f, 0.0f},
+-                                           vex ? 0.7f : 0.4f, vex ? 0.7f : 0.3f,
+-                                           vex ? 0.8f : 0.35f, 0.15f, 0.6f, 0.0f);
++                    for (int n = 0; n < 2; ++n) { // like the potion swirls
++                        const auto jitter = [&]() {
++                            return (ambientParticles.random01() - 0.5f) * 0.3f;
++                        };
++                        spawnDescribedParticle(
++                            "effect", Vec3{hand.x + jitter(), hand.y + jitter(), hand.z + jitter()},
++                            Vec3{jitter() * 0.5f, 0.15f + ambientParticles.random01() * 0.3f,
++                                 jitter() * 0.5f},
++                            vex ? 0.7f : 0.55f, vex ? 0.7f : 0.3f, vex ? 0.85f : 0.6f,
++                            0.22f + ambientParticles.random01() * 0.1f,
++                            0.6f + ambientParticles.random01() * 0.6f, -0.05f);
++                    }
+                 }
+             }
+             for (const IllagerMagic::Hit& hit : illagerMagic.update(deltaTime, world, entityManager,

@@ -2057,6 +2057,9 @@ float mobBaseGain(MobSound sound) {
         return 1.0f; // REDSTONE_TRIDENT_SOUNDS
     case MobSound::TridentRiptide3:
         return 1.0f; // REDSTONE_TRIDENT_SOUNDS
+    case MobSound::ArmorStandHit:
+    case MobSound::ArmorStandBreak:
+        return 0.8f;
     case MobSound::Count:
         break;
     }
@@ -2218,6 +2221,8 @@ void SoundManager::loadMobSounds(const std::filesystem::path& audioDirectory) {
         {MobSound::BatHurt, "entities/bat", numberedNames("hurt", 4)},
         {MobSound::BatDeath, "entities/bat", {"death.ogg"}},
         {MobSound::BatTakeoff, "entities/bat", {"takeoff.ogg"}},
+        {MobSound::ArmorStandHit, "entities/armorstand", numberedNames("hit", 4)},
+        {MobSound::ArmorStandBreak, "entities/armorstand", numberedNames("break", 4)},
         {MobSound::SquidHurt, "entities/squid", numberedNames("hurt", 4)},
         {MobSound::SquidDeath, "entities/squid", numberedNames("death", 3)},
         {MobSound::SquidSwim, "entities/squid", numberedNames("ambient", 5)},

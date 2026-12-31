@@ -1,0 +1,63 @@
+diff --git a/src/UiAssets.cpp b/src/UiAssets.cpp
+index 450084c..85e76bf 100644
+--- a/src/UiAssets.cpp
++++ b/src/UiAssets.cpp
+@@ -410,23 +410,23 @@ UiAssets loadUiAssets(const std::string& directory) {
+                                 "diamond_chestplate",
+                                 "diamond_leggings",
+                                 "diamond_boots",
+-                                "",
+-                                "",
+-                                "",
+-                                "",
++                                "leather_helmet",
++                                "leather_chestplate",
++                                "leather_leggings",
++                                "leather_boots",
+                                 "golden_helmet",
+                                 "golden_chestplate",
+                                 "golden_leggings",
+                                 "golden_boots",
+-                                "",
+-                                "",
+-                                "",
+-                                "",
+-                                "",
+-                                "",
+-                                "",
+-                                "",
+-                                "",
++                                "chainmail_helmet",
++                                "chainmail_chestplate",
++                                "chainmail_leggings",
++                                "chainmail_boots",
++                                "netherite_helmet",
++                                "netherite_chestplate",
++                                "netherite_leggings",
++                                "netherite_boots",
++                                "turtle_helmet",
+                                 "copper_helmet",
+                                 "copper_chestplate",
+                                 "copper_leggings",
+@@ -435,8 +435,19 @@ UiAssets loadUiAssets(const std::string& directory) {
+     for (std::size_t i = 1; i < sizeof(armorNames) / sizeof(armorNames[0]); ++i) {
+         if (armorNames[i][0] == '\0')
+             continue;
+-        assets.armorItems[i] =
+-            loadFirstTexture(armorNames[i], {directory + "/items/" + armorNames[i] + ".png"});
++        const std::string path = directory + "/items/" + armorNames[i] + ".png";
++        LoadedImage leather;
++        if (std::string(armorNames[i]).rfind("leather_", 0) == 0 && loadPngRgba(path, leather)) {
++            constexpr int brown[3] = {0xA0, 0x65, 0x40}; // the file is grey
++            for (std::size_t p = 0; p + 3 < leather.rgba.size(); p += 4) {
++                for (std::size_t c = 0; c < 3; ++c)
++                    leather.rgba[p + c] =
++                        static_cast<unsigned char>(leather.rgba[p + c] * brown[c] / 255);
++            }
++            assets.armorItems[i] = createTexture(leather);
++        } else {
++            assets.armorItems[i] = loadFirstTexture(armorNames[i], {path});
++        }
+     }
+     return assets;
+ }

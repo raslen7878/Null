@@ -1,0 +1,121 @@
+diff --git a/src/Raid.cpp b/src/Raid.cpp
+index ea51a90..242c038 100644
+--- a/src/Raid.cpp
++++ b/src/Raid.cpp
+@@ -13,11 +13,13 @@
+ #include <memory>
+ 
+ namespace {
+-constexpr int Pillagers[Raid::WaveCount] = {4, 4, 5, 6};
+-constexpr int Witches[Raid::WaveCount] = {0, 1, 1, 2};
+-constexpr int Vindicators[Raid::WaveCount] = {0, 1, 2, 3};
+-constexpr int Ravagers[Raid::WaveCount] = {0, 0, 1, 1};
+-constexpr int Evokers[Raid::WaveCount] = {0, 0, 1, 1};
++// Minecraft Java's base raiders for waves 1..7
++constexpr int Pillagers[Raid::MaxWaves] = {4, 3, 3, 4, 4, 4, 2};
++constexpr int Witches[Raid::MaxWaves] = {0, 0, 0, 3, 0, 0, 1};
++constexpr int Vindicators[Raid::MaxWaves] = {0, 2, 0, 1, 4, 2, 5};
++constexpr int Ravagers[Raid::MaxWaves] = {0, 0, 1, 0, 1, 0, 2};
++constexpr int Evokers[Raid::MaxWaves] = {0, 0, 0, 0, 1, 1, 2};
++constexpr int WavesFor[3] = {3, 5, 7};
+ 
+ float flatDistance(Vec3 a, Vec3 b) {
+     return std::hypot(a.x - b.x, a.z - b.z);
+@@ -61,6 +63,7 @@ Raid::Events Raid::update(float deltaTime, World& world, EntityManager& entities
+         center = {villagers.x * share, villagers.y * share, villagers.z * share};
+         badOmen = 0.0f;
+         running = true;
++        totalWaves = WavesFor[difficulty];
+         wave = 0;
+         waveSize = 0;
+         waveDelay = 5.0f;
+@@ -85,7 +88,7 @@ Raid::Events Raid::update(float deltaTime, World& world, EntityManager& entities
+     }
+ 
+     if (waveSize == 0 || alive == 0) { // between two waves
+-        if (wave >= WaveCount) {
++        if (wave >= totalWaves) {
+             hero = HeroSeconds;
+             stop(entities);
+             return events;
+@@ -150,7 +153,7 @@ bool Raid::save(const std::filesystem::path& directory) const {
+     // the raiders themselves are not saved, so a wave still being fought is not counted
+     const int finished = running && waveSize > 0 ? wave - 1 : wave;
+     file << badOmen << ' ' << hero << ' ' << running << ' ' << finished << ' ' << center.x << ' '
+-         << center.y << ' ' << center.z << '\n';
++         << center.y << ' ' << center.z << ' ' << difficulty << ' ' << totalWaves << '\n';
+     return static_cast<bool>(file.flush());
+ }
+ 
+@@ -163,10 +166,16 @@ void Raid::load(const std::filesystem::path& directory) {
+     Vec3 at{};
+     if (!(file >> omen >> heroLeft >> wasRunning >> finished >> at.x >> at.y >> at.z))
+         return; // no file yet, or a damaged one
++    int level = 1;
++    int total = 4; // a file from before this change: that raid had 4 waves
++    if (file >> level >> total) {
++        difficulty = std::clamp(level, 0, 2);
++    }
++    totalWaves = std::clamp(total, 1, MaxWaves);
+     badOmen = std::clamp(omen, 0.0f, BadOmenSeconds);
+     hero = std::clamp(heroLeft, 0.0f, HeroSeconds);
+     running = wasRunning;
+-    wave = std::clamp(finished, 0, WaveCount);
++    wave = std::clamp(finished, 0, totalWaves);
+     center = at;
+     waveSize = 0;
+     waveDelay = 0.0f;
+diff --git a/src/Raid.hpp b/src/Raid.hpp
+index 2ef8260..c827249 100644
+--- a/src/Raid.hpp
++++ b/src/Raid.hpp
+@@ -12,7 +12,7 @@ class World;
+ 
+ class Raid {
+   public:
+-    static constexpr int WaveCount = 4;
++    static constexpr int MaxWaves = 7;
+     static constexpr float BadOmenSeconds = 6000.0f;
+     static constexpr float HeroSeconds = 2400.0f;
+ 
+@@ -24,6 +24,12 @@ class Raid {
+ 
+     Events update(float deltaTime, World& world, EntityManager& entities, Vec3 playerPosition);
+     // RAID_SAVE: raid.txt in the world folder. A raid in progress restarts its current wave.
++    // RAID_WAVES: easy 3, normal 5, hard 7. A running raid keeps the one it started with.
++    const char* cycleDifficulty() {
++        difficulty = (difficulty + 1) % 3;
++        constexpr const char* Names[3] = {"Easy (3 waves)", "Normal (5 waves)", "Hard (7 waves)"};
++        return Names[difficulty];
++    }
+     bool save(const std::filesystem::path& directory) const;
+     void load(const std::filesystem::path& directory);
+     void giveBadOmen() {
+@@ -57,6 +63,8 @@ class Raid {
+     bool running{false};
+     int wave{0};
+     int waveSize{0};
++    int difficulty{1};  // for the next raid: 0 easy, 1 normal, 2 hard
++    int totalWaves{5};  // of the running raid
+     float waveDelay{0.0f};
+     float awaySeconds{0.0f};
+     float thinkSeconds{0.0f};
+diff --git a/src/main.cpp b/src/main.cpp
+index f5e8d07..b3cab6f 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -5263,7 +5263,13 @@ int main() {
+         {                                               // RAID
+             const bool testKey = glfwGetKey(window, GLFW_KEY_HOME) == GLFW_PRESS;
+             if (testKey && !raidTestKeyWasDown) {
+-                raid.giveBadOmen(); // HOME: to test it
++                if (glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS ||
++                    glfwGetKey(window, GLFW_KEY_RIGHT_SHIFT) == GLFW_PRESS) {
++                    // RAID_WAVES: Shift+HOME picks the difficulty of the next raid
++                    std::cout << "Raid difficulty: " << raid.cycleDifficulty() << std::endl;
++                } else {
++                    raid.giveBadOmen(); // HOME: to test it
++                }
+             }
+             raidTestKeyWasDown = testKey;
+             const Raid::Events raidEvents =

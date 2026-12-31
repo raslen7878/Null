@@ -1,0 +1,162 @@
+diff --git a/src/Crafting.hpp b/src/Crafting.hpp
+index 39bccf9..dd580ab 100644
+--- a/src/Crafting.hpp
++++ b/src/Crafting.hpp
+@@ -365,6 +365,7 @@ enum class CraftRecipeId : std::size_t {
+     BrownDyeFromCocoa, // COCOA_RECIPES
+     Cookie,
+     SmithingTable,   // SMITHING_TABLE
++    NetheriteIngot,  // NETHERITE
+     Count
+ };
+ 
+diff --git a/src/DroppedItems.cpp b/src/DroppedItems.cpp
+index c4ee966..f1ffb85 100644
+--- a/src/DroppedItems.cpp
++++ b/src/DroppedItems.cpp
+@@ -470,6 +470,12 @@ int craftItemTile(CraftItem item) {
+         return static_cast<int>(UiTextureTile::PumpkinPie);
+     case CraftItem::RabbitStew:
+         return static_cast<int>(UiTextureTile::RabbitStew);
++    case CraftItem::AncientDebris: // NETHERITE
++        return static_cast<int>(UiTextureTile::AncientDebris);
++    case CraftItem::NetheriteScrap: // NETHERITE
++        return static_cast<int>(UiTextureTile::NetheriteScrap);
++    case CraftItem::NetheriteIngot: // NETHERITE
++        return static_cast<int>(UiTextureTile::NetheriteIngot);
+     case CraftItem::TotemOfUndying:
+         return static_cast<int>(UiTextureTile::Totem);
+     case CraftItem::Clock:
+diff --git a/src/Furnace.cpp b/src/Furnace.cpp
+index 43a2096..ac26847 100644
+--- a/src/Furnace.cpp
++++ b/src/Furnace.cpp
+@@ -228,6 +228,10 @@ bool furnaceSmeltResult(const ItemStack& input, ItemStack& result) {
+             result = ItemStack{Block::Air, 1, ToolType::None, 0, CraftItem::GoldIngot};
+             return true;
+         }
++        if (input.craftItem == CraftItem::AncientDebris) { // NETHERITE
++            result = ItemStack{Block::Air, 1, ToolType::None, 0, CraftItem::NetheriteScrap};
++            return true;
++        }
+         if (input.craftItem == CraftItem::RawBeef) {
+             result = ItemStack{Block::Air, 1, ToolType::None, 0, CraftItem::CookedBeef};
+             return true;
+@@ -325,7 +329,8 @@ bool furnaceCanSmelt(const ItemStack& stack, Block furnaceBlock) {
+     if (furnaceBlock == Block::BlastFurnace) {
+         return stack.isCraftItem() &&
+                (stack.craftItem == CraftItem::RawIron || stack.craftItem == CraftItem::RawCopper ||
+-                stack.craftItem == CraftItem::RawGold);
++                stack.craftItem == CraftItem::RawGold ||
++                stack.craftItem == CraftItem::AncientDebris); // NETHERITE
+     }
+     return furnaceCanSmelt(stack);
+ }
+diff --git a/src/Inventory.cpp b/src/Inventory.cpp
+index a609b24..52bd335 100644
+--- a/src/Inventory.cpp
++++ b/src/Inventory.cpp
+@@ -2647,6 +2647,12 @@ const char* craftItemDisplayName(CraftItem item) {
+         return "Pumpkin Pie";
+     case CraftItem::RabbitStew:
+         return "Rabbit Stew";
++    case CraftItem::AncientDebris: // NETHERITE
++        return "Ancient Debris";
++    case CraftItem::NetheriteScrap:
++        return "Netherite Scrap";
++    case CraftItem::NetheriteIngot:
++        return "Netherite Ingot";
+     case CraftItem::TotemOfUndying:
+         return "Totem of Undying";
+     case CraftItem::Clock:
+diff --git a/src/Inventory.hpp b/src/Inventory.hpp
+index 1bc4121..6e565d6 100644
+--- a/src/Inventory.hpp
++++ b/src/Inventory.hpp
+@@ -377,7 +377,10 @@ enum class CraftItem : std::uint16_t {
+     GhastTear = 268,   // REDSTONE_BLAZE_GHAST_ITEMS
+     BlazePowder = 269, // REDSTONE_BLAZE_POWDER
+     TotemOfUndying = 270, // RAID
+-    Count = 271
++    AncientDebris = 271,  // NETHERITE
++    NetheriteScrap = 272,
++    NetheriteIngot = 273,
++    Count = 274
+ };
+ 
+ inline bool isValidCraftItem(CraftItem item) {
+diff --git a/src/InventoryUI.cpp b/src/InventoryUI.cpp
+index b23630d..456cc37 100644
+--- a/src/InventoryUI.cpp
++++ b/src/InventoryUI.cpp
+@@ -1627,7 +1627,7 @@ void InventoryUI::addCraftItemIcon(float x, float y, float size, CraftItem item,
+                || item == CraftItem::PufferfishBucket                           // FISH_BUCKET
+                || item == CraftItem::TropicalFishBucket                         // FISH_BUCKET
+                || item == CraftItem::AxolotlBucket                              // AXOLOTL_BUCKET
+-               || item == CraftItem::ArmadilloScute || item == CraftItem::Paper || item == CraftItem::RabbitHide || item == CraftItem::PumpkinPie || item == CraftItem::RabbitStew || item == CraftItem::Clock || item == CraftItem::TotemOfUndying || isBannerPatternItem(item) // CARTOGRAPHY_TABLE
++               || item == CraftItem::ArmadilloScute || item == CraftItem::Paper || item == CraftItem::RabbitHide || item == CraftItem::PumpkinPie || item == CraftItem::RabbitStew || item == CraftItem::Clock || item == CraftItem::TotemOfUndying || item == CraftItem::AncientDebris || item == CraftItem::NetheriteScrap || item == CraftItem::NetheriteIngot || isBannerPatternItem(item) // CARTOGRAPHY_TABLE
+                || item == CraftItem::Compass                                    // MAPS
+                || item == CraftItem::EmptyMap                                   // MAPS
+                || item == CraftItem::FilledMap                                  // MAPS
+@@ -1710,6 +1710,9 @@ void InventoryUI::addCraftItemIcon(float x, float y, float size, CraftItem item,
+             : item == CraftItem::RabbitHide ? UiTextureTile::RabbitHide
+             : item == CraftItem::PumpkinPie ? UiTextureTile::PumpkinPie
+             : item == CraftItem::RabbitStew ? UiTextureTile::RabbitStew
++            : item == CraftItem::AncientDebris ? UiTextureTile::AncientDebris
++            : item == CraftItem::NetheriteScrap ? UiTextureTile::NetheriteScrap
++            : item == CraftItem::NetheriteIngot ? UiTextureTile::NetheriteIngot
+             : item == CraftItem::TotemOfUndying ? UiTextureTile::Totem
+             : item == CraftItem::Clock ? UiTextureTile::Clock
+             : isBannerPatternItem(item) // BANNER_PATTERN_ITEMS
+diff --git a/src/TextureAtlas.cpp b/src/TextureAtlas.cpp
+index d493376..67b64b5 100644
+--- a/src/TextureAtlas.cpp
++++ b/src/TextureAtlas.cpp
+@@ -1298,6 +1298,19 @@ bool patchUiAtlas(LoadedImage& atlas, const std::filesystem::path& directory) {
+         std::cerr << "Could not add axolotl bucket item texture '" << axolotlBucketPath << "'\n";
+     }
+ 
++    // NETHERITE: item icons
++    for (const auto& [file, tile] : {std::pair{"ancient_debris.png", UiTextureTile::AncientDebris},
++                                     std::pair{"netherite_scrap.png", UiTextureTile::NetheriteScrap},
++                                     std::pair{"netherite_ingot.png", UiTextureTile::NetheriteIngot}}) {
++        LoadedImage icon;
++        const std::filesystem::path iconPath = directory / (tile == UiTextureTile::AncientDebris ? "block_icons" : "items") / file;
++        if (!loadPngRgba(iconPath.string(), icon)
++            || !copyAtlasTile(atlas, icon, static_cast<int>(tile), TextureAtlasLayout::UiTileSize,
++                              TextureAtlasLayout::UiPadding, TextureAtlasLayout::UiColumns)) {
++            std::cerr << "Could not add item texture " << iconPath << "\n";
++        }
++    }
++
+     // RAID: the totem icon
+     {
+         LoadedImage icon;
+diff --git a/src/TextureAtlas.hpp b/src/TextureAtlas.hpp
+index 6bebe8d..570a068 100644
+--- a/src/TextureAtlas.hpp
++++ b/src/TextureAtlas.hpp
+@@ -358,6 +358,9 @@ enum class UiTextureTile : int {
+     GhastTear = 1363,   // REDSTONE_BLAZE_GHAST_ITEMS
+     BlazePowder = 1364, // REDSTONE_BLAZE_POWDER
+     Totem = 1365,       // RAID
++    AncientDebris = 1366, // NETHERITE
++    NetheriteScrap = 1367,
++    NetheriteIngot = 1368,
+ };
+ 
+ // BOW_ANIM: which picture the bow in the hand shows: 0 = at rest, 1..3 = being drawn.
+diff --git a/src/main.cpp b/src/main.cpp
+index 762e315..959eb2e 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -3474,6 +3474,9 @@ int main() {
+                     if (netherdrops::handles(netherBlock)) // REDSTONE_NETHER_DROPS_TABLE
+                         return netherdrops::spawnDrop(droppedItems, netherBlock, position);
+                     switch (static_cast<nether::Block>(netherBlock)) {
++                    case nether::Block::AncientDebris: // NETHERITE
++                        return droppedItems.spawnNetherCraftStack(CraftItem::AncientDebris, 1,
++                                                                  position);
+                     case nether::Block::Netherrack:
+                         return droppedItems.spawnNether(Block::Netherrack, position);
+                     case nether::Block::Blackstone:

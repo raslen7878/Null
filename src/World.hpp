@@ -138,8 +138,14 @@ class World {
         SaveEdits edits;
     };
 
+  public:
+    // PARTICLE_LIGHT: light levels 0..15 of a block cell (main thread only)
+    int skyLightAt(int x, int y, int z) const { return lightEngine.skyLight(x, y, z); }
+    int blockLightAt(int x, int y, int z) const { return lightEngine.blockLight(x, y, z); }
+
+  private:
     // LIGHT_ENGINE: 15-level sky and block light, kept per chunk (main thread only).
-    LightEngine lightEngine{
+    mutable LightEngine lightEngine{
         Chunk::Height,
         LightEngine::Rules{[this](int x, int y, int z) {
                                return static_cast<int>(lightrules::opacity(lightBlock(x, y, z)));

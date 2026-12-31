@@ -31,6 +31,7 @@ Raid::Events Raid::update(float deltaTime, World& world, EntityManager& entities
     Events events;
     badOmen = std::max(0.0f, badOmen - deltaTime);
     hero = std::max(0.0f, hero - deltaTime);
+    revealSeconds = std::max(0.0f, revealSeconds - deltaTime);
     resultSeconds = std::max(0.0f, resultSeconds - deltaTime);
 
     Vec3 villagers{};
@@ -41,7 +42,10 @@ Raid::Events Raid::update(float deltaTime, World& world, EntityManager& entities
         if (entity->captain && entity->dying) {
             entity->captain = false;
             if (!running && flatDistance(entity->position, playerPosition) < 48.0f)
-                giveBadOmen();
+            {
+                events.bottle = true;
+                events.bottleAt = entity->position;
+            }
         }
         if (entity->dead || entity->dying)
             continue;

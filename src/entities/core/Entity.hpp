@@ -63,6 +63,7 @@ enum class MobType {
     Ravager, // RAID
     Vex,     // RAID
     Bat,     // BAT
+    ArmorStand, // ARMOR_STAND
     Unknown
 };
 

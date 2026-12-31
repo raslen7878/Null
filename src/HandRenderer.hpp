@@ -935,8 +935,12 @@ class HandRenderer {
         return static_cast<int>(UiTextureTile::AncientDebris);
     case CraftItem::NetheriteScrap: // NETHERITE
         return static_cast<int>(UiTextureTile::NetheriteScrap);
+    case CraftItem::OminousBottle: // OMINOUS_BOTTLE
+        return static_cast<int>(UiTextureTile::OminousBottle);
     case CraftItem::GlowInkSac: // GLOW_INK
         return static_cast<int>(UiTextureTile::GlowInkSac);
+    case CraftItem::ArmorStand: // ARMOR_STAND
+        return static_cast<int>(UiTextureTile::ArmorStand);
     case CraftItem::NetheriteIngot: // NETHERITE
         return static_cast<int>(UiTextureTile::NetheriteIngot);
     case CraftItem::TotemOfUndying:

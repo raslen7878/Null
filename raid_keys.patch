@@ -1,0 +1,112 @@
+diff --git a/src/main.cpp b/src/main.cpp
+index 4430f6e..96cde7a 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -1784,7 +1784,6 @@ int main() {
+     bool inventoryKeyWasDown = false;
+     bool craftingKeyWasDown = false;
+     std::array<bool, 10> biomePreviewKeyWasDown{};
+-    bool largeSwampKeyWasDown = false;
+     bool mangroveKeyWasDown = false;                  // MANGROVE_TELEPORT
+     std::vector<std::pair<int, int>> mangroveVisited; // swamps already visited by the key
+     // LUSH_TELEPORT
+@@ -3144,17 +3143,6 @@ int main() {
+                 }
+             }
+         }
+-        const bool largeSwampKeyDown = glfwGetKey(window, GLFW_KEY_B) == GLFW_PRESS;
+-        if (largeSwampKeyDown && !largeSwampKeyWasDown && !inventoryOpen && !craftingOpen &&
+-            !signEditorOpen && sleepTimer < 0.0f) {
+-            clearBiomePreview();
+-            if (teleportToLargeBiome(BiomeType::Swamp, 8192)) {
+-                std::cout << "Teleported to a large swamp biome\n";
+-            } else {
+-                std::cerr << "Could not find a large swamp biome within 8192 blocks\n";
+-            }
+-        }
+-        largeSwampKeyWasDown = largeSwampKeyDown;
+         // MANGROVE_TELEPORT: Y = the nearest Mangrove Swamp, press again for the
+         // next one.
+         constexpr int MangroveTeleportKey = GLFW_KEY_Y;
+@@ -5263,17 +5251,60 @@ int main() {
+         }
+         villagerStore.spawnReady(world, entityManager); // VILLAGER-SAVE
+         {                                               // RAID
+-            const bool testKey = glfwGetKey(window, GLFW_KEY_HOME) == GLFW_PRESS;
++            const bool testKey = glfwGetKey(window, GLFW_KEY_V) == GLFW_PRESS; // RAID_KEYS
+             if (testKey && !raidTestKeyWasDown) {
+                 if (glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS ||
+                     glfwGetKey(window, GLFW_KEY_RIGHT_SHIFT) == GLFW_PRESS) {
+-                    // RAID_WAVES: Shift+HOME picks the difficulty of the next raid
++                    // RAID_WAVES: Shift+V picks the difficulty of the next raid
+                     std::cout << "Raid difficulty: " << raid.cycleDifficulty() << std::endl;
+                 } else {
+-                    raid.giveBadOmen(); // HOME: to test it
++                    raid.giveBadOmen(); // V: to test it
+                 }
+             }
+             raidTestKeyWasDown = testKey;
++            // RAID_KEYS: B takes the player next to the nearest raider of the current wave
++            static bool waveKeyWasDown = false;
++            const bool waveKey = glfwGetKey(window, GLFW_KEY_B) == GLFW_PRESS;
++            if (waveKey && !waveKeyWasDown && !inventoryOpen && !craftingOpen && !chestOpen &&
++                !signEditorOpen) {
++                const Entity* target = nullptr;
++                float best = 0.0f;
++                for (const auto& entity : entityManager.entities()) {
++                    if (!entity->raider || entity->dying || entity->dead)
++                        continue;
++                    const float dx = entity->position.x - player.position().x;
++                    const float dz = entity->position.z - player.position().z;
++                    if (target == nullptr || dx * dx + dz * dz < best) {
++                        target = entity.get();
++                        best = dx * dx + dz * dz;
++                    }
++                }
++                if (target == nullptr) {
++                    std::cout << "No raid wave right now" << std::endl;
++                } else {
++                    // a free spot about 6 blocks from it, otherwise right where it stands
++                    Vec3 spot = target->position;
++                    bool found = false;
++                    for (int side = 0; side < 8 && !found; ++side) {
++                        const float angle = static_cast<float>(side) * 0.7853982f;
++                        const int x = static_cast<int>(
++                            std::floor(target->position.x + std::cos(angle) * 6.0f));
++                        const int z = static_cast<int>(
++                            std::floor(target->position.z + std::sin(angle) * 6.0f));
++                        const int top = static_cast<int>(std::floor(target->position.y)) + 4;
++                        for (int y = top; y >= top - 10 && !found; --y) {
++                            if (world.isSolidAtBlock(x, y - 1, z) && !world.isSolidAtBlock(x, y, z) &&
++                                !world.isSolidAtBlock(x, y + 1, z)) {
++                                spot = {static_cast<float>(x) + 0.5f, static_cast<float>(y),
++                                        static_cast<float>(z) + 0.5f};
++                                found = true;
++                            }
++                        }
++                    }
++                    player.teleport(spot);
++                }
++            }
++            waveKeyWasDown = waveKey;
+             const Raid::Events raidEvents =
+                 raid.update(deltaTime, world, entityManager, player.position());
+             if (raidEvents.bell) {
+@@ -13706,17 +13737,6 @@ int main() {
+             }
+             sitKeyWasDown = sitKeyDown;
+         }
+-        // TEST (remove later): B gives a saddle, pufferfish and raw cod for the
+-        // nautilus.
+-        static bool giveFishKeyWasDown = false;
+-        const bool giveFishKeyDown = glfwGetKey(window, GLFW_KEY_B) == GLFW_PRESS;
+-        if (giveFishKeyDown && !giveFishKeyWasDown && !inventoryOpen && !craftingOpen &&
+-            !signEditorOpen) {
+-            inventory.add(CraftItem::Saddle, 1);
+-            inventory.add(CraftItem::Pufferfish, 4);
+-            inventory.add(CraftItem::RawCod, 4);
+-        }
+-        giveFishKeyWasDown = giveFishKeyDown;
+         // The parrots need the camera yaw and the sneak key every frame.
+         Parrot::playerYaw = camera.yaw;
+         Parrot::playerSneaking = player.isSneaking();

@@ -366,6 +366,7 @@ enum class CraftRecipeId : std::size_t {
     Cookie,
     SmithingTable,   // SMITHING_TABLE
     NetheriteIngot,  // NETHERITE
+    ArmorStand,      // ARMOR_STAND
     Count
 };
 

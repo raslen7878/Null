@@ -1,0 +1,214 @@
+diff --git a/src/DroppedItems.cpp b/src/DroppedItems.cpp
+index 7046ecf..a07e7ab 100644
+--- a/src/DroppedItems.cpp
++++ b/src/DroppedItems.cpp
+@@ -476,6 +476,8 @@ int craftItemTile(CraftItem item) {
+         return static_cast<int>(UiTextureTile::AncientDebris);
+     case CraftItem::NetheriteScrap: // NETHERITE
+         return static_cast<int>(UiTextureTile::NetheriteScrap);
++    case CraftItem::OminousBottle: // OMINOUS_BOTTLE
++        return static_cast<int>(UiTextureTile::OminousBottle);
+     case CraftItem::GlowInkSac: // GLOW_INK
+         return static_cast<int>(UiTextureTile::GlowInkSac);
+     case CraftItem::NetheriteIngot: // NETHERITE
+diff --git a/src/HandRenderer.hpp b/src/HandRenderer.hpp
+index 45a602a..9f7840e 100644
+--- a/src/HandRenderer.hpp
++++ b/src/HandRenderer.hpp
+@@ -935,6 +935,8 @@ class HandRenderer {
+         return static_cast<int>(UiTextureTile::AncientDebris);
+     case CraftItem::NetheriteScrap: // NETHERITE
+         return static_cast<int>(UiTextureTile::NetheriteScrap);
++    case CraftItem::OminousBottle: // OMINOUS_BOTTLE
++        return static_cast<int>(UiTextureTile::OminousBottle);
+     case CraftItem::GlowInkSac: // GLOW_INK
+         return static_cast<int>(UiTextureTile::GlowInkSac);
+     case CraftItem::NetheriteIngot: // NETHERITE
+diff --git a/src/Inventory.cpp b/src/Inventory.cpp
+index b78eb50..5520daf 100644
+--- a/src/Inventory.cpp
++++ b/src/Inventory.cpp
+@@ -2376,6 +2376,8 @@ const char* craftItemDisplayName(CraftItem item) {
+         return "Ink Sac"; // FISH_ITEMS
+     case CraftItem::GlowInkSac:
+         return "Glow Ink Sac"; // GLOW_INK
++    case CraftItem::OminousBottle:
++        return "Ominous Bottle"; // OMINOUS_BOTTLE
+     case CraftItem::LapisLazuli:
+         return "Lapis Lazuli";
+     case CraftItem::RedstoneDust:
+diff --git a/src/Inventory.hpp b/src/Inventory.hpp
+index 16c4a1c..3d6d90e 100644
+--- a/src/Inventory.hpp
++++ b/src/Inventory.hpp
+@@ -383,7 +383,8 @@ enum class CraftItem : std::uint16_t {
+     StrengthPotion = 274,       // REDSTONE_STRENGTH_POTION
+     SplashStrengthPotion = 275, // REDSTONE_STRENGTH_POTION
+     GlowInkSac = 276, // GLOW_INK
+-    Count = 277
++    OminousBottle = 277, // OMINOUS_BOTTLE
++    Count = 278
+ };
+ 
+ inline bool isValidCraftItem(CraftItem item) {
+diff --git a/src/InventoryUI.cpp b/src/InventoryUI.cpp
+index 55ad4af..a0f86e4 100644
+--- a/src/InventoryUI.cpp
++++ b/src/InventoryUI.cpp
+@@ -1617,7 +1617,7 @@ void InventoryUI::addCraftItemIcon(float x, float y, float size, CraftItem item,
+                || item == CraftItem::PufferfishBucket                           // FISH_BUCKET
+                || item == CraftItem::TropicalFishBucket                         // FISH_BUCKET
+                || item == CraftItem::AxolotlBucket                              // AXOLOTL_BUCKET
+-               || item == CraftItem::ArmadilloScute || item == CraftItem::Paper || item == CraftItem::RabbitHide || item == CraftItem::PumpkinPie || item == CraftItem::RabbitStew || item == CraftItem::Clock || item == CraftItem::TotemOfUndying || item == CraftItem::AncientDebris || item == CraftItem::NetheriteScrap || item == CraftItem::NetheriteIngot || item == CraftItem::GlowInkSac || isBannerPatternItem(item) // CARTOGRAPHY_TABLE
++               || item == CraftItem::ArmadilloScute || item == CraftItem::Paper || item == CraftItem::RabbitHide || item == CraftItem::PumpkinPie || item == CraftItem::RabbitStew || item == CraftItem::Clock || item == CraftItem::TotemOfUndying || item == CraftItem::AncientDebris || item == CraftItem::NetheriteScrap || item == CraftItem::NetheriteIngot || item == CraftItem::GlowInkSac || item == CraftItem::OminousBottle || isBannerPatternItem(item) // CARTOGRAPHY_TABLE
+                || item == CraftItem::Compass                                    // MAPS
+                || item == CraftItem::EmptyMap                                   // MAPS
+                || item == CraftItem::FilledMap                                  // MAPS
+@@ -1704,6 +1704,7 @@ void InventoryUI::addCraftItemIcon(float x, float y, float size, CraftItem item,
+             : item == CraftItem::NetheriteScrap ? UiTextureTile::NetheriteScrap
+             : item == CraftItem::NetheriteIngot ? UiTextureTile::NetheriteIngot
+             : item == CraftItem::GlowInkSac ? UiTextureTile::GlowInkSac
++            : item == CraftItem::OminousBottle ? UiTextureTile::OminousBottle
+             : item == CraftItem::TotemOfUndying ? UiTextureTile::Totem
+             : item == CraftItem::Clock ? UiTextureTile::Clock
+             : isBannerPatternItem(item) // BANNER_PATTERN_ITEMS
+diff --git a/src/Raid.cpp b/src/Raid.cpp
+index 7663fec..e6b16ce 100644
+--- a/src/Raid.cpp
++++ b/src/Raid.cpp
+@@ -42,7 +42,10 @@ Raid::Events Raid::update(float deltaTime, World& world, EntityManager& entities
+         if (entity->captain && entity->dying) {
+             entity->captain = false;
+             if (!running && flatDistance(entity->position, playerPosition) < 48.0f)
+-                giveBadOmen();
++            {
++                events.bottle = true;
++                events.bottleAt = entity->position;
++            }
+         }
+         if (entity->dead || entity->dying)
+             continue;
+diff --git a/src/Raid.hpp b/src/Raid.hpp
+index 1b72dfa..5b6f5d0 100644
+--- a/src/Raid.hpp
++++ b/src/Raid.hpp
+@@ -20,6 +20,8 @@ class Raid {
+     struct Events {
+         bool horn{false};
+         bool bell{false};
++        bool bottle{false}; // OMINOUS_BOTTLE: a captain fell here
++        Vec3 bottleAt{};
+         bool victory{false}; // RAID_END
+         bool defeat{false};
+     };
+diff --git a/src/TextureAtlas.cpp b/src/TextureAtlas.cpp
+index ec47816..63a6c04 100644
+--- a/src/TextureAtlas.cpp
++++ b/src/TextureAtlas.cpp
+@@ -1312,6 +1312,41 @@ bool patchUiAtlas(LoadedImage& atlas, const std::filesystem::path& directory) {
+         }
+     }
+ 
++    // OMINOUS_BOTTLE: items/ominous_bottle.png, or a small drawn flask when it is missing.
++    {
++        LoadedImage icon;
++        if (!loadPngRgba((directory / "items" / "ominous_bottle.png").string(), icon)) {
++            constexpr const char* Art[16] = {
++                "................", "......cccc......", "......cccc......", "......g..g......",
++                "......g..g......", ".....g....g.....", "....g......g....", "...gppppppppg...",
++                "...gpPpppppPg...", "...gppppPpppg...", "...gpppppppPg...", "...gpPpppPppg...",
++                "....gppppppg....", ".....gggggg.....", "................", "................"};
++            icon.width = 16;
++            icon.height = 16;
++            icon.rgba.assign(16 * 16 * 4, 0);
++            for (int y = 0; y < 16; ++y) {
++                for (int x = 0; x < 16; ++x) {
++                    const char c = Art[y][x];
++                    if (c == '.')
++                        continue;
++                    const unsigned char color[3] = {
++                        static_cast<unsigned char>(c == 'c' ? 130 : c == 'g' ? 190 : c == 'P' ? 80 : 45),
++                        static_cast<unsigned char>(c == 'c' ? 95 : c == 'g' ? 215 : c == 'P' ? 130 : 75),
++                        static_cast<unsigned char>(c == 'c' ? 60 : c == 'g' ? 220 : c == 'P' ? 120 : 75)};
++                    const int at = (y * 16 + x) * 4;
++                    icon.rgba[at] = color[0];
++                    icon.rgba[at + 1] = color[1];
++                    icon.rgba[at + 2] = color[2];
++                    icon.rgba[at + 3] = 255;
++                }
++            }
++        }
++        if (!copyAtlasTile(atlas, icon, static_cast<int>(UiTextureTile::OminousBottle),
++                           TextureAtlasLayout::UiTileSize, TextureAtlasLayout::UiPadding,
++                           TextureAtlasLayout::UiColumns)) {
++            std::cerr << "Could not add the ominous bottle texture\n";
++        }
++    }
+     // RAID: the totem icon
+     {
+         LoadedImage icon;
+diff --git a/src/TextureAtlas.hpp b/src/TextureAtlas.hpp
+index ed4ace5..3837d7b 100644
+--- a/src/TextureAtlas.hpp
++++ b/src/TextureAtlas.hpp
+@@ -364,6 +364,7 @@ enum class UiTextureTile : int {
+     StrengthPotion = 1369,       // REDSTONE_STRENGTH_POTION
+     SplashStrengthPotion = 1370, // REDSTONE_STRENGTH_POTION
+     GlowInkSac = 1371, // GLOW_INK
++    OminousBottle = 1372, // OMINOUS_BOTTLE
+ };
+ 
+ // BOW_ANIM: which picture the bow in the hand shows: 0 = at rest, 1..3 = being drawn.
+diff --git a/src/main.cpp b/src/main.cpp
+index 96cde7a..cc5aeea 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -5313,6 +5313,12 @@ int main() {
+             if (raidEvents.horn) {
+                 soundManager.playRaidHorn();
+             }
++            if (raidEvents.bottle) { // OMINOUS_BOTTLE: the captain drops it
++                droppedItems.spawnCraftStack(
++                    CraftItem::OminousBottle, 1,
++                    {raidEvents.bottleAt.x, raidEvents.bottleAt.y + 1.0f, raidEvents.bottleAt.z},
++                    {0.0f, 2.0f, 0.0f}, false, 0.0f, 0.5f);
++            }
+             if (raidEvents.victory) { // RAID_END
+                 soundManager.playGlobalSound(MobSound::VillagerYes, 1.0f);
+                 soundManager.playBellRing();
+@@ -12636,7 +12642,8 @@ int main() {
+             const bool potionInHand =
+                 heldPotion.isCraftItem() &&
+                 (isDrinkablePotion(heldPotion.craftItem) ||
+-                 heldPotion.craftItem == CraftItem::MilkBucket); // MILK_BUCKET
++                 heldPotion.craftItem == CraftItem::MilkBucket || // MILK_BUCKET
++                 heldPotion.craftItem == CraftItem::OminousBottle);
+             const bool canDrink = potionInHand && rightMouseDown && !inventoryOpen &&
+                                   !craftingOpen && !signEditorOpen &&
+                                   !worldMouseBlockedUntilRelease;
+@@ -12688,6 +12695,8 @@ int main() {
+                                 soundManager.playGlobalSound(MobSound::PlayerHurt);
+                             spawnDescribedPotionBurst(player.position(), 0.40f, 0.05f,
+                                                       0.07f); // POTION_FX
++                        } else if (heldPotion.craftItem == CraftItem::OminousBottle) {
++                            raid.giveBadOmen(); // OMINOUS_BOTTLE
+                         } else if (heldPotion.craftItem == CraftItem::MilkBucket) {
+                             statusEffects.clear(); // MILK_BUCKET: milk cures every effect
+                             raid.clearBadOmen();   // RAID
+@@ -12696,10 +12705,12 @@ int main() {
+                             spawnDescribedPotionBurst(player.position(), 0.97f, 0.14f,
+                                                       0.14f); // POTION_FX
+                         }
+-                        (void)inventory.add(heldPotion.craftItem == CraftItem::MilkBucket
+-                                                ? CraftItem::Bucket
+-                                                : CraftItem::EmptyGlassBottle,
+-                                            1);
++                        if (heldPotion.craftItem != CraftItem::OminousBottle) { // it is used up
++                            (void)inventory.add(heldPotion.craftItem == CraftItem::MilkBucket
++                                                    ? CraftItem::Bucket
++                                                    : CraftItem::EmptyGlassBottle,
++                                                1);
++                        }
+                         drankPotion = true;
+                     }
+                 } else if (drinkSoundTimer <= 0.0f) {

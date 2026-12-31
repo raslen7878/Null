@@ -1302,7 +1302,8 @@ bool patchUiAtlas(LoadedImage& atlas, const std::filesystem::path& directory) {
     for (const auto& [file, tile] : {std::pair{"ancient_debris.png", UiTextureTile::AncientDebris},
                                      std::pair{"netherite_scrap.png", UiTextureTile::NetheriteScrap},
                                      std::pair{"netherite_ingot.png", UiTextureTile::NetheriteIngot},
-                                     std::pair{"glow_ink_sac.png", UiTextureTile::GlowInkSac}}) {
+                                     std::pair{"glow_ink_sac.png", UiTextureTile::GlowInkSac},
+                                     std::pair{"armor_stand.png", UiTextureTile::ArmorStand}}) {
         LoadedImage icon;
         const std::filesystem::path iconPath = directory / (tile == UiTextureTile::AncientDebris ? "block_icons" : "items") / file;
         if (!loadPngRgba(iconPath.string(), icon)
@@ -1312,6 +1313,41 @@ bool patchUiAtlas(LoadedImage& atlas, const std::filesystem::path& directory) {
         }
     }
 
+    // OMINOUS_BOTTLE: items/ominous_bottle.png, or a small drawn flask when it is missing.
+    {
+        LoadedImage icon;
+        if (!loadPngRgba((directory / "items" / "ominous_bottle.png").string(), icon)) {
+            constexpr const char* Art[16] = {
+                "................", "......cccc......", "......cccc......", "......g..g......",
+                "......g..g......", ".....g....g.....", "....g......g....", "...gppppppppg...",
+                "...gpPpppppPg...", "...gppppPpppg...", "...gpppppppPg...", "...gpPpppPppg...",
+                "....gppppppg....", ".....gggggg.....", "................", "................"};
+            icon.width = 16;
+            icon.height = 16;
+            icon.rgba.assign(16 * 16 * 4, 0);
+            for (int y = 0; y < 16; ++y) {
+                for (int x = 0; x < 16; ++x) {
+                    const char c = Art[y][x];
+                    if (c == '.')
+                        continue;
+                    const unsigned char color[3] = {
+                        static_cast<unsigned char>(c == 'c' ? 130 : c == 'g' ? 190 : c == 'P' ? 80 : 45),
+                        static_cast<unsigned char>(c == 'c' ? 95 : c == 'g' ? 215 : c == 'P' ? 130 : 75),
+                        static_cast<unsigned char>(c == 'c' ? 60 : c == 'g' ? 220 : c == 'P' ? 120 : 75)};
+                    const int at = (y * 16 + x) * 4;
+                    icon.rgba[at] = color[0];
+                    icon.rgba[at + 1] = color[1];
+                    icon.rgba[at + 2] = color[2];
+                    icon.rgba[at + 3] = 255;
+                }
+            }
+        }
+        if (!copyAtlasTile(atlas, icon, static_cast<int>(UiTextureTile::OminousBottle),
+                           TextureAtlasLayout::UiTileSize, TextureAtlasLayout::UiPadding,
+                           TextureAtlasLayout::UiColumns)) {
+            std::cerr << "Could not add the ominous bottle texture\n";
+        }
+    }
     // RAID: the totem icon
     {
         LoadedImage icon;

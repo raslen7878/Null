@@ -153,6 +153,7 @@ template <class Animal> bool animalIsBaby(const Animal&, long) {
 #include "entities/mobs/passive/sheep/SheepModel.hpp"
 #include "entities/mobs/passive/snowman/Snowman.hpp"      // SNOWMAN
 #include "entities/mobs/passive/snowman/SnowmanModel.hpp" // SNOWMAN
+#include "entities/mobs/passive/armorstand/ArmorStand.hpp"
 #include "entities/mobs/passive/bat/Bat.hpp"
 #include "entities/mobs/passive/squid/Squid.hpp"
 #include "entities/mobs/passive/squid/SquidModel.hpp"
@@ -1199,16 +1200,16 @@ int main() {
                         (ambientParticles.random01() - 0.5f) * 2.0f * radius,
                         (ambientParticles.random01() - 0.5f) * 2.0f * radius};
         };
-        spawnDescribedParticle("flash", center, Vec3{}, 1.0f, 1.0f, 1.0f, 3.2f * scale, 0.16f, 0.0f,
-                               0.0f, 0.0f, false, 0.0f, 0.7f, false, false);
-        const int blasts = 5 + static_cast<int>(power);
-        for (int index = 0; index < blasts; ++index) {
-            const float size = (2.4f + ambientParticles.random01() * 1.6f) * scale;
-            const float lifetime = 0.45f + ambientParticles.random01() * 0.15f;
-            const float startAge = -ambientParticles.random01() * 0.25f;
-            spawnDescribedParticle("explosion", center + around(spread), Vec3{}, 1.0f, 1.0f, 1.0f,
-                                   size, lifetime, 0.0f, 0.0f, 0.0f, false, 0.0f, 0.7f, false, true,
-                                   startAge);
+        for (int tick = 0; tick < 8; ++tick) { // MC_PARTICLES
+            const float size = 4.0f * scale * (1.0f - static_cast<float>(tick) / 16.0f);
+            for (int index = 0; index < 6; ++index) {
+                const float grey = 0.4f + ambientParticles.random01() * 0.6f;
+                spawnDescribedParticle("explosion", center + around(2.0f) + around(2.0f), Vec3{}, grey,
+                                       grey, grey, size,
+                                       0.3f + ambientParticles.random01() * 0.15f, 0.0f, 0.0f,
+                                       0.0f, false, 0.0f, 0.7f, false, true,
+                                       -static_cast<float>(tick) * 0.05f);
+            }
         }
         const int puffs = 8 + static_cast<int>(power * 2.0f);
         for (int index = 0; index < puffs; ++index) {
@@ -1784,7 +1785,6 @@ int main() {
     bool inventoryKeyWasDown = false;
     bool craftingKeyWasDown = false;
     std::array<bool, 10> biomePreviewKeyWasDown{};
-    bool largeSwampKeyWasDown = false;
     bool mangroveKeyWasDown = false;                  // MANGROVE_TELEPORT
     std::vector<std::pair<int, int>> mangroveVisited; // swamps already visited by the key
     // LUSH_TELEPORT
@@ -1803,6 +1803,8 @@ int main() {
     bool structureOutpostKeyWasDown = false;
     bool structureVillageKeyWasDown = false;
     std::vector<std::pair<int, int>> structureVillageVisited;
+    bool swampHutKeyWasDown = false; // SWAMP_HUT
+    std::vector<std::pair<int, int>> swampHutVisited;
     std::array<bool, 3> structureMoreKeyWasDown{};
     std::array<std::vector<std::pair<int, int>>, 3> structureMoreVisited;
     std::vector<std::pair<int, int>> structureWellVisited;
@@ -1832,6 +1834,7 @@ int main() {
     bool worldMouseBlockedUntilRelease = false;
     int craftingGridSize = 2;
     std::array<ItemStack, 9> craftingGrid{};
+    ArmorStand::loadAll(worldDirectory, entityManager); // ARMOR_STAND
     SignManager signs; // WOOD_SIGN_TEXT
     {
         std::string signLoadError;
@@ -3065,7 +3068,9 @@ int main() {
             nightVision = !nightVision;
         }
         nightVisionKeyWasDown = nightVisionKeyDown;
-        const bool setNightKeyDown = glfwGetKey(window, GLFW_KEY_F8) == GLFW_PRESS;
+        const bool setNightKeyDown = glfwGetKey(window, GLFW_KEY_F8) == GLFW_PRESS &&
+                                     glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) != GLFW_PRESS &&
+                                     glfwGetKey(window, GLFW_KEY_RIGHT_SHIFT) != GLFW_PRESS;
         if (setNightKeyDown && !setNightKeyWasDown && !typingSearch) {
             dayNight.setNight();
         }
@@ -3144,17 +3149,6 @@ int main() {
                 }
             }
         }
-        const bool largeSwampKeyDown = glfwGetKey(window, GLFW_KEY_B) == GLFW_PRESS;
-        if (largeSwampKeyDown && !largeSwampKeyWasDown && !inventoryOpen && !craftingOpen &&
-            !signEditorOpen && sleepTimer < 0.0f) {
-            clearBiomePreview();
-            if (teleportToLargeBiome(BiomeType::Swamp, 8192)) {
-                std::cout << "Teleported to a large swamp biome\n";
-            } else {
-                std::cerr << "Could not find a large swamp biome within 8192 blocks\n";
-            }
-        }
-        largeSwampKeyWasDown = largeSwampKeyDown;
         // MANGROVE_TELEPORT: Y = the nearest Mangrove Swamp, press again for the
         // next one.
         constexpr int MangroveTeleportKey = GLFW_KEY_Y;
@@ -3235,6 +3229,8 @@ int main() {
                  "village", 52}, // VILLAGE_V1: Shift+F10
                 {GLFW_KEY_F6, &structureMoreKeyWasDown[0], &structureMoreVisited[0], "igloo",
                  "igloo", 10},
+                {GLFW_KEY_F8, &swampHutKeyWasDown, &swampHutVisited, "swamp_hut",
+                 "swamp hut", 10}, // SWAMP_HUT: Shift+F8
                 {GLFW_KEY_F9, &structureMoreKeyWasDown[1], &structureMoreVisited[1], "shipwreck",
                  "shipwreck", 20},
                 {GLFW_KEY_F7, &structureMoreKeyWasDown[2], &structureMoreVisited[2],
@@ -4983,18 +4979,22 @@ int main() {
                                           blastX * blastX + blastZ * blastZ < 4.0f &&
                                           std::abs(blastY) < 2.5f;
                 if (!blownCreeper) {
-                    const int count = std::clamp(
-                        static_cast<int>(6.0f + track.width * track.height * 4.0f), 8, 16);
-                    for (int index = 0; index < count; ++index) {
-                        const float side = (static_cast<float>((index * 37) % 101) / 100.0f - 0.5f);
-                        const float rise = static_cast<float>((index * 61) % 101) / 100.0f;
-                        spawnDescribedParticle("poof",
-                                               Vec3{track.position.x + side * track.width,
-                                                    track.position.y + rise * track.height,
-                                                    track.position.z - side * track.width},
-                                               Vec3{side * 0.5f, 0.2f + rise * 0.6f, -side * 0.5f},
-                                               1.0f, 1.0f, 1.0f, 0.24f + rise * 0.16f,
-                                               0.4f + rise * 0.2f, -0.04f, 0.5f, 0.8f, false, 0.0f,
+                    for (int index = 0; index < 20; ++index) { // JAVA_PARTICLES
+                        const auto roll = [&ambientParticles]() {
+                            return ambientParticles.random01();
+                        };
+                        const Vec3 at{track.position.x + (roll() - 0.5f) * track.width * 2.0f,
+                                      track.position.y + roll() * track.height,
+                                      track.position.z + (roll() - 0.5f) * track.width * 2.0f};
+                        const auto speed = [&roll]() { // blocks per second
+                            return (roll() - roll()) * 0.4f + (roll() * 2.0f - 1.0f);
+                        };
+                        const float grey = 0.7f + roll() * 0.3f;
+                        const float shape = roll() * roll();
+                        const float ticks = std::floor(16.0f / (roll() * 0.8f + 0.2f)) + 2.0f;
+                        spawnDescribedParticle("poof", at, Vec3{speed(), speed(), speed()}, grey,
+                                               grey, grey, 0.2f * (shape * 6.0f + 1.0f),
+                                               ticks / 20.0f, -1.6f, 2.11f, 0.0f, false, 0.0f,
                                                0.7f, true);
                     }
                 }
@@ -5263,17 +5263,60 @@ int main() {
         }
         villagerStore.spawnReady(world, entityManager); // VILLAGER-SAVE
         {                                               // RAID
-            const bool testKey = glfwGetKey(window, GLFW_KEY_HOME) == GLFW_PRESS;
+            const bool testKey = glfwGetKey(window, GLFW_KEY_V) == GLFW_PRESS; // RAID_KEYS
             if (testKey && !raidTestKeyWasDown) {
                 if (glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS ||
                     glfwGetKey(window, GLFW_KEY_RIGHT_SHIFT) == GLFW_PRESS) {
-                    // RAID_WAVES: Shift+HOME picks the difficulty of the next raid
+                    // RAID_WAVES: Shift+V picks the difficulty of the next raid
                     std::cout << "Raid difficulty: " << raid.cycleDifficulty() << std::endl;
                 } else {
-                    raid.giveBadOmen(); // HOME: to test it
+                    raid.giveBadOmen(); // V: to test it
                 }
             }
             raidTestKeyWasDown = testKey;
+            // RAID_KEYS: B takes the player next to the nearest raider of the current wave
+            static bool waveKeyWasDown = false;
+            const bool waveKey = glfwGetKey(window, GLFW_KEY_B) == GLFW_PRESS;
+            if (waveKey && !waveKeyWasDown && !inventoryOpen && !craftingOpen && !chestOpen &&
+                !signEditorOpen) {
+                const Entity* target = nullptr;
+                float best = 0.0f;
+                for (const auto& entity : entityManager.entities()) {
+                    if (!entity->raider || entity->dying || entity->dead)
+                        continue;
+                    const float dx = entity->position.x - player.position().x;
+                    const float dz = entity->position.z - player.position().z;
+                    if (target == nullptr || dx * dx + dz * dz < best) {
+                        target = entity.get();
+                        best = dx * dx + dz * dz;
+                    }
+                }
+                if (target == nullptr) {
+                    std::cout << "No raid wave right now" << std::endl;
+                } else {
+                    // a free spot about 6 blocks from it, otherwise right where it stands
+                    Vec3 spot = target->position;
+                    bool found = false;
+                    for (int side = 0; side < 8 && !found; ++side) {
+                        const float angle = static_cast<float>(side) * 0.7853982f;
+                        const int x = static_cast<int>(
+                            std::floor(target->position.x + std::cos(angle) * 6.0f));
+                        const int z = static_cast<int>(
+                            std::floor(target->position.z + std::sin(angle) * 6.0f));
+                        const int top = static_cast<int>(std::floor(target->position.y)) + 4;
+                        for (int y = top; y >= top - 10 && !found; --y) {
+                            if (world.isSolidAtBlock(x, y - 1, z) && !world.isSolidAtBlock(x, y, z) &&
+                                !world.isSolidAtBlock(x, y + 1, z)) {
+                                spot = {static_cast<float>(x) + 0.5f, static_cast<float>(y),
+                                        static_cast<float>(z) + 0.5f};
+                                found = true;
+                            }
+                        }
+                    }
+                    player.teleport(spot);
+                }
+            }
+            waveKeyWasDown = waveKey;
             const Raid::Events raidEvents =
                 raid.update(deltaTime, world, entityManager, player.position());
             if (raidEvents.bell) {
@@ -5282,12 +5325,87 @@ int main() {
             if (raidEvents.horn) {
                 soundManager.playRaidHorn();
             }
+            if (raidEvents.bottle) { // OMINOUS_BOTTLE: the captain drops it
+                droppedItems.spawnCraftStack(
+                    CraftItem::OminousBottle, 1,
+                    {raidEvents.bottleAt.x, raidEvents.bottleAt.y + 1.0f, raidEvents.bottleAt.z},
+                    {0.0f, 2.0f, 0.0f}, false, 0.0f, 0.5f);
+            }
             if (raidEvents.victory) { // RAID_END
                 soundManager.playGlobalSound(MobSound::VillagerYes, 1.0f);
                 soundManager.playBellRing();
             }
             if (raidEvents.defeat) {
                 soundManager.playGlobalSound(MobSound::VillagerNo, 1.0f);
+            }
+            // RAID_GIFTS: a Hero of the Village gets presents from villagers within 5 blocks.
+            static std::unordered_map<const Entity*, float> giftWait;
+            if (!raid.isHero())
+                giftWait.clear();
+            for (const auto& entity : entityManager.entities()) {
+                if (!raid.isHero() || entity->mobType() != MobType::Villager || entity->dying)
+                    continue;
+                const auto* villager = static_cast<const Villager*>(entity.get());
+                const float dx = player.position().x - entity->position.x;
+                const float dy = player.position().y - entity->position.y;
+                const float dz = player.position().z - entity->position.z;
+                float& wait = giftWait.try_emplace(entity.get(), 2.0f).first->second;
+                wait = std::max(0.0f, wait - deltaTime);
+                if (villager->isBabyVillager() || wait > 0.0f ||
+                    dx * dx + dy * dy + dz * dz > 25.0f)
+                    continue;
+                const auto pick = [](std::initializer_list<CraftItem> items) {
+                    return items.begin()[std::rand() % items.size()];
+                };
+                using Job = VillagerModel::Profession;
+                using C = CraftItem;
+                CraftItem gift = C::WheatSeeds; // no job or nitwit
+                switch (villager->getProfession()) {
+                case Job::Armorer:
+                case Job::Toolsmith:
+                case Job::Weaponsmith:
+                    gift = pick({C::IronIngot, C::IronNugget, C::Coal});
+                    break;
+                case Job::Butcher:
+                    gift = pick({C::CookedBeef, C::CookedPorkchop, C::CookedChicken,
+                                 C::CookedMutton, C::CookedRabbit});
+                    break;
+                case Job::Cartographer:
+                    gift = pick({C::Paper, C::EmptyMap});
+                    break;
+                case Job::Cleric:
+                    gift = pick({C::RedstoneDust, C::LapisLazuli});
+                    break;
+                case Job::Farmer:
+                    gift = pick({C::Bread, C::PumpkinPie, C::Cookie});
+                    break;
+                case Job::Fisherman:
+                    gift = pick({C::CookedCod, C::CookedSalmon});
+                    break;
+                case Job::Fletcher:
+                    gift = C::Arrow;
+                    break;
+                case Job::Leatherworker:
+                    gift = C::Leather;
+                    break;
+                case Job::Librarian:
+                    gift = C::Book;
+                    break;
+                case Job::Mason:
+                    gift = C::ClayBall;
+                    break;
+                case Job::Shepherd:
+                    gift = pick({C::WhiteWool, C::YellowWool, C::RedWool, C::BlueWool});
+                    break;
+                default:
+                    break;
+                }
+                // tossed from the villager towards the player
+                const Vec3 from{entity->position.x, entity->position.y + 1.2f, entity->position.z};
+                droppedItems.spawnCraftStack(gift, 1, from, {dx * 0.9f, 2.5f, dz * 0.9f}, false,
+                                             0.0f, 0.6f);
+                soundManager.playGlobalSound(MobSound::VillagerYes, 0.6f);
+                wait = 30.0f + static_cast<float>(std::rand() % 300);
             }
         }
         entityManager.update(world, player.position(), deltaTime);
@@ -5495,6 +5613,55 @@ int main() {
                             i < 2 ? VillagerModel::Profession::Farmer
                                   : VillagerModel::Profession::None));
                     }
+                }
+            }
+        }
+        // SWAMP_HUT: a witch and a black cat live in every hut.
+        {
+            static float hutTimer = 0.0f;
+            static std::vector<std::array<int, 3>> hutWait; // x, z, seconds until they may return
+            hutTimer += deltaTime;
+            if (hutTimer >= 1.0f) {
+                hutTimer = 0.0f;
+                for (auto& hut : hutWait)
+                    hut[2] = std::max(0, hut[2] - 1);
+                std::vector<std::array<int, 5>> huts;
+                world.findStructuresNear("swamp_hut",
+                                         static_cast<int>(std::floor(player.position().x)),
+                                         static_cast<int>(std::floor(player.position().z)), 48, huts);
+                for (const auto& hut : huts) {
+                    bool waiting = false;
+                    for (const auto& entry : hutWait)
+                        waiting = waiting || (entry[0] == hut[0] && entry[1] == hut[1] && entry[2] > 0);
+                    if (waiting)
+                        continue;
+                    bool witch = false;
+                    bool cat = false;
+                    for (const auto& entity : entityManager.entities()) {
+                        const float dx = entity->position.x - static_cast<float>(hut[0]);
+                        const float dz = entity->position.z - static_cast<float>(hut[1]);
+                        if (entity->dead || dx * dx + dz * dz > 256.0f)
+                            continue;
+                        witch = witch || entity->mobType() == MobType::Witch;
+                        cat = cat || entity->mobType() == MobType::Cat;
+                    }
+                    // anchor y is the floor layer: they stand one block above it
+                    const Vec3 room{static_cast<float>(hut[0]) + 0.5f,
+                                    static_cast<float>(hut[2]) + 1.0f,
+                                    static_cast<float>(hut[1]) + 0.5f};
+                    if (!world.isSolidAtBlock(hut[0], hut[2], hut[1]))
+                        continue; // the chunk is not there yet
+                    if (!witch)
+                        entityManager.spawn(std::make_unique<Witch>(room));
+                    if (!cat)
+                        entityManager.spawn(
+                            std::make_unique<Cat>(room, false, CatModel::Variant::AllBlack));
+                    hutWait.erase(std::remove_if(hutWait.begin(), hutWait.end(),
+                                                 [&](const std::array<int, 3>& entry) {
+                                                     return entry[0] == hut[0] && entry[1] == hut[1];
+                                                 }),
+                                  hutWait.end());
+                    hutWait.push_back({hut[0], hut[1], 120});
                 }
             }
         }
@@ -7703,8 +7870,16 @@ int main() {
                 entityManager.spawn(std::make_unique<Bat>(
                     Vec3{feet.x + look.x * 2.5f, feet.y + 1.2f, feet.z + look.z * 2.5f}));
             }
-if (batKeyDown) std::cerr << "[BAT] G pressed\n";
             batKeyWasDown = batKeyDown;
+        }
+        // ARMOR_STAND_KEY: V gives an armor stand (for testing).
+        {
+            static bool standKeyWasDown = false;
+            const bool standKeyDown = glfwGetKey(window, GLFW_KEY_V) == GLFW_PRESS;
+            if (standKeyDown && !standKeyWasDown && !inventoryOpen && !craftingOpen &&
+                !signEditorOpen)
+                (void)inventory.add(CraftItem::ArmorStand, 1);
+            standKeyWasDown = standKeyDown;
         }
         // BAT: small groups in caves, at least 8 blocks under the terrain surface.
         batSpawnTimer -= deltaTime;
@@ -10612,13 +10787,18 @@ if (batKeyDown) std::cerr << "[BAT] G pressed\n";
                 const Vec3 hitCenter{meleeTarget->position.x,
                                      meleeTarget->position.y + meleeTarget->height * 0.6f,
                                      meleeTarget->position.z};
-                for (int particle = 0; particle < 14; ++particle) {
-                    const Vec3 direction = normalize(Vec3{
-                        (unit() - 0.5f) * 2.0f, (unit() - 0.3f) * 2.0f, (unit() - 0.5f) * 2.0f});
-                    const float speed = 1.5f + unit() * 2.0f;
-                    spawnDescribedParticle("crit", hitCenter, direction * speed, 1.0f, 1.0f, 1.0f,
-                                           0.18f + unit() * 0.12f, 0.35f + unit() * 0.25f, 0.0f,
-                                           2.0f, 0.0f, false, 0.0f, 0.7f, false, false);
+                for (int particle = 0; particle < 48; ++particle) { // JAVA_PARTICLES
+                    Vec3 aim{};
+                    do {
+                        aim = {unit() * 2.0f - 1.0f, unit() * 2.0f - 1.0f, unit() * 2.0f - 1.0f};
+                    } while (dot(aim, aim) > 1.0f);
+                    const float grey = 0.6f + unit() * 0.3f;
+                    const float ticks = std::floor(6.0f / (unit() * 0.8f + 0.6f));
+                    spawnDescribedParticle("crit", hitCenter + aim * 0.25f, aim * 8.0f,
+                                           grey * 1.0f, grey * 1.0f, grey,
+                                           0.15f + unit() * 0.15f, ticks / 20.0f, 8.0f, 7.13f,
+                                           0.0f, false, 0.0f, 0.7f, false, false,
+                                           -static_cast<float>(particle / 16) * 0.05f);
                 }
             }
             bool enchantedWeaponHit = false;
@@ -10628,14 +10808,18 @@ if (batKeyDown) std::cerr << "[BAT] G pressed\n";
                 const Vec3 hitCenter{meleeTarget->position.x,
                                      meleeTarget->position.y + meleeTarget->height * 0.55f,
                                      meleeTarget->position.z};
-                for (int particle = 0; particle < 6; ++particle) {
-                    const float angle = unit() * 6.28318530718f;
-                    const float speed = 0.4f + unit() * 0.8f;
-                    spawnDescribedParticle("enchanted_hit", hitCenter,
-                                           Vec3{std::cos(angle) * speed, 0.25f + unit() * 0.5f,
-                                                std::sin(angle) * speed},
-                                           0.68f, 0.38f, 1.0f, 0.08f + unit() * 0.06f, 0.35f, 0.0f,
-                                           2.0f, 0.0f, false, 0.0f, 0.7f, false, false);
+                for (int particle = 0; particle < 48; ++particle) { // JAVA_PARTICLES
+                    Vec3 aim{};
+                    do {
+                        aim = {unit() * 2.0f - 1.0f, unit() * 2.0f - 1.0f, unit() * 2.0f - 1.0f};
+                    } while (dot(aim, aim) > 1.0f);
+                    const float grey = 0.6f + unit() * 0.3f;
+                    const float ticks = std::floor(6.0f / (unit() * 0.8f + 0.6f));
+                    spawnDescribedParticle("enchanted_hit", hitCenter + aim * 0.25f, aim * 8.0f,
+                                           grey * 0.3f, grey * 0.8f, grey,
+                                           0.15f + unit() * 0.15f, ticks / 20.0f, 8.0f, 7.13f,
+                                           0.0f, false, 0.0f, 0.7f, false, false,
+                                           -static_cast<float>(particle / 16) * 0.05f);
                 }
             }
             // ENCHANT_EFFECTS: Sharpness adds 0.5 * level + 0.5 damage after the
@@ -10753,6 +10937,34 @@ if (batKeyDown) std::cerr << "[BAT] G pressed\n";
                 || meleeTarget->mobType() == MobType::Witch    // REDSTONE_WITCH
                 || meleeTarget->mobType() == MobType::Creeper;
             lastHitTime = glfwGetTime();
+        }
+        // ARMOR_STAND: a broken stand drops itself and what it wears.
+        {
+            bool removed = false;
+            for (const auto& entity : entityManager.entities()) {
+                if (entity->mobType() != MobType::ArmorStand || entity->dead ||
+                    !static_cast<ArmorStand*>(entity.get())->broken)
+                    continue;
+                auto* stand = static_cast<ArmorStand*>(entity.get());
+                const Vec3 spot{stand->position.x, stand->position.y + 1.0f, stand->position.z};
+                (void)droppedItems.spawnCraftStack(CraftItem::ArmorStand, 1, spot);
+                for (const ItemStack& piece : stand->armor) {
+                    if (!piece.empty())
+                        (void)droppedItems.spawnStack(piece, spot, Vec3{0.0f, 2.0f, 0.0f}, false,
+                                                      0.0f, 0.5f);
+                }
+                if (!stand->handItem.empty())
+                    (void)droppedItems.spawnStack(stand->handItem, spot, Vec3{0.0f, 2.0f, 0.0f},
+                                                  false, 0.0f, 0.5f);
+                soundManager.playMobSound(MobSound::ArmorStandBreak, spot, camera.position,
+                                          camera.yaw);
+                stand->dead = true;
+                removed = true;
+                if (lastHitMob == stand)
+                    lastHitMob = nullptr; // no experience for furniture
+            }
+            if (removed)
+                ArmorStand::saveAll(worldDirectory, entityManager);
         }
         if (lastHitMob != nullptr) {
             // A mob we hit that is gone from the world was killed: give experience.
@@ -12069,6 +12281,17 @@ if (batKeyDown) std::cerr << "[BAT] G pressed\n";
                 player.headUnderwater(),
                 false,
                 player.isGrounded()};
+            static float crackTimer = 0.0f; // MC_PARTICLES: 20 cracks per second
+            crackTimer += deltaTime;
+            if (crackTimer >= 0.05f) {
+                crackTimer = 0.0f;
+                breakParticles.spawnHit(
+                    target.blockType,
+                    {static_cast<float>(target.block.x), static_cast<float>(target.block.y),
+                     static_cast<float>(target.block.z)},
+                    target.face,
+                    world.breakParticleTint(target.blockType, target.block.x, target.block.z));
+            }
             if (miningProgress.advance(deltaTime, target.block.x, target.block.y, target.block.z,
                                        target.blockType, selectedToolSlot, miningTool,
                                        miningModifiers)) {
@@ -12155,6 +12378,77 @@ if (batKeyDown) std::cerr << "[BAT] G pressed\n";
             } else if (shearHeld.isTool() && shearHeld.tool == ToolType::Shears && sheep->shear()) {
                 inventory.damageTool(shearSlot, ToolType::Shears);
                 shearedSheep = true;
+            }
+        }
+        // ARMOR_STAND: right click with armor puts it on (or swaps), with an empty hand takes
+        // a piece back; with the stand item on a block it places a new stand.
+        {
+            const bool usable = rightClicked && !inventoryOpen && !craftingOpen &&
+                                !signEditorOpen && !worldMouseBlockedUntilRelease;
+            const std::size_t heldSlot =
+                Inventory::MainSlotCount + inventory.selectedHotbar();
+            const ItemStack held = inventory.slot(heldSlot);
+            if (usable && mobInFront && meleeTarget->mobType() == MobType::ArmorStand) {
+                auto* stand = static_cast<ArmorStand*>(meleeTarget);
+                bool changed = false;
+                if (held.isArmor()) {
+                    ItemStack& piece =
+                        stand->armor[static_cast<std::size_t>(armorSlotFor(held.armor))];
+                    if (inventory.setSlot(heldSlot, piece)) {
+                        piece = held;
+                        changed = true;
+                    }
+                } else if (held.empty()) {
+                    // The height the view ray reaches on the stand picks the piece.
+                    const Vec3 look = camera.forward();
+                    const float flat = std::sqrt(look.x * look.x + look.z * look.z);
+                    const float dx = stand->position.x - camera.position.x;
+                    const float dz = stand->position.z - camera.position.z;
+                    const float along = flat > 0.001f ? std::sqrt(dx * dx + dz * dz) / flat : 0.0f;
+                    const float height = camera.position.y + look.y * along - stand->position.y;
+                    // slots: 0 helmet, 1 chestplate, 2 leggings, 3 boots
+                    const std::size_t aimed = height >= 1.5f    ? 0
+                                              : height >= 0.9f  ? 1
+                                              : height >= 0.35f ? 2
+                                                                : 3;
+                    ItemStack* piece = &stand->armor[aimed];
+                    if (piece->empty() && (aimed == 1 || aimed == 2))
+                        piece = &stand->handItem;
+                    if (!piece->empty() && inventory.setSlot(heldSlot, *piece)) {
+                        *piece = ItemStack{};
+                        changed = true;
+                    }
+                } else if (stand->handItem.empty()) {
+                    ItemStack rest = held;
+                    if (--rest.count <= 0)
+                        rest = ItemStack{};
+                    if (inventory.setSlot(heldSlot, rest)) {
+                        stand->handItem = held;
+                        stand->handItem.count = 1;
+                        changed = true;
+                    }
+                }
+                if (changed)
+                    ArmorStand::saveAll(worldDirectory, entityManager);
+            } else if (usable && !mobInFront && hasTarget &&
+                       held.craftItem == CraftItem::ArmorStand && held.count > 0) {
+                const auto cell = target.placement;
+                Block low = Block::Stone;
+                Block high = Block::Stone;
+                if (world.tryGetBlockAtWorld(cell.x, cell.y, cell.z, low) &&
+                    world.tryGetBlockAtWorld(cell.x, cell.y + 1, cell.z, high) &&
+                    low == Block::Air && high == Block::Air) {
+                    const Vec3 spot{static_cast<float>(cell.x) + 0.5f, static_cast<float>(cell.y),
+                                    static_cast<float>(cell.z) + 0.5f};
+                    const float facing = std::atan2(player.position().x - spot.x,
+                                                    player.position().z - spot.z) *
+                                         57.29577951f;
+                    entityManager.spawn(std::make_unique<ArmorStand>(
+                        spot, std::round(facing / 45.0f) * 45.0f));
+                    (void)inventory.remove(heldSlot, 1);
+                    soundManager.playPlace(Block::Wood);
+                    ArmorStand::saveAll(worldDirectory, entityManager);
+                }
             }
         }
         // MINECART_RIDE: right click a cart to sit in it.
@@ -12550,7 +12844,8 @@ if (batKeyDown) std::cerr << "[BAT] G pressed\n";
             const bool potionInHand =
                 heldPotion.isCraftItem() &&
                 (isDrinkablePotion(heldPotion.craftItem) ||
-                 heldPotion.craftItem == CraftItem::MilkBucket); // MILK_BUCKET
+                 heldPotion.craftItem == CraftItem::MilkBucket || // MILK_BUCKET
+                 heldPotion.craftItem == CraftItem::OminousBottle);
             const bool canDrink = potionInHand && rightMouseDown && !inventoryOpen &&
                                   !craftingOpen && !signEditorOpen &&
                                   !worldMouseBlockedUntilRelease;
@@ -12602,6 +12897,8 @@ if (batKeyDown) std::cerr << "[BAT] G pressed\n";
                                 soundManager.playGlobalSound(MobSound::PlayerHurt);
                             spawnDescribedPotionBurst(player.position(), 0.40f, 0.05f,
                                                       0.07f); // POTION_FX
+                        } else if (heldPotion.craftItem == CraftItem::OminousBottle) {
+                            raid.giveBadOmen(); // OMINOUS_BOTTLE
                         } else if (heldPotion.craftItem == CraftItem::MilkBucket) {
                             statusEffects.clear(); // MILK_BUCKET: milk cures every effect
                             raid.clearBadOmen();   // RAID
@@ -12610,10 +12907,12 @@ if (batKeyDown) std::cerr << "[BAT] G pressed\n";
                             spawnDescribedPotionBurst(player.position(), 0.97f, 0.14f,
                                                       0.14f); // POTION_FX
                         }
-                        (void)inventory.add(heldPotion.craftItem == CraftItem::MilkBucket
-                                                ? CraftItem::Bucket
-                                                : CraftItem::EmptyGlassBottle,
-                                            1);
+                        if (heldPotion.craftItem != CraftItem::OminousBottle) { // it is used up
+                            (void)inventory.add(heldPotion.craftItem == CraftItem::MilkBucket
+                                                    ? CraftItem::Bucket
+                                                    : CraftItem::EmptyGlassBottle,
+                                                1);
+                        }
                         drankPotion = true;
                     }
                 } else if (drinkSoundTimer <= 0.0f) {
@@ -13214,8 +13513,10 @@ if (batKeyDown) std::cerr << "[BAT] G pressed\n";
                     inventory = candidate;
                 }
             } else if (isBellBlock(target.blockType)) { // BELL
-                if (bellAnimation.ring(world, target.block.x, target.block.y, target.block.z))
+                if (bellAnimation.ring(world, target.block.x, target.block.y, target.block.z)) {
                     soundManager.playBellRing();
+                    raid.revealRaiders(); // RAID_BELL
+                }
             } else if (isSignBlock(target.blockType)) { // WOOD_SIGN_TEXT
                 // GLOW_INK: a glow ink sac in hand makes a written sign glow
                 const SignText* written =
@@ -13649,17 +13950,6 @@ if (batKeyDown) std::cerr << "[BAT] G pressed\n";
             }
             sitKeyWasDown = sitKeyDown;
         }
-        // TEST (remove later): B gives a saddle, pufferfish and raw cod for the
-        // nautilus.
-        static bool giveFishKeyWasDown = false;
-        const bool giveFishKeyDown = glfwGetKey(window, GLFW_KEY_B) == GLFW_PRESS;
-        if (giveFishKeyDown && !giveFishKeyWasDown && !inventoryOpen && !craftingOpen &&
-            !signEditorOpen) {
-            inventory.add(CraftItem::Saddle, 1);
-            inventory.add(CraftItem::Pufferfish, 4);
-            inventory.add(CraftItem::RawCod, 4);
-        }
-        giveFishKeyWasDown = giveFishKeyDown;
         // The parrots need the camera yaw and the sneak key every frame.
         Parrot::playerYaw = camera.yaw;
         Parrot::playerSneaking = player.isSneaking();
@@ -14044,6 +14334,15 @@ if (batKeyDown) std::cerr << "[BAT] G pressed\n";
             droppedItems.draw(program, projection, view, textureAtlas, uiAtlas, false,
                               uiAssets.enchantedGlintItem); // ENCHANT_ITEM_GLINT
             entityManager.draw(program);
+            // ARMOR_STAND: the item in its hand
+            for (const auto& entity : entityManager.entities()) {
+                if (entity->mobType() != MobType::ArmorStand || entity->dead)
+                    continue;
+                const auto* stand = static_cast<const ArmorStand*>(entity.get());
+                if (!stand->handItem.empty())
+                    droppedItems.drawHeld(program, projection, view, textureAtlas, uiAtlas,
+                                          stand->handItem, stand->handModel());
+            }
             illagerMagic.draw(program); // RAID: evoker fangs
             // CHEST_ANIMATION
             chestAnimation.update(world, deltaTime,
@@ -14053,12 +14352,23 @@ if (batKeyDown) std::cerr << "[BAT] G pressed\n";
             chestAnimation.draw(program);
             // BELL: arrows ring too
             for (const auto& cell : bellHitQueue()) {
-                if (bellAnimation.ring(world, cell[0], cell[1], cell[2]))
+                if (bellAnimation.ring(world, cell[0], cell[1], cell[2])) {
                     soundManager.playBellRing();
+                    raid.revealRaiders(); // RAID_BELL
+                }
             }
             bellHitQueue().clear();
             bellAnimation.update(world, deltaTime);
             bellAnimation.draw(world, program);
+            if (raid.revealsRaiders()) {
+                // RAID_BELL: draw the raiders again in a depth range in front of the world
+                glDepthRange(0.0, 0.02);
+                for (const auto& entity : entityManager.entities()) {
+                    if (entity->raider)
+                        entity->draw(program);
+                }
+                glDepthRange(0.0, 1.0);
+            }
             for (int design : BannerPatterns::instance().takeFresh()) // BANNER_DESIGNS
                 droppedItems.refreshBannerModel(
                     static_cast<Block>(static_cast<int>(Block::BannerDesign0) + design));
@@ -14191,6 +14501,25 @@ if (batKeyDown) std::cerr << "[BAT] G pressed\n";
                 weatherRenderer.draw(projection, view, camera.position,
                                      static_cast<float>(glfwGetTime()), worldWeatherIntensity,
                                      std::max(atmosphereDaylight, 0.18f));
+            }
+            {   // PARTICLE_LIGHT: the same light curves as the terrain shader
+                const float seeing = std::max(nightVision ? 1.0f : 0.0f,
+                                              statusEffects.nightVisionScale());
+                breakParticles.setLightSampler([&world, atmosphereDaylight, seeing](Vec3 p) {
+                    const int x = static_cast<int>(std::floor(p.x));
+                    const int y = static_cast<int>(std::floor(p.y));
+                    const int z = static_cast<int>(std::floor(p.z));
+                    // a stairs or slab cell holds no light: look one block higher too
+                    const float sky = static_cast<float>(std::max(
+                        world.skyLightAt(x, y, z), world.skyLightAt(x, y + 1, z))) / 15.0f;
+                    const float block = static_cast<float>(std::max(
+                        world.blockLightAt(x, y, z), world.blockLightAt(x, y + 1, z))) / 15.0f;
+                    const float level = std::clamp(atmosphereDaylight * sky, 0.0f, 1.0f);
+                    const float curve = level / std::max(0.25f, 4.0f - 3.0f * level);
+                    const float lit = std::min(1.0f, 0.039f + level + (curve - level) * 0.22f +
+                                                         block / std::max(0.25f, 4.0f - 3.0f * block));
+                    return lit + (std::max(lit, 0.9f) - lit) * std::min(seeing, 1.0f);
+                });
             }
             particleEngine.draw(projection, view, textureAtlas, uiAtlas);
             if (!inventoryOpen && hasTarget) {
@@ -14810,6 +15139,7 @@ if (batKeyDown) std::cerr << "[BAT] G pressed\n";
     MapSystem::shutdown();    // MAPS
     SquidModel::shutdown();
     Bat::shutdown(); // BAT
+    ArmorStand::shutdown(); // ARMOR_STAND
     TurtleModel::shutdown();  // TURTLE
     DolphinModel::shutdown(); // DOLPHIN
     soundManager.shutdown();

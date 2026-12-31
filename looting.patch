@@ -1,0 +1,159 @@
+diff --git a/src/Anvil.cpp b/src/Anvil.cpp
+index cbec4c0..ad499e3 100644
+--- a/src/Anvil.cpp
++++ b/src/Anvil.cpp
+@@ -9,7 +9,7 @@ constexpr int Total = AnvilMending + 1;
+ using Levels = std::array<int, Total>;
+ 
+ // Vanilla item multipliers, in EnchantmentId order, then Efficiency, Unbreaking, Mending.
+-constexpr std::array<int, Total> Multiplier{{4, 8, 1, 1, 1, 4, 2, 2, 4, 8, 4, 2, 4, 4, 4, 8, 1, 2, 4}} /* REDSTONE_TRIDENT_RIPTIDE: Riptide 4 */ /* REDSTONE_TRIDENT_ENCHANTS: Loyalty 2, Impaling 4 */;
++constexpr std::array<int, Total> Multiplier{{4, 8, 1, 1, 1, 4, 2, 2, 4, 8, 4, 2, 4, 4, 4, 8, 4, 1, 2, 4}} /* REDSTONE_TRIDENT_RIPTIDE: Riptide 4 */ /* REDSTONE_TRIDENT_ENCHANTS: Loyalty 2, Impaling 4 */;
+ 
+ Levels levelsOf(const AnvilItem& item) {
+     Levels levels{};
+diff --git a/src/EnchantingTable.cpp b/src/EnchantingTable.cpp
+index 8b26524..17f6657 100644
+--- a/src/EnchantingTable.cpp
++++ b/src/EnchantingTable.cpp
+@@ -44,7 +44,8 @@ constexpr Definition Definitions[] = {
+     // REDSTONE_TRIDENT_RIPTIDE: weight 2, cost 17 + 7 per level (to 50)
+     {EnchantingChoice::Riptide, 3, 2, 17, 7, 50, 0},
+     {EnchantingChoice::Respiration, 3, 2, 10, 10, 40, 10},
+-    {EnchantingChoice::Thorns, 3, 1, 10, 20, 60, 20}
++    {EnchantingChoice::Thorns, 3, 1, 10, 20, 60, 20},
++    {EnchantingChoice::Looting, 3, 2, 15, 9, 65, 9}
+ };
+ 
+ bool isBook(const ItemStack& item) {
+@@ -166,6 +167,7 @@ bool supports(const ItemStack& item, EnchantingChoice choice) {
+     case EnchantingChoice::Sharpness:
+         return isSword(item) || isAxe(item);
+     case EnchantingChoice::Knockback:
++    case EnchantingChoice::Looting:
+         return isSword(item);
+     case EnchantingChoice::Power:
+         return isBow(item);
+@@ -229,6 +231,8 @@ int currentLevel(const ItemStack& item, EnchantingChoice choice) {
+         return item.extraEnchantments[enchantmentIndex(EnchantmentId::Respiration)];
+     case EnchantingChoice::Thorns:
+         return item.extraEnchantments[enchantmentIndex(EnchantmentId::Thorns)];
++    case EnchantingChoice::Looting:
++        return item.extraEnchantments[enchantmentIndex(EnchantmentId::Looting)];
+     }
+     return 0;
+ }
+@@ -396,6 +400,9 @@ void setEnchantmentLevel(ItemStack& item, const EnchantmentEntry& entry) {
+     case EnchantingChoice::Thorns:
+         item.extraEnchantments[enchantmentIndex(EnchantmentId::Thorns)] = level;
+         break;
++    case EnchantingChoice::Looting:
++        item.extraEnchantments[enchantmentIndex(EnchantmentId::Looting)] = level;
++        break;
+     }
+ }
+ 
+@@ -498,7 +505,7 @@ bool canReceiveEnchantment(const ItemStack& item, int bit) {
+         EnchantingChoice::Protection, EnchantingChoice::Power, EnchantingChoice::FireAspect,
+         EnchantingChoice::Knockback, EnchantingChoice::FeatherFalling, EnchantingChoice::Flame,
+         EnchantingChoice::Infinity, EnchantingChoice::Punch, EnchantingChoice::Loyalty, EnchantingChoice::Impaling, EnchantingChoice::Riptide, /* REDSTONE_TRIDENT_ENCHANTS */ EnchantingChoice::Respiration, EnchantingChoice::Thorns,
+-        EnchantingChoice::Efficiency,
++        EnchantingChoice::Looting, EnchantingChoice::Efficiency,
+         EnchantingChoice::Unbreaking};
+     constexpr int count = static_cast<int>(sizeof(order) / sizeof(order[0]));
+     if (bit >= 0 && bit < count) return supports(item, order[bit]);
+diff --git a/src/EnchantingTable.hpp b/src/EnchantingTable.hpp
+index 43e3598..31ee2b3 100644
+--- a/src/EnchantingTable.hpp
++++ b/src/EnchantingTable.hpp
+@@ -23,6 +23,7 @@ enum class EnchantingChoice : std::uint8_t {
+     Impaling,
+     Respiration,
+     Thorns,
++    Looting,
+     Riptide /* REDSTONE_TRIDENT_RIPTIDE */ /* REDSTONE_TRIDENT_ENCHANTS */ // fall damage / arrows
+                                                                            // (Arrow, main.cpp)
+ };
+@@ -33,7 +34,7 @@ struct EnchantmentEntry {
+     EnchantingChoice choice{EnchantingChoice::Efficiency};
+     int level{0};
+ };
+-inline constexpr int MaxOfferEnchantments = 16;
++inline constexpr int MaxOfferEnchantments = 32;
+ 
+ struct EnchantmentOffer {
+     int levelCost{0};
+diff --git a/src/Enchantments.hpp b/src/Enchantments.hpp
+index 11c4d5c..5519bef 100644
+--- a/src/Enchantments.hpp
++++ b/src/Enchantments.hpp
+@@ -24,13 +24,14 @@ enum class EnchantmentId : std::uint8_t {
+     Riptide,        // REDSTONE_TRIDENT_RIPTIDE
+     Respiration,
+     Thorns,
++    Looting,
+     Count
+ };
+ 
+ inline constexpr std::size_t EnchantmentCount = static_cast<std::size_t>(EnchantmentId::Count);
+ // REDSTONE_TRIDENT_RIPTIDE: save files always hold this many enchantment bytes per item, so adding
+ // an enchantment never changes a file layout again (unused bytes are 0).
+-inline constexpr std::size_t SavedEnchantmentSlots = 16;
++inline constexpr std::size_t SavedEnchantmentSlots = 32; // LOOTING: saves made with 16 are not supported
+ static_assert(EnchantmentCount <= SavedEnchantmentSlots, "raise SavedEnchantmentSlots");
+ using EnchantmentLevels = std::array<std::uint8_t, EnchantmentCount>;
+ 
+@@ -39,7 +40,7 @@ inline constexpr std::size_t enchantmentIndex(EnchantmentId id) {
+ }
+ 
+ inline constexpr EnchantmentLevels EnchantmentMaximumLevels{
+-    {3, 1, 5, 4, 5, 2, 2, 4, 1, 1, 2, 3, 5, 3, 3, 3}}; /* REDSTONE_TRIDENT_ENCHANTS */
++    {3, 1, 5, 4, 5, 2, 2, 4, 1, 1, 2, 3, 5, 3, 3, 3, 3}}; /* REDSTONE_TRIDENT_ENCHANTS */
+ 
+ inline bool validEnchantmentLevels(const EnchantmentLevels& levels) {
+     for (std::size_t index = 0; index < levels.size(); ++index) {
+diff --git a/src/InventoryUI.cpp b/src/InventoryUI.cpp
+index 6442d63..b5415a3 100644
+--- a/src/InventoryUI.cpp
++++ b/src/InventoryUI.cpp
+@@ -160,7 +160,7 @@ std::string durabilityTooltip(const ItemStack& item) {
+         addLine("Mending");
+     static constexpr const char* EnchantmentNames[] = {
+         "Fortune", "Silk Touch", "Sharpness", "Protection", "Power", "Fire Aspect", "Knockback",
+-        "Feather Falling", "Flame", "Infinity", "Punch", "Loyalty", "Impaling", "Riptide", "Respiration", "Thorns"}; /* REDSTONE_TRIDENT_RIPTIDE */ // REDSTONE_TRIDENT_ENCHANTS
++        "Feather Falling", "Flame", "Infinity", "Punch", "Loyalty", "Impaling", "Riptide", "Respiration", "Thorns", "Looting"}; /* REDSTONE_TRIDENT_RIPTIDE */ // REDSTONE_TRIDENT_ENCHANTS
+     for (std::size_t index = 0; index < item.extraEnchantments.size() &&
+          index < sizeof(EnchantmentNames) / sizeof(EnchantmentNames[0]); ++index) { // REDSTONE_TRIDENT_ENCHANTS
+         enchantment(EnchantmentNames[index], item.extraEnchantments[index]);
+@@ -4076,6 +4076,8 @@ void InventoryUI::drawEnchantingTable(int width, int height, const Inventory& in
+             return "Respiration";
+         case EnchantingChoice::Thorns:
+             return "Thorns";
++        case EnchantingChoice::Looting:
++            return "Looting";
+         }
+         return "Enchantment";
+     };
+diff --git a/src/main.cpp b/src/main.cpp
+index 651ced2..779a663 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -10759,7 +10759,18 @@ int main() {
+             }
+         }
+         for (const auto& entity : entityManager.entities()) {
+-            for (const ItemStack& drop : entity->pendingDrops) {
++            // LOOTING: 0..level extra of each stackable drop of a mob you are killing
++            const ItemStack& lootWeapon = inventory.selectedStack();
++            const int looting =
++                lootWeapon.isTool() && entity.get() == lastHitMob &&
++                        (entity->dying || entity->dead) && glfwGetTime() - lastHitTime < 6.0
++                    ? lootWeapon.extraEnchantments[enchantmentIndex(EnchantmentId::Looting)]
++                    : 0;
++            for (ItemStack drop : entity->pendingDrops) {
++                if (looting > 0 && !drop.isTool() && !drop.isArmor() &&
++                    drop.craftItem != CraftItem::Saddle)
++                    drop.count += static_cast<int>(naturalMobSpawnRandom() %
++                                                   static_cast<unsigned>(looting + 1));
+                 if (!droppedItems.spawnCraftStack(
+                         drop.craftItem, drop.count,
+                         {entity->position.x, entity->position.y + 0.45f, entity->position.z})) {

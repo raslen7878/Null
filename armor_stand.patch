@@ -1,0 +1,511 @@
+diff --git a/src/Crafting.cpp b/src/Crafting.cpp
+index 2f5928f..4471120 100644
+--- a/src/Crafting.cpp
++++ b/src/Crafting.cpp
+@@ -2556,7 +2556,11 @@ constexpr std::array<CraftRecipe, static_cast<std::size_t>(CraftRecipeId::Count)
+      // NETHERITE: 4 scrap + 4 gold ingots
+      {CraftRecipeId::NetheriteIngot, "Netherite Ingot",
+       {Block::Air, CraftItem::NetheriteScrap, 4}, {Block::Air, CraftItem::GoldIngot, 4},
+-      CraftItem::NetheriteIngot, ToolType::None, 1}}};
++      CraftItem::NetheriteIngot, ToolType::None, 1},
++     // ARMOR_STAND: 6 sticks and a smooth stone slab
++     {CraftRecipeId::ArmorStand, "Armor Stand",
++      {Block::Air, CraftItem::Stick, 6}, {Block::SmoothStoneSlab, CraftItem::None, 1},
++      CraftItem::ArmorStand, ToolType::None, 1}}};
+ 
+ #undef CONCRETE_POWDER_RECIPE
+ #undef TERRACOTTA_DYE_RECIPE
+@@ -4305,7 +4309,10 @@ constexpr std::array<CraftPattern, static_cast<std::size_t>(CraftRecipeId::Count
+        RecipeIngredient{Block::Air, CraftItem::IronIngot, 1}, Planks, Planks, Planks, Planks}},
+      // Netherite Ingot (NETHERITE)
+      {3, 3, true, true,
+-      {RecipeIngredient{Block::Air, CraftItem::NetheriteScrap, 1}, RecipeIngredient{Block::Air, CraftItem::NetheriteScrap, 1}, RecipeIngredient{Block::Air, CraftItem::NetheriteScrap, 1}, RecipeIngredient{Block::Air, CraftItem::NetheriteScrap, 1}, RecipeIngredient{Block::Air, CraftItem::GoldIngot, 1}, RecipeIngredient{Block::Air, CraftItem::GoldIngot, 1}, RecipeIngredient{Block::Air, CraftItem::GoldIngot, 1}, RecipeIngredient{Block::Air, CraftItem::GoldIngot, 1}}}}};
++      {RecipeIngredient{Block::Air, CraftItem::NetheriteScrap, 1}, RecipeIngredient{Block::Air, CraftItem::NetheriteScrap, 1}, RecipeIngredient{Block::Air, CraftItem::NetheriteScrap, 1}, RecipeIngredient{Block::Air, CraftItem::NetheriteScrap, 1}, RecipeIngredient{Block::Air, CraftItem::GoldIngot, 1}, RecipeIngredient{Block::Air, CraftItem::GoldIngot, 1}, RecipeIngredient{Block::Air, CraftItem::GoldIngot, 1}, RecipeIngredient{Block::Air, CraftItem::GoldIngot, 1}}},
++     // Armor Stand (ARMOR_STAND)
++     {3, 3, false, true,
++      {RecipeIngredient{Block::Air, CraftItem::Stick, 1}, RecipeIngredient{Block::Air, CraftItem::Stick, 1}, RecipeIngredient{Block::Air, CraftItem::Stick, 1}, RecipeIngredient{}, RecipeIngredient{Block::Air, CraftItem::Stick, 1}, RecipeIngredient{}, RecipeIngredient{Block::Air, CraftItem::Stick, 1}, RecipeIngredient{Block::SmoothStoneSlab, CraftItem::None, 1}, RecipeIngredient{Block::Air, CraftItem::Stick, 1}}}}};
+ 
+ #undef REDSTONE_BUTTON_PATTERN
+ #undef REDSTONE_PLATE_PATTERN
+diff --git a/src/Crafting.hpp b/src/Crafting.hpp
+index dd580ab..f9ec18b 100644
+--- a/src/Crafting.hpp
++++ b/src/Crafting.hpp
+@@ -366,6 +366,7 @@ enum class CraftRecipeId : std::size_t {
+     Cookie,
+     SmithingTable,   // SMITHING_TABLE
+     NetheriteIngot,  // NETHERITE
++    ArmorStand,      // ARMOR_STAND
+     Count
+ };
+ 
+diff --git a/src/DroppedItems.cpp b/src/DroppedItems.cpp
+index 7046ecf..5cabd0b 100644
+--- a/src/DroppedItems.cpp
++++ b/src/DroppedItems.cpp
+@@ -478,6 +478,8 @@ int craftItemTile(CraftItem item) {
+         return static_cast<int>(UiTextureTile::NetheriteScrap);
+     case CraftItem::GlowInkSac: // GLOW_INK
+         return static_cast<int>(UiTextureTile::GlowInkSac);
++    case CraftItem::ArmorStand: // ARMOR_STAND
++        return static_cast<int>(UiTextureTile::ArmorStand);
+     case CraftItem::NetheriteIngot: // NETHERITE
+         return static_cast<int>(UiTextureTile::NetheriteIngot);
+     case CraftItem::TotemOfUndying:
+diff --git a/src/HandRenderer.hpp b/src/HandRenderer.hpp
+index 45a602a..2abf7ed 100644
+--- a/src/HandRenderer.hpp
++++ b/src/HandRenderer.hpp
+@@ -937,6 +937,8 @@ class HandRenderer {
+         return static_cast<int>(UiTextureTile::NetheriteScrap);
+     case CraftItem::GlowInkSac: // GLOW_INK
+         return static_cast<int>(UiTextureTile::GlowInkSac);
++    case CraftItem::ArmorStand: // ARMOR_STAND
++        return static_cast<int>(UiTextureTile::ArmorStand);
+     case CraftItem::NetheriteIngot: // NETHERITE
+         return static_cast<int>(UiTextureTile::NetheriteIngot);
+     case CraftItem::TotemOfUndying:
+diff --git a/src/Inventory.cpp b/src/Inventory.cpp
+index 920a530..f838aec 100644
+--- a/src/Inventory.cpp
++++ b/src/Inventory.cpp
+@@ -2373,6 +2373,8 @@ const char* craftItemDisplayName(CraftItem item) {
+         return "Cooked Salmon"; // FISH_ITEMS
+     case CraftItem::InkSac:
+         return "Ink Sac"; // FISH_ITEMS
++    case CraftItem::ArmorStand:
++        return "Armor Stand"; // ARMOR_STAND
+     case CraftItem::GlowInkSac:
+         return "Glow Ink Sac"; // GLOW_INK
+     case CraftItem::LapisLazuli:
+diff --git a/src/Inventory.hpp b/src/Inventory.hpp
+index 16c4a1c..c8761fd 100644
+--- a/src/Inventory.hpp
++++ b/src/Inventory.hpp
+@@ -383,7 +383,8 @@ enum class CraftItem : std::uint16_t {
+     StrengthPotion = 274,       // REDSTONE_STRENGTH_POTION
+     SplashStrengthPotion = 275, // REDSTONE_STRENGTH_POTION
+     GlowInkSac = 276, // GLOW_INK
+-    Count = 277
++    ArmorStand = 277, // ARMOR_STAND
++    Count = 278
+ };
+ 
+ inline bool isValidCraftItem(CraftItem item) {
+diff --git a/src/InventoryUI.cpp b/src/InventoryUI.cpp
+index f6b17a9..fd0cf56 100644
+--- a/src/InventoryUI.cpp
++++ b/src/InventoryUI.cpp
+@@ -1628,7 +1628,7 @@ void InventoryUI::addCraftItemIcon(float x, float y, float size, CraftItem item,
+                || item == CraftItem::PufferfishBucket                           // FISH_BUCKET
+                || item == CraftItem::TropicalFishBucket                         // FISH_BUCKET
+                || item == CraftItem::AxolotlBucket                              // AXOLOTL_BUCKET
+-               || item == CraftItem::ArmadilloScute || item == CraftItem::Paper || item == CraftItem::RabbitHide || item == CraftItem::PumpkinPie || item == CraftItem::RabbitStew || item == CraftItem::Clock || item == CraftItem::TotemOfUndying || item == CraftItem::AncientDebris || item == CraftItem::NetheriteScrap || item == CraftItem::NetheriteIngot || item == CraftItem::GlowInkSac || isBannerPatternItem(item) // CARTOGRAPHY_TABLE
++               || item == CraftItem::ArmadilloScute || item == CraftItem::Paper || item == CraftItem::RabbitHide || item == CraftItem::PumpkinPie || item == CraftItem::RabbitStew || item == CraftItem::Clock || item == CraftItem::TotemOfUndying || item == CraftItem::AncientDebris || item == CraftItem::NetheriteScrap || item == CraftItem::NetheriteIngot || item == CraftItem::GlowInkSac || item == CraftItem::ArmorStand || isBannerPatternItem(item) // CARTOGRAPHY_TABLE
+                || item == CraftItem::Compass                                    // MAPS
+                || item == CraftItem::EmptyMap                                   // MAPS
+                || item == CraftItem::FilledMap                                  // MAPS
+@@ -1715,6 +1715,7 @@ void InventoryUI::addCraftItemIcon(float x, float y, float size, CraftItem item,
+             : item == CraftItem::NetheriteScrap ? UiTextureTile::NetheriteScrap
+             : item == CraftItem::NetheriteIngot ? UiTextureTile::NetheriteIngot
+             : item == CraftItem::GlowInkSac ? UiTextureTile::GlowInkSac
++            : item == CraftItem::ArmorStand ? UiTextureTile::ArmorStand
+             : item == CraftItem::TotemOfUndying ? UiTextureTile::Totem
+             : item == CraftItem::Clock ? UiTextureTile::Clock
+             : isBannerPatternItem(item) // BANNER_PATTERN_ITEMS
+diff --git a/src/TextureAtlas.cpp b/src/TextureAtlas.cpp
+index 792b142..6ac17d5 100644
+--- a/src/TextureAtlas.cpp
++++ b/src/TextureAtlas.cpp
+@@ -1302,7 +1302,8 @@ bool patchUiAtlas(LoadedImage& atlas, const std::filesystem::path& directory) {
+     for (const auto& [file, tile] : {std::pair{"ancient_debris.png", UiTextureTile::AncientDebris},
+                                      std::pair{"netherite_scrap.png", UiTextureTile::NetheriteScrap},
+                                      std::pair{"netherite_ingot.png", UiTextureTile::NetheriteIngot},
+-                                     std::pair{"glow_ink_sac.png", UiTextureTile::GlowInkSac}}) {
++                                     std::pair{"glow_ink_sac.png", UiTextureTile::GlowInkSac},
++                                     std::pair{"armor_stand.png", UiTextureTile::ArmorStand}}) {
+         LoadedImage icon;
+         const std::filesystem::path iconPath = directory / (tile == UiTextureTile::AncientDebris ? "block_icons" : "items") / file;
+         if (!loadPngRgba(iconPath.string(), icon)
+diff --git a/src/TextureAtlas.hpp b/src/TextureAtlas.hpp
+index ed4ace5..d420d3f 100644
+--- a/src/TextureAtlas.hpp
++++ b/src/TextureAtlas.hpp
+@@ -364,6 +364,7 @@ enum class UiTextureTile : int {
+     StrengthPotion = 1369,       // REDSTONE_STRENGTH_POTION
+     SplashStrengthPotion = 1370, // REDSTONE_STRENGTH_POTION
+     GlowInkSac = 1371, // GLOW_INK
++    ArmorStand = 1372, // ARMOR_STAND
+ };
+ 
+ // BOW_ANIM: which picture the bow in the hand shows: 0 = at rest, 1..3 = being drawn.
+diff --git a/src/entities/core/Entity.hpp b/src/entities/core/Entity.hpp
+index 9b5977a..6350ced 100644
+--- a/src/entities/core/Entity.hpp
++++ b/src/entities/core/Entity.hpp
+@@ -63,6 +63,7 @@ enum class MobType {
+     Ravager, // RAID
+     Vex,     // RAID
+     Bat,     // BAT
++    ArmorStand, // ARMOR_STAND
+     Unknown
+ };
+ 
+diff --git a/src/entities/mobs/passive/armorstand/ArmorStand.cpp b/src/entities/mobs/passive/armorstand/ArmorStand.cpp
+new file mode 100644
+index 0000000..65d576e
+--- /dev/null
++++ b/src/entities/mobs/passive/armorstand/ArmorStand.cpp
+@@ -0,0 +1,186 @@
++#include "entities/mobs/passive/armorstand/ArmorStand.hpp"
++
++#include "entities/core/EntityManager.hpp"
++#include "entities/render/SkinModel.hpp"
++
++#include <fstream>
++#include <iostream>
++#include <map>
++#include <memory>
++#include <string>
++#include <vector>
++
++namespace {
++
++std::unique_ptr<SkinModel> standModel;
++std::map<std::string, std::unique_ptr<SkinModel>> layers; // "layer/material"
++
++std::string materialOf(ArmorType type) {
++    switch (type) {
++#define MATERIAL(prefix, name)                                                                     \
++    case ArmorType::prefix##Helmet:                                                                \
++    case ArmorType::prefix##Chestplate:                                                            \
++    case ArmorType::prefix##Leggings:                                                              \
++    case ArmorType::prefix##Boots:                                                                 \
++        return name;
++        MATERIAL(Iron, "iron")
++        MATERIAL(Diamond, "diamond")
++        MATERIAL(Leather, "leather")
++        MATERIAL(Gold, "gold")
++        MATERIAL(Chainmail, "chainmail")
++        MATERIAL(Netherite, "netherite")
++        MATERIAL(Copper, "copper")
++#undef MATERIAL
++    case ArmorType::TurtleShell:
++        return "turtle_scute";
++    default:
++        return "";
++    }
++}
++
++ModelPart box(Vec3 low, Vec3 high, int u, int v, float inflate = 0.0f) {
++    ModelPart part{{0.0f, 0.0f, 0.0f}, low, high, u, v};
++    part.inflate = inflate;
++    return part;
++}
++
++// The 64x32 armor layer of one piece, loaded the first time it is drawn.
++const SkinModel* armorModel(ArmorSlot slot, const std::string& material) {
++    const std::string key = std::to_string(static_cast<int>(slot)) + "/" + material;
++    const auto found = layers.find(key);
++    if (found != layers.end())
++        return found->second.get();
++    const bool leggings = slot == ArmorSlot::Leggings;
++    std::string path = std::string("assets/textures/entity/equipment/") +
++                       (leggings ? "humanoid_leggings/" : "humanoid/") + material + ".png";
++    if (!std::filesystem::exists(path)) // the older Minecraft layout
++        path = "assets/textures/models/armor/" + material + (leggings ? "_layer_2" : "_layer_1") +
++               ".png";
++    std::vector<ModelPart> parts;
++    if (slot == ArmorSlot::Helmet) {
++        parts = {box({-4, 24, -4}, {4, 32, 4}, 0, 0, 1.0f)};
++    } else if (slot == ArmorSlot::Chestplate) {
++        parts = {box({-4, 12, -2}, {4, 24, 2}, 16, 16, 1.0f),
++                 box({-8, 12, -2}, {-4, 24, 2}, 40, 16, 1.0f),
++                 box({4, 12, -2}, {8, 24, 2}, 40, 16, 1.0f)};
++    } else {
++        const float inflate = leggings ? 0.5f : 1.0f;
++        parts = {box({-4, 0, -2}, {0, 12, 2}, 0, 16, inflate),
++                 box({0, 0, -2}, {4, 12, 2}, 0, 16, inflate)};
++        if (leggings)
++            parts.push_back(box({-4, 12, -2}, {4, 24, 2}, 16, 16, inflate));
++    }
++    auto model = std::make_unique<SkinModel>(path, parts, 1.0f / 16.0f);
++    if (!model->isValid()) {
++        std::cerr << "Could not load armor layer '" << path << "'\n";
++        model.reset();
++    }
++    return (layers[key] = std::move(model)).get();
++}
++
++} // namespace
++
++ArmorStand::ArmorStand(Vec3 feetPosition, float yawDegrees)
++    : Entity(feetPosition, 0.5f, 1.975f, 1000000.0f) {
++    yaw = yawDegrees;
++}
++
++void ArmorStand::update(World&, Vec3, float) {
++    knockback = Vec3{0.0f, 0.0f, 0.0f};
++    velocity = Vec3{0.0f, 0.0f, 0.0f};
++}
++
++void ArmorStand::onHurt(bool) {
++    broken = true;
++}
++
++void ArmorStand::draw(GLuint shaderProgram) const {
++    if (standModel == nullptr) {
++        const std::vector<ModelPart> parts = {
++            box({-6, 0, -6}, {6, 1, 6}, 0, 0),   box({-3, 1, -1}, {-1, 12, 1}, 0, 0),
++            box({1, 1, -1}, {3, 12, 1}, 0, 0),   box({-4, 10, -1}, {4, 12, 1}, 0, 0),
++            box({-3, 12, -1}, {-1, 21, 1}, 0, 0), box({1, 12, -1}, {3, 21, 1}, 0, 0),
++            box({-6, 21, -2}, {6, 24, 2}, 0, 0),  box({-1, 24, -1}, {1, 31, 1}, 0, 0)};
++        standModel = std::make_unique<SkinModel>(
++            "assets/textures/entity/armor_stand_wood.png", parts, 1.0f / 16.0f);
++    }
++    if (standModel->isValid())
++        standModel->draw(shaderProgram, position, yaw, nullptr, 0);
++    for (std::size_t slot = 0; slot < ArmorSlotCount; ++slot) {
++        if (!armor[slot].isArmor())
++            continue;
++        const std::string material = materialOf(armor[slot].armor);
++        if (material.empty())
++            continue;
++        if (const SkinModel* model = armorModel(static_cast<ArmorSlot>(slot), material))
++            model->draw(shaderProgram, position, yaw, nullptr, 0);
++    }
++}
++
++void ArmorStand::shutdown() {
++    standModel.reset();
++    layers.clear();
++}
++
++void ArmorStand::saveAll(const std::filesystem::path& world, const EntityManager& entities) {
++    std::error_code error;
++    std::filesystem::create_directories(world, error);
++    const auto path = world / "armor_stands.dat";
++    const auto temporary = world / "armor_stands.dat.tmp";
++    {
++        std::ofstream out(temporary, std::ios::trunc);
++        for (const auto& entity : entities.entities()) {
++            if (entity->mobType() != MobType::ArmorStand || entity->dead)
++                continue;
++            const auto& stand = static_cast<const ArmorStand&>(*entity);
++            out << stand.position.x << ' ' << stand.position.y << ' ' << stand.position.z << ' '
++                << stand.yaw;
++            for (const ItemStack& piece : stand.armor) {
++                out << ' ' << static_cast<int>(piece.isArmor() ? piece.armor : ArmorType::None)
++                    << ' ' << piece.durability << ' ' << static_cast<int>(piece.unbreakingLevel)
++                    << ' ' << static_cast<int>(piece.efficiencyLevel) << ' ' << piece.mending;
++                for (const auto level : piece.extraEnchantments)
++                    out << ' ' << static_cast<int>(level);
++            }
++            out << '\n';
++        }
++        if (!out) {
++            std::cerr << "Could not save the armor stands\n";
++            return;
++        }
++    }
++    std::filesystem::rename(temporary, path, error);
++    if (error)
++        std::cerr << "Could not save the armor stands: " << error.message() << '\n';
++}
++
++void ArmorStand::loadAll(const std::filesystem::path& world, EntityManager& entities) {
++    std::ifstream in(world / "armor_stands.dat");
++    float x = 0, y = 0, z = 0, yaw = 0;
++    while (in >> x >> y >> z >> yaw) {
++        auto stand = std::make_unique<ArmorStand>(Vec3{x, y, z}, yaw);
++        for (ItemStack& piece : stand->armor) {
++            int type = 0, durability = 0, unbreaking = 0, efficiency = 0;
++            bool mending = false;
++            in >> type >> durability >> unbreaking >> efficiency >> mending;
++            EnchantmentLevels levels{};
++            for (auto& level : levels) {
++                int value = 0;
++                in >> value;
++                level = static_cast<std::uint8_t>(value);
++            }
++            const auto armorType = static_cast<ArmorType>(type);
++            if (!isValidArmorType(armorType))
++                continue;
++            piece = ItemStack{Block::Air, 1, ToolType::None, durability, CraftItem::None,
++                              armorType};
++            piece.unbreakingLevel = static_cast<std::uint8_t>(unbreaking);
++            piece.efficiencyLevel = static_cast<std::uint8_t>(efficiency);
++            piece.mending = mending;
++            piece.extraEnchantments = levels;
++        }
++        if (!in)
++            break;
++        entities.spawn(std::move(stand));
++    }
++}
+diff --git a/src/entities/mobs/passive/armorstand/ArmorStand.hpp b/src/entities/mobs/passive/armorstand/ArmorStand.hpp
+new file mode 100644
+index 0000000..489b70a
+--- /dev/null
++++ b/src/entities/mobs/passive/armorstand/ArmorStand.hpp
+@@ -0,0 +1,30 @@
++#pragma once
++
++#include "Inventory.hpp"
++#include "entities/core/Entity.hpp"
++
++#include <array>
++#include <filesystem>
++
++class EntityManager;
++
++// ARMOR_STAND: holds one piece per armor slot. Any hit breaks it.
++class ArmorStand : public Entity {
++  public:
++    ArmorStand(Vec3 feetPosition, float yawDegrees);
++
++    void update(World& world, Vec3 playerPosition, float deltaTime) override;
++    void draw(GLuint shaderProgram) const override;
++    void onHurt(bool died) override;
++    MobType mobType() const override {
++        return MobType::ArmorStand;
++    }
++
++    std::array<ItemStack, ArmorSlotCount> armor{};
++    bool broken{false};
++
++    static void shutdown();
++    // armor_stands.dat of the world: written after every change.
++    static void saveAll(const std::filesystem::path& world, const EntityManager& entities);
++    static void loadAll(const std::filesystem::path& world, EntityManager& entities);
++};
+diff --git a/src/main.cpp b/src/main.cpp
+index d167119..4b1605d 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -153,6 +153,7 @@ template <class Animal> bool animalIsBaby(const Animal&, long) {
+ #include "entities/mobs/passive/sheep/SheepModel.hpp"
+ #include "entities/mobs/passive/snowman/Snowman.hpp"      // SNOWMAN
+ #include "entities/mobs/passive/snowman/SnowmanModel.hpp" // SNOWMAN
++#include "entities/mobs/passive/armorstand/ArmorStand.hpp"
+ #include "entities/mobs/passive/bat/Bat.hpp"
+ #include "entities/mobs/passive/squid/Squid.hpp"
+ #include "entities/mobs/passive/squid/SquidModel.hpp"
+@@ -1835,6 +1836,7 @@ int main() {
+     bool worldMouseBlockedUntilRelease = false;
+     int craftingGridSize = 2;
+     std::array<ItemStack, 9> craftingGrid{};
++    ArmorStand::loadAll(worldDirectory, entityManager); // ARMOR_STAND
+     SignManager signs; // WOOD_SIGN_TEXT
+     {
+         std::string signLoadError;
+@@ -7707,6 +7709,15 @@ int main() {
+             }
+             batKeyWasDown = batKeyDown;
+         }
++        // ARMOR_STAND_KEY: V gives an armor stand (for testing).
++        {
++            static bool standKeyWasDown = false;
++            const bool standKeyDown = glfwGetKey(window, GLFW_KEY_V) == GLFW_PRESS;
++            if (standKeyDown && !standKeyWasDown && !inventoryOpen && !craftingOpen &&
++                !signEditorOpen)
++                (void)inventory.add(CraftItem::ArmorStand, 1);
++            standKeyWasDown = standKeyDown;
++        }
+         // BAT: small groups in caves, at least 8 blocks under the terrain surface.
+         batSpawnTimer -= deltaTime;
+         if (batSpawnTimer <= 0.0f) {
+@@ -10755,6 +10766,29 @@ int main() {
+                 || meleeTarget->mobType() == MobType::Creeper;
+             lastHitTime = glfwGetTime();
+         }
++        // ARMOR_STAND: a broken stand drops itself and what it wears.
++        {
++            bool removed = false;
++            for (const auto& entity : entityManager.entities()) {
++                if (entity->mobType() != MobType::ArmorStand || entity->dead ||
++                    !static_cast<ArmorStand*>(entity.get())->broken)
++                    continue;
++                auto* stand = static_cast<ArmorStand*>(entity.get());
++                const Vec3 spot{stand->position.x, stand->position.y + 1.0f, stand->position.z};
++                (void)droppedItems.spawnCraftStack(CraftItem::ArmorStand, 1, spot);
++                for (const ItemStack& piece : stand->armor) {
++                    if (!piece.empty())
++                        (void)droppedItems.spawnStack(piece, spot, Vec3{0.0f, 2.0f, 0.0f}, false,
++                                                      0.0f, 0.5f);
++                }
++                stand->dead = true;
++                removed = true;
++                if (lastHitMob == stand)
++                    lastHitMob = nullptr; // no experience for furniture
++            }
++            if (removed)
++                ArmorStand::saveAll(worldDirectory, entityManager);
++        }
+         if (lastHitMob != nullptr) {
+             // A mob we hit that is gone from the world was killed: give experience.
+             bool stillThere = false;
+@@ -12158,6 +12192,55 @@ int main() {
+                 shearedSheep = true;
+             }
+         }
++        // ARMOR_STAND: right click with armor puts it on (or swaps), with an empty hand takes
++        // a piece back; with the stand item on a block it places a new stand.
++        {
++            const bool usable = rightClicked && !inventoryOpen && !craftingOpen &&
++                                !signEditorOpen && !worldMouseBlockedUntilRelease;
++            const std::size_t heldSlot =
++                Inventory::MainSlotCount + inventory.selectedHotbar();
++            const ItemStack held = inventory.slot(heldSlot);
++            if (usable && mobInFront && meleeTarget->mobType() == MobType::ArmorStand) {
++                auto* stand = static_cast<ArmorStand*>(meleeTarget);
++                bool changed = false;
++                if (held.isArmor()) {
++                    ItemStack& piece =
++                        stand->armor[static_cast<std::size_t>(armorSlotFor(held.armor))];
++                    if (inventory.setSlot(heldSlot, piece)) {
++                        piece = held;
++                        changed = true;
++                    }
++                } else if (held.empty()) {
++                    for (ItemStack& piece : stand->armor) {
++                        if (!piece.empty() && inventory.setSlot(heldSlot, piece)) {
++                            piece = ItemStack{};
++                            changed = true;
++                            break;
++                        }
++                    }
++                }
++                if (changed)
++                    ArmorStand::saveAll(worldDirectory, entityManager);
++            } else if (usable && !mobInFront && hasTarget &&
++                       held.craftItem == CraftItem::ArmorStand && held.count > 0) {
++                const auto cell = target.placement;
++                Block low = Block::Stone;
++                Block high = Block::Stone;
++                if (world.tryGetBlockAtWorld(cell.x, cell.y, cell.z, low) &&
++                    world.tryGetBlockAtWorld(cell.x, cell.y + 1, cell.z, high) &&
++                    low == Block::Air && high == Block::Air) {
++                    const Vec3 spot{static_cast<float>(cell.x) + 0.5f, static_cast<float>(cell.y),
++                                    static_cast<float>(cell.z) + 0.5f};
++                    const float facing = std::atan2(player.position().x - spot.x,
++                                                    player.position().z - spot.z) *
++                                         57.29577951f;
++                    entityManager.spawn(std::make_unique<ArmorStand>(
++                        spot, std::round(facing / 45.0f) * 45.0f));
++                    (void)inventory.remove(heldSlot, 1);
++                    ArmorStand::saveAll(worldDirectory, entityManager);
++                }
++            }
++        }
+         // MINECART_RIDE: right click a cart to sit in it.
+         if (mobInFront && rightClicked && !inventoryOpen && !craftingOpen && !signEditorOpen &&
+             !worldMouseBlockedUntilRelease && meleeTarget != nullptr &&
+@@ -14810,6 +14893,7 @@ int main() {
+     MapSystem::shutdown();    // MAPS
+     SquidModel::shutdown();
+     Bat::shutdown(); // BAT
++    ArmorStand::shutdown(); // ARMOR_STAND
+     TurtleModel::shutdown();  // TURTLE
+     DolphinModel::shutdown(); // DOLPHIN
+     soundManager.shutdown();

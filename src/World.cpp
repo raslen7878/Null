@@ -1,8 +1,11 @@
 #include "World.hpp"
 #include "StructureData.hpp"
+#include "SwampHut.hpp" // SWAMP_HUT
 #include "VillageStructure.hpp"
 #include "StructurePlacement.hpp"
 #include "ShipwreckChests.inc"
+#include <mutex>
+#include <map>
 #include <cstring>
 #include "biomes/Biome.hpp"
 
@@ -8536,10 +8539,12 @@ bool World::findNearestLushCave(int fromX, int fromZ, int minDistance, int searc
 namespace {
 
 const structures::Kind* lookupStructure(const char* name) { // VILLAGE_V1
+    if (std::strcmp(name, "swamp_hut") == 0) // SWAMP_HUT
+        return structures::swampHutKind();
     return std::strcmp(name, "village") == 0 ? village::kind() : structures::findKind(name);
 }
 // where the structure stands
-enum class StructureGround { Land, Beach, SeaFloor };
+enum class StructureGround { Land, Beach, SeaFloor, Swamp };
 
 struct StructureRule {
     const char* kind;
@@ -8561,11 +8566,13 @@ bool ruleActive(const StructureRule& rule, std::uint32_t generatorVersion) {
 }
 
 constexpr StructureRule StructureRules[] = {
+    {"swamp_hut", 7101, 384, 32, 0.8f, 48, 8, 16, WorldSave::MoreStructuresGeneratorVersion,
+     StructureGround::Swamp}, // SWAMP_HUT
     {"desert_well", 6101, 64, 12, 0.14f, 48, 2, 12},
     {"pillager_outpost", 6201, 512, 48, 0.5f, 160, 7, 48}, // OUTPOSTS_WIKI: one per 512 x 512, 50%
     {"village", 6301, 384, 64, 0.7f, 96, 8, 48, WorldSave::StructuresGeneratorVersion,
      StructureGround::Land, WorldSave::MoreStructuresGeneratorVersion}, // VILLAGE_V1
-    {"village", 6301, placement::VillageSpacing * ChunkSize, 0, 1.0f, 0, 8, 48,
+    {"village", 6301, placement::VillageSpacing * ChunkSize, 0, 1.0f, 0, 8, 96,
      WorldSave::VillageSpacingGeneratorVersion, StructureGround::Land, UINT32_MAX, true},
     {"igloo", 6701, 384, 32, 0.6f, 48, 3, 16, WorldSave::MoreStructuresGeneratorVersion},
     {"ruined_portal", 6401, 320, 32, 0.6f, 48, 4, 20, WorldSave::MoreStructuresGeneratorVersion},
@@ -8680,8 +8687,9 @@ bool findStructureSite(std::uint64_t seed, std::uint32_t generatorVersion, const
     const int minZ = centerZ - depth / 2;
     // The ground under the structure: five samples in its middle (STRUCTURES_V1_1: a big outpost
     // has feature plates far out, so the corners of its box say little about the ground).
-    const int quarterX = std::max(1, width / 4);
-    const int quarterZ = std::max(1, depth / 4);
+    const int limit = rule.javaSpread ? 12 : 1 << 20; // VILLAGE_JIGSAW
+    const int quarterX = std::clamp(width / 4, 1, limit);
+    const int quarterZ = std::clamp(depth / 4, 1, limit);
     const int sampleX[5] = {centerX - quarterX, centerX + quarterX, centerX - quarterX,
                             centerX + quarterX, centerX};
     const int sampleZ[5] = {centerZ - quarterZ, centerZ - quarterZ, centerZ + quarterZ,
@@ -8699,6 +8707,8 @@ bool findStructureSite(std::uint64_t seed, std::uint32_t generatorVersion, const
                        column.height >
                            (rule.since >= WorldSave::MoreStructuresGeneratorVersion ? SeaY
                                                                                     : SeaLevel + 1);
+        } else if (rule.ground == StructureGround::Swamp) { // SWAMP_HUT: may stand in water
+            suitable = column.biome == BiomeType::Swamp && column.height >= SeaY - 5;
         } else if (rule.ground == StructureGround::SeaFloor) {
             suitable = structureBiomeAllowed(rule.kind, column.biome) &&
                        column.height <= SeaY - 6;
@@ -8727,7 +8737,9 @@ bool findStructureSite(std::uint64_t seed, std::uint32_t generatorVersion, const
     site.turn = turn;
     site.minX = minX;
     site.minZ = minZ;
-    site.y0 = centerHeight + 1 - variant.embed;
+    if (rule.ground == StructureGround::Swamp) // SWAMP_HUT: the floor stays above the water
+        site.centerHeight = std::max(centerHeight, static_cast<int>(SeaY));
+    site.y0 = site.centerHeight + 1 - variant.embed;
     int turnedAnchorX = 0; // OUTPOSTS_WIKI: where the watchtower stands after the turn
     int turnedAnchorZ = 0;
     structures::toTurned(variant, turn, variant.anchorX, variant.anchorZ, turnedAnchorX, turnedAnchorZ);
@@ -8735,6 +8747,112 @@ bool findStructureSite(std::uint64_t seed, std::uint32_t generatorVersion, const
     site.anchorZ = minZ + turnedAnchorZ;
     site.anchorY = site.y0 + variant.anchorY;
     return site.y0 >= 1 && site.y0 + variant.sizeY < ChunkHeight;
+}
+
+// VILLAGE_BEARD: for every column in and around a variant, the nearest column that has blocks.
+constexpr int BeardRadius = 12;
+
+struct BeardMap {
+    int width = 0;
+    std::vector<int> nearX, nearZ;
+    std::vector<unsigned char> distance; // above BeardRadius: too far to matter
+};
+
+const BeardMap& beardMap(const structures::Variant& v) {
+    static std::mutex mutex; // chunk workers share the maps
+    static std::map<const structures::Variant*, BeardMap> maps;
+    const std::lock_guard<std::mutex> lock(mutex);
+    BeardMap& map = maps[&v];
+    if (map.width != 0)
+        return map;
+    map.width = v.sizeX + 2 * BeardRadius;
+    const int depth = v.sizeZ + 2 * BeardRadius;
+    const std::size_t cells = static_cast<std::size_t>(map.width) * static_cast<std::size_t>(depth);
+    map.nearX.assign(cells, 0);
+    map.nearZ.assign(cells, 0);
+    map.distance.assign(cells, 255);
+    std::vector<std::pair<int, int>> queue; // padded coordinates
+    for (int z = 0; z < v.sizeZ; ++z)
+        for (int x = 0; x < v.sizeX; ++x)
+            for (int y = 0; y < v.sizeY; ++y) {
+                const Block block = structures::blockAt(v, 0, x, y, z);
+                if (block == structures::IgnoreBlock || block == Block::Air)
+                    continue;
+                const int i = (z + BeardRadius) * map.width + x + BeardRadius;
+                map.distance[i] = 0;
+                map.nearX[i] = x;
+                map.nearZ[i] = z;
+                queue.emplace_back(x + BeardRadius, z + BeardRadius);
+                break;
+            }
+    for (std::size_t head = 0; head < queue.size(); ++head) {
+        const auto [x, z] = queue[head];
+        const int from = z * map.width + x;
+        if (map.distance[from] >= BeardRadius)
+            continue;
+        for (int dz = -1; dz <= 1; ++dz)
+            for (int dx = -1; dx <= 1; ++dx) {
+                const int nx = x + dx, nz = z + dz;
+                if (nx < 0 || nz < 0 || nx >= map.width || nz >= depth)
+                    continue;
+                const int to = nz * map.width + nx;
+                if (map.distance[to] != 255)
+                    continue;
+                map.distance[to] = static_cast<unsigned char>(map.distance[from] + 1);
+                map.nearX[to] = map.nearX[from];
+                map.nearZ[to] = map.nearZ[from];
+                queue.emplace_back(nx, nz);
+            }
+    }
+    return map;
+}
+
+// Runs before the village is stamped. The ground may differ by one block per block of distance.
+void levelVillageGround(Chunk& chunk, const ColumnGrid& grid, const StructureSite& site) {
+    const structures::Variant& v = *site.variant;
+    const BeardMap& map = beardMap(v);
+    for (int localZ = 0; localZ < ChunkSize; ++localZ) {
+        for (int localX = 0; localX < ChunkSize; ++localX) {
+            int cellX = 0;
+            int cellZ = 0;
+            structures::toLocal(v, site.turn, chunk.x * ChunkSize + localX - site.minX,
+                                chunk.z * ChunkSize + localZ - site.minZ, cellX, cellZ);
+            const int px = cellX + BeardRadius;
+            const int pz = cellZ + BeardRadius;
+            if (px < 0 || pz < 0 || px >= map.width || pz >= v.sizeZ + 2 * BeardRadius)
+                continue;
+            const int i = pz * map.width + px;
+            const int distance = map.distance[i];
+            const int ground = grid.at(localX, localZ).height;
+            if (distance > BeardRadius || ground < SeaY) // rivers and lakes stay
+                continue;
+            int anchorX = map.nearX[i];
+            int anchorZ = map.nearZ[i];
+            if (!structures::villageGroundAnchor(v, map.nearX[i], map.nearZ[i], anchorX, anchorZ))
+                return; // not a village from the .nbt files
+            int turnedX = 0;
+            int turnedZ = 0;
+            structures::toTurned(v, site.turn, anchorX, anchorZ, turnedX, turnedZ);
+            const int surface = sampleColumn(site.seed, site.minX + turnedX, site.minZ + turnedZ,
+                                             site.generatorVersion).height;
+            const int target = site.centerHeight +
+                               std::clamp(std::max(surface, SeaY) - site.centerHeight, -10, 10);
+            const int level = std::clamp(ground, target - distance, target + distance);
+            if (ground < 2 || ground >= ChunkHeight || level < 1 || level >= ChunkHeight)
+                continue;
+            const Block top = chunk.get(localX, ground, localZ);
+            const Block under = chunk.get(localX, ground - 1, localZ);
+            // Plants and trees go; the columns the village stands on are cleared high up.
+            const int clearTo = std::min(ChunkHeight - 1, std::max(ground, level) + 24);
+            for (int y = level + 1; y <= clearTo; ++y)
+                chunk.set(localX, y, localZ, Block::Air);
+            if (level != ground) {
+                for (int y = ground; y < level; ++y)
+                    chunk.set(localX, y, localZ, under);
+                chunk.set(localX, level, localZ, top);
+            }
+        }
+    }
 }
 
 void stampStructure(Chunk& chunk, const ColumnGrid& grid, const StructureSite& site) {
@@ -8786,6 +8904,11 @@ void stampStructure(Chunk& chunk, const ColumnGrid& grid, const StructureSite& s
                                   ? Block::OakPlanks
                                   : block);
             }
+            // SWAMP_HUT: only the stilts go down to the bottom of the water
+            if (!site.fillBelow && bottomLayer == 0 && bottom == Block::Wood) {
+                for (int y = std::max(1, grid.at(localX, localZ).height + 1); y < site.y0; ++y)
+                    chunk.set(localX, y, localZ, bottom);
+            }
             // Ground lower than the structure: its lowest block goes down to the terrain.
             // A village floor is at most one block above the ground layer (embed - 1); anything
             // that starts higher (eaves, lantern arms) hangs free.
@@ -8817,8 +8940,11 @@ void placeStructures(Chunk& chunk, std::uint64_t seed, const ColumnGrid& grid,
         for (int cellZ = firstCellZ; cellZ <= lastCellZ; ++cellZ) {
             for (int cellX = firstCellX; cellX <= lastCellX; ++cellX) {
                 StructureSite site;
-                if (findStructureSite(seed, generatorVersion, rule, *kind, cellX, cellZ, site))
+                if (findStructureSite(seed, generatorVersion, rule, *kind, cellX, cellZ, site)) {
+                    if (rule.javaSpread) // VILLAGE_BEARD: older worlds keep their terrain
+                        levelVillageGround(chunk, grid, site);
                     stampStructure(chunk, grid, site);
+                }
             }
         }
     }

@@ -1,0 +1,229 @@
+diff --git a/src/DroppedItems.cpp b/src/DroppedItems.cpp
+index 4abbe37..7046ecf 100644
+--- a/src/DroppedItems.cpp
++++ b/src/DroppedItems.cpp
+@@ -476,6 +476,8 @@ int craftItemTile(CraftItem item) {
+         return static_cast<int>(UiTextureTile::AncientDebris);
+     case CraftItem::NetheriteScrap: // NETHERITE
+         return static_cast<int>(UiTextureTile::NetheriteScrap);
++    case CraftItem::GlowInkSac: // GLOW_INK
++        return static_cast<int>(UiTextureTile::GlowInkSac);
+     case CraftItem::NetheriteIngot: // NETHERITE
+         return static_cast<int>(UiTextureTile::NetheriteIngot);
+     case CraftItem::TotemOfUndying:
+diff --git a/src/HandRenderer.hpp b/src/HandRenderer.hpp
+index 16406ae..45a602a 100644
+--- a/src/HandRenderer.hpp
++++ b/src/HandRenderer.hpp
+@@ -935,6 +935,8 @@ class HandRenderer {
+         return static_cast<int>(UiTextureTile::AncientDebris);
+     case CraftItem::NetheriteScrap: // NETHERITE
+         return static_cast<int>(UiTextureTile::NetheriteScrap);
++    case CraftItem::GlowInkSac: // GLOW_INK
++        return static_cast<int>(UiTextureTile::GlowInkSac);
+     case CraftItem::NetheriteIngot: // NETHERITE
+         return static_cast<int>(UiTextureTile::NetheriteIngot);
+     case CraftItem::TotemOfUndying:
+diff --git a/src/Inventory.cpp b/src/Inventory.cpp
+index 35ffebd..920a530 100644
+--- a/src/Inventory.cpp
++++ b/src/Inventory.cpp
+@@ -2373,6 +2373,8 @@ const char* craftItemDisplayName(CraftItem item) {
+         return "Cooked Salmon"; // FISH_ITEMS
+     case CraftItem::InkSac:
+         return "Ink Sac"; // FISH_ITEMS
++    case CraftItem::GlowInkSac:
++        return "Glow Ink Sac"; // GLOW_INK
+     case CraftItem::LapisLazuli:
+         return "Lapis Lazuli";
+     case CraftItem::RedstoneDust:
+diff --git a/src/Inventory.hpp b/src/Inventory.hpp
+index 8521966..16c4a1c 100644
+--- a/src/Inventory.hpp
++++ b/src/Inventory.hpp
+@@ -382,7 +382,8 @@ enum class CraftItem : std::uint16_t {
+     NetheriteIngot = 273,
+     StrengthPotion = 274,       // REDSTONE_STRENGTH_POTION
+     SplashStrengthPotion = 275, // REDSTONE_STRENGTH_POTION
+-    Count = 276
++    GlowInkSac = 276, // GLOW_INK
++    Count = 277
+ };
+ 
+ inline bool isValidCraftItem(CraftItem item) {
+diff --git a/src/InventoryUI.cpp b/src/InventoryUI.cpp
+index b5415a3..f6b17a9 100644
+--- a/src/InventoryUI.cpp
++++ b/src/InventoryUI.cpp
+@@ -1628,7 +1628,7 @@ void InventoryUI::addCraftItemIcon(float x, float y, float size, CraftItem item,
+                || item == CraftItem::PufferfishBucket                           // FISH_BUCKET
+                || item == CraftItem::TropicalFishBucket                         // FISH_BUCKET
+                || item == CraftItem::AxolotlBucket                              // AXOLOTL_BUCKET
+-               || item == CraftItem::ArmadilloScute || item == CraftItem::Paper || item == CraftItem::RabbitHide || item == CraftItem::PumpkinPie || item == CraftItem::RabbitStew || item == CraftItem::Clock || item == CraftItem::TotemOfUndying || item == CraftItem::AncientDebris || item == CraftItem::NetheriteScrap || item == CraftItem::NetheriteIngot || isBannerPatternItem(item) // CARTOGRAPHY_TABLE
++               || item == CraftItem::ArmadilloScute || item == CraftItem::Paper || item == CraftItem::RabbitHide || item == CraftItem::PumpkinPie || item == CraftItem::RabbitStew || item == CraftItem::Clock || item == CraftItem::TotemOfUndying || item == CraftItem::AncientDebris || item == CraftItem::NetheriteScrap || item == CraftItem::NetheriteIngot || item == CraftItem::GlowInkSac || isBannerPatternItem(item) // CARTOGRAPHY_TABLE
+                || item == CraftItem::Compass                                    // MAPS
+                || item == CraftItem::EmptyMap                                   // MAPS
+                || item == CraftItem::FilledMap                                  // MAPS
+@@ -1714,6 +1714,7 @@ void InventoryUI::addCraftItemIcon(float x, float y, float size, CraftItem item,
+             : item == CraftItem::AncientDebris ? UiTextureTile::AncientDebris
+             : item == CraftItem::NetheriteScrap ? UiTextureTile::NetheriteScrap
+             : item == CraftItem::NetheriteIngot ? UiTextureTile::NetheriteIngot
++            : item == CraftItem::GlowInkSac ? UiTextureTile::GlowInkSac
+             : item == CraftItem::TotemOfUndying ? UiTextureTile::Totem
+             : item == CraftItem::Clock ? UiTextureTile::Clock
+             : isBannerPatternItem(item) // BANNER_PATTERN_ITEMS
+diff --git a/src/Sign.hpp b/src/Sign.hpp
+index 4d290fa..9bad9f3 100644
+--- a/src/Sign.hpp
++++ b/src/Sign.hpp
+@@ -18,6 +18,7 @@ constexpr float SignMaxLineWidth = 90.0f;     // glyph pixels; the board is 96 p
+ 
+ struct SignText {
+     std::array<std::string, SignLineCount> lines;
++    bool glowing{false}; // GLOW_INK
+     bool empty() const {
+         for (const std::string& line : lines) {
+             if (!line.empty())
+@@ -131,7 +132,7 @@ inline void signEditMove(SignEditState& state, int delta) {
+ namespace signsave {
+ 
+ constexpr std::array<unsigned char, 8> Magic{{'M', 'V', 'S', 'I', 'G', 'N', 'S', '1'}};
+-constexpr std::uint32_t FileVersion = 1;
++constexpr std::uint32_t FileVersion = 2; // GLOW_INK: one flag byte after the lines; 1 still loads
+ constexpr std::size_t HeaderSize = 8 + 4 + 4;
+ constexpr std::uint32_t MaximumSigns = 1000000;
+ constexpr std::size_t MaximumStoredLine = 32;
+@@ -183,6 +184,7 @@ inline bool saveSigns(const std::filesystem::path& worldDirectory, const SignMan
+             bytes.push_back(static_cast<unsigned char>(line.size()));
+             bytes.insert(bytes.end(), line.begin(), line.end());
+         }
++        bytes.push_back(entry.second.glowing ? 1 : 0);
+     }
+     std::error_code ec;
+     std::filesystem::create_directories(worldDirectory, ec);
+@@ -241,7 +243,7 @@ inline bool loadSigns(const std::filesystem::path& worldDirectory, SignManager&
+     std::uint32_t version = 0;
+     std::uint32_t count = 0;
+     if (!read32(bytes, offset, version) || !read32(bytes, offset, count) ||
+-        version != FileVersion || count > MaximumSigns) {
++        (version != 1 && version != FileVersion) || count > MaximumSigns) {
+         error = "Unsupported or damaged sign file";
+         return false;
+     }
+@@ -273,6 +275,13 @@ inline bool loadSigns(const std::filesystem::path& worldDirectory, SignManager&
+                 return false;
+             }
+         }
++        if (version >= 2) {
++            if (offset >= bytes.size()) {
++                error = "Invalid sign data";
++                return false;
++            }
++            text.glowing = bytes[offset++] != 0;
++        }
+         loaded.set(static_cast<int>(rawX), static_cast<int>(rawY), static_cast<int>(rawZ), text);
+     }
+     if (offset != bytes.size()) {
+diff --git a/src/SignText.hpp b/src/SignText.hpp
+index ec5abcf..1302687 100644
+--- a/src/SignText.hpp
++++ b/src/SignText.hpp
+@@ -84,6 +84,25 @@ inline void appendSignWorldText(std::vector<float>& out, const SignKey& key, Blo
+                     corners[corner][1] = static_cast<float>(key.y) + heights[corner];
+                     corners[corner][2] = static_cast<float>(key.z) + worldZ;
+                 }
++                if (text.glowing) { // GLOW_INK: a bright outline just behind the letter
++                    constexpr float glow[4] = {0.55f, 1.0f, 0.9f, 1.0f};
++                    constexpr float shift[4][2] = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
++                    for (const auto& offset : shift) {
++                        float outline[4][3];
++                        for (int corner = 0; corner < 4; ++corner) {
++                            float worldX = 0.0f;
++                            float worldZ = 0.0f;
++                            signRotatePoint(steps, localX[sides[corner]] + offset[0] * unit,
++                                            frontZ - 0.001f, worldX, worldZ);
++                            outline[corner][0] = static_cast<float>(key.x) + worldX;
++                            outline[corner][1] = static_cast<float>(key.y) + heights[corner] +
++                                                 offset[1] * unit;
++                            outline[corner][2] = static_cast<float>(key.z) + worldZ;
++                        }
++                        signPushQuad(out, outline, column / 16.0f, row / 16.0f,
++                                     (column + glyph / 8.0f) / 16.0f, (row + 1.0f) / 16.0f, glow);
++                    }
++                }
+                 signPushQuad(out, corners, column / 16.0f, row / 16.0f,
+                              (column + glyph / 8.0f) / 16.0f, (row + 1.0f) / 16.0f, color);
+             }
+diff --git a/src/TextureAtlas.cpp b/src/TextureAtlas.cpp
+index 7cda930..792b142 100644
+--- a/src/TextureAtlas.cpp
++++ b/src/TextureAtlas.cpp
+@@ -1301,7 +1301,8 @@ bool patchUiAtlas(LoadedImage& atlas, const std::filesystem::path& directory) {
+     // NETHERITE: item icons
+     for (const auto& [file, tile] : {std::pair{"ancient_debris.png", UiTextureTile::AncientDebris},
+                                      std::pair{"netherite_scrap.png", UiTextureTile::NetheriteScrap},
+-                                     std::pair{"netherite_ingot.png", UiTextureTile::NetheriteIngot}}) {
++                                     std::pair{"netherite_ingot.png", UiTextureTile::NetheriteIngot},
++                                     std::pair{"glow_ink_sac.png", UiTextureTile::GlowInkSac}}) {
+         LoadedImage icon;
+         const std::filesystem::path iconPath = directory / (tile == UiTextureTile::AncientDebris ? "block_icons" : "items") / file;
+         if (!loadPngRgba(iconPath.string(), icon)
+diff --git a/src/TextureAtlas.hpp b/src/TextureAtlas.hpp
+index 50fd6d3..ed4ace5 100644
+--- a/src/TextureAtlas.hpp
++++ b/src/TextureAtlas.hpp
+@@ -363,6 +363,7 @@ enum class UiTextureTile : int {
+     NetheriteIngot = 1368,
+     StrengthPotion = 1369,       // REDSTONE_STRENGTH_POTION
+     SplashStrengthPotion = 1370, // REDSTONE_STRENGTH_POTION
++    GlowInkSac = 1371, // GLOW_INK
+ };
+ 
+ // BOW_ANIM: which picture the bow in the hand shows: 0 = at rest, 1..3 = being drawn.
+diff --git a/src/entities/mobs/passive/squid/Squid.cpp b/src/entities/mobs/passive/squid/Squid.cpp
+index cba6355..664608d 100644
+--- a/src/entities/mobs/passive/squid/Squid.cpp
++++ b/src/entities/mobs/passive/squid/Squid.cpp
+@@ -46,9 +46,9 @@ Squid::Squid(Vec3 feetPosition, bool baby, bool glow) // GLOW_SQUID
+ 
+ void Squid::onHurt(bool died) {
+     pendingSounds.push_back(died ? MobSound::SquidDeath : MobSound::SquidHurt);
+-    if (died && !isBaby() && !glowing) { // FISH_ITEMS: 1-3 ink sacs (GLOW_SQUID: none)
++    if (died && !isBaby()) { // FISH_ITEMS: 1-3 ink sacs (GLOW_SQUID: glow ink sacs)
+         ItemStack drop;
+-        drop.craftItem = CraftItem::InkSac;
++        drop.craftItem = glowing ? CraftItem::GlowInkSac : CraftItem::InkSac;
+         drop.count = static_cast<int>(randomRange(1.0f, 3.999f));
+         pendingDrops.push_back(drop);
+     }
+diff --git a/src/main.cpp b/src/main.cpp
+index 779a663..1a1fceb 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -13163,7 +13163,25 @@ int main() {
+                 if (bellAnimation.ring(world, target.block.x, target.block.y, target.block.z))
+                     soundManager.playBellRing();
+             } else if (isSignBlock(target.blockType)) { // WOOD_SIGN_TEXT
+-                openSignEditor(target.block.x, target.block.y, target.block.z, false);
++                // GLOW_INK: a glow ink sac in hand makes a written sign glow
++                const SignText* written =
++                    signs.find(target.block.x, target.block.y, target.block.z);
++                ItemStack held = inventory.selectedStack();
++                if (written != nullptr && !written->glowing &&
++                    held.craftItem == CraftItem::GlowInkSac && held.count > 0) {
++                    SignText glowingText = *written;
++                    glowingText.glowing = true;
++                    signs.set(target.block.x, target.block.y, target.block.z, glowingText);
++                    std::string glowError;
++                    if (!saveSigns(worldDirectory, signs, glowError))
++                        std::cerr << glowError << '\n';
++                    if (--held.count == 0)
++                        held = {};
++                    (void)inventory.setSlot(
++                        Inventory::MainSlotCount + inventory.selectedHotbar(), held);
++                } else {
++                    openSignEditor(target.block.x, target.block.y, target.block.z, false);
++                }
+             } else if (isFenceGateBlock(target.blockType)) { // WOOD_FENCES
+                 const bool wasOpen = isFenceGateOpen(target.blockType);
+                 const int gateWood = fenceGateWoodType(target.blockType); // WOOD_FENCE_ITEMS

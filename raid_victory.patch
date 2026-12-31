@@ -1,0 +1,179 @@
+diff --git a/src/Raid.cpp b/src/Raid.cpp
+index 242c038..d95f764 100644
+--- a/src/Raid.cpp
++++ b/src/Raid.cpp
+@@ -31,6 +31,7 @@ Raid::Events Raid::update(float deltaTime, World& world, EntityManager& entities
+     Events events;
+     badOmen = std::max(0.0f, badOmen - deltaTime);
+     hero = std::max(0.0f, hero - deltaTime);
++    resultSeconds = std::max(0.0f, resultSeconds - deltaTime);
+ 
+     Vec3 villagers{};
+     int villagerCount = 0;
+@@ -83,6 +84,9 @@ Raid::Events Raid::update(float deltaTime, World& world, EntityManager& entities
+     // the raid is lost when no villager is left, or the player stays away for a minute
+     awaySeconds = flatDistance(playerPosition, center) > 96.0f ? awaySeconds + deltaTime : 0.0f;
+     if (villagerCount == 0 || awaySeconds > 60.0f) {
++        events.defeat = true;
++        lastWon = false;
++        resultSeconds = 6.0f;
+         stop(entities);
+         return events;
+     }
+@@ -90,6 +94,9 @@ Raid::Events Raid::update(float deltaTime, World& world, EntityManager& entities
+     if (waveSize == 0 || alive == 0) { // between two waves
+         if (wave >= totalWaves) {
+             hero = HeroSeconds;
++            events.victory = true;
++            lastWon = true;
++            resultSeconds = 6.0f;
+             stop(entities);
+             return events;
+         }
+diff --git a/src/Raid.hpp b/src/Raid.hpp
+index c827249..55d982a 100644
+--- a/src/Raid.hpp
++++ b/src/Raid.hpp
+@@ -20,6 +20,8 @@ class Raid {
+     struct Events {
+         bool horn{false};
+         bool bell{false};
++        bool victory{false}; // RAID_END
++        bool defeat{false};
+     };
+ 
+     Events update(float deltaTime, World& world, EntityManager& entities, Vec3 playerPosition);
+@@ -42,6 +44,13 @@ class Raid {
+     bool active() const {
+         return running;
+     }
++    // RAID_END: the VICTORY / DEFEAT banner stays for a few seconds.
++    bool showsResult() const {
++        return resultSeconds > 0.0f;
++    }
++    bool won() const {
++        return lastWon;
++    }
+     bool hasBadOmen() const {
+         return badOmen > 0.0f;
+     }
+@@ -65,6 +74,8 @@ class Raid {
+     int waveSize{0};
+     int difficulty{1};  // for the next raid: 0 easy, 1 normal, 2 hard
+     int totalWaves{5};  // of the running raid
++    float resultSeconds{0.0f};
++    bool lastWon{false};
+     float waveDelay{0.0f};
+     float awaySeconds{0.0f};
+     float thinkSeconds{0.0f};
+diff --git a/src/RaidHud.cpp b/src/RaidHud.cpp
+index 4fdf146..205be42 100644
+--- a/src/RaidHud.cpp
++++ b/src/RaidHud.cpp
+@@ -33,6 +33,38 @@ GLuint loadIcon(const std::string& name, unsigned char r, unsigned char g, unsig
+     return load(loadPngRgba(nested, probe) ? nested : "assets/textures/gui/" + name, r, g, b);
+ }
+ 
++// RAID_END: a word drawn with 5 x 7 pixel letters (no picture file needed).
++GLuint word(const char* text, unsigned char r, unsigned char g, unsigned char b) {
++    constexpr const char* Letters = "VICTORYDEFA";
++    constexpr unsigned char Rows[11][7] = {
++        {17, 17, 17, 17, 17, 10, 4},  {31, 4, 4, 4, 4, 4, 31},      {14, 17, 16, 16, 16, 17, 14},
++        {31, 4, 4, 4, 4, 4, 4},       {14, 17, 17, 17, 17, 17, 14}, {30, 17, 17, 30, 20, 18, 17},
++        {17, 17, 10, 4, 4, 4, 4},     {30, 17, 17, 17, 17, 17, 30}, {31, 16, 16, 30, 16, 16, 31},
++        {31, 16, 16, 30, 16, 16, 16}, {14, 17, 17, 31, 17, 17, 17}};
++    const std::string value = text;
++    LoadedImage image;
++    image.width = static_cast<int>(value.size()) * 6;
++    image.height = 7;
++    image.rgba.assign(static_cast<std::size_t>(image.width) * 7 * 4, 0);
++    for (std::size_t i = 0; i < value.size(); ++i) {
++        const auto letter = std::string(Letters).find(value[i]);
++        if (letter == std::string::npos)
++            continue;
++        for (int y = 0; y < 7; ++y) {
++            for (int x = 0; x < 5; ++x) {
++                if ((Rows[letter][y] & (16 >> x)) == 0)
++                    continue;
++                const std::size_t at = (static_cast<std::size_t>(y) * image.width + i * 6 + x) * 4;
++                image.rgba[at] = r;
++                image.rgba[at + 1] = g;
++                image.rgba[at + 2] = b;
++                image.rgba[at + 3] = 255;
++            }
++        }
++    }
++    return createTexture(image);
++}
++
+ } // namespace
+ 
+ bool RaidHud::initialize() {
+@@ -65,12 +97,15 @@ void main() { color = texture(picture, uv); })");
+     barFill = load("assets/textures/gui/boss_bar/red_progress.png", 220, 40, 40);
+     omenIcon = loadIcon("bad_omen.png", 90, 20, 90);
+     heroIcon = loadIcon("hero_of_the_village.png", 40, 160, 60);
++    victoryText = word("VICTORY", 255, 215, 60);
++    defeatText = word("DEFEAT", 230, 60, 60);
+     return true;
+ }
+ 
+ void RaidHud::shutdown() {
+-    const GLuint textures[] = {barBack, barFill, omenIcon, heroIcon};
+-    glDeleteTextures(4, textures);
++    const GLuint textures[] = {barBack, barFill, omenIcon,  heroIcon,
++                               victoryText, defeatText};
++    glDeleteTextures(6, textures);
+     glDeleteVertexArrays(1, &vertexArray);
+     glDeleteProgram(program);
+     program = 0;
+@@ -78,7 +113,7 @@ void RaidHud::shutdown() {
+ 
+ void RaidHud::draw(int width, int height, const Raid& raid) const {
+     if (program == 0 || width <= 0 || height <= 0 ||
+-        !(raid.active() || raid.hasBadOmen() || raid.isHero()))
++        !(raid.active() || raid.hasBadOmen() || raid.isHero() || raid.showsResult()))
+         return;
+     GLint previousProgram = 0;
+     GLint previousArray = 0;
+@@ -112,6 +147,11 @@ void RaidHud::draw(int width, int height, const Raid& raid) const {
+         const float part = std::clamp(raid.progress(), 0.0f, 1.0f);
+         quad(barFill, x, 12.0f * scale, 182.0f * scale * part, 5.0f * scale, part);
+     }
++    if (raid.showsResult()) { // RAID_END: big word under the bar
++        const float wide = (raid.won() ? 7.0f : 6.0f) * 6.0f * 3.0f * scale;
++        quad(raid.won() ? victoryText : defeatText, (width - wide) * 0.5f, 40.0f * scale, wide,
++             21.0f * scale, 1.0f);
++    }
+     float iconX = width - 22.0f * scale;
+     const auto icon = [&](GLuint texture) {
+         quad(texture, iconX, 24.0f * scale, 18.0f * scale, 18.0f * scale, 1.0f);
+diff --git a/src/RaidHud.hpp b/src/RaidHud.hpp
+index a735a00..da2b24e 100644
+--- a/src/RaidHud.hpp
++++ b/src/RaidHud.hpp
+@@ -18,4 +18,6 @@ class RaidHud {
+     unsigned int barFill{0};
+     unsigned int omenIcon{0};
+     unsigned int heroIcon{0};
++    unsigned int victoryText{0};
++    unsigned int defeatText{0};
+ };
+diff --git a/src/main.cpp b/src/main.cpp
+index b3cab6f..bd76b76 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -5280,6 +5280,13 @@ int main() {
+             if (raidEvents.horn) {
+                 soundManager.playRaidHorn();
+             }
++            if (raidEvents.victory) { // RAID_END
++                soundManager.playGlobalSound(MobSound::VillagerYes, 1.0f);
++                soundManager.playBellRing();
++            }
++            if (raidEvents.defeat) {
++                soundManager.playGlobalSound(MobSound::VillagerNo, 1.0f);
++            }
+         }
+         entityManager.update(world, player.position(), deltaTime);
+         if ((villagerAutosaveSeconds += deltaTime) >= 300.0f) {

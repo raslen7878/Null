@@ -1,0 +1,202 @@
+diff --git a/src/Anvil.cpp b/src/Anvil.cpp
+index e109082..cbec4c0 100644
+--- a/src/Anvil.cpp
++++ b/src/Anvil.cpp
+@@ -9,7 +9,7 @@ constexpr int Total = AnvilMending + 1;
+ using Levels = std::array<int, Total>;
+ 
+ // Vanilla item multipliers, in EnchantmentId order, then Efficiency, Unbreaking, Mending.
+-constexpr std::array<int, Total> Multiplier{{4, 8, 1, 1, 1, 4, 2, 2, 4, 8, 4, 2, 4, 4, 1, 2, 4}} /* REDSTONE_TRIDENT_RIPTIDE: Riptide 4 */ /* REDSTONE_TRIDENT_ENCHANTS: Loyalty 2, Impaling 4 */;
++constexpr std::array<int, Total> Multiplier{{4, 8, 1, 1, 1, 4, 2, 2, 4, 8, 4, 2, 4, 4, 4, 8, 1, 2, 4}} /* REDSTONE_TRIDENT_RIPTIDE: Riptide 4 */ /* REDSTONE_TRIDENT_ENCHANTS: Loyalty 2, Impaling 4 */;
+ 
+ Levels levelsOf(const AnvilItem& item) {
+     Levels levels{};
+diff --git a/src/EnchantingTable.cpp b/src/EnchantingTable.cpp
+index f61b375..8b26524 100644
+--- a/src/EnchantingTable.cpp
++++ b/src/EnchantingTable.cpp
+@@ -42,7 +42,9 @@ constexpr Definition Definitions[] = {
+     {EnchantingChoice::Loyalty, 3, 5, 12, 7, 50, 0},
+     {EnchantingChoice::Impaling, 5, 2, 1, 8, 21, 8},
+     // REDSTONE_TRIDENT_RIPTIDE: weight 2, cost 17 + 7 per level (to 50)
+-    {EnchantingChoice::Riptide, 3, 2, 17, 7, 50, 0}
++    {EnchantingChoice::Riptide, 3, 2, 17, 7, 50, 0},
++    {EnchantingChoice::Respiration, 3, 2, 10, 10, 40, 10},
++    {EnchantingChoice::Thorns, 3, 1, 10, 20, 60, 20}
+ };
+ 
+ bool isBook(const ItemStack& item) {
+@@ -179,6 +181,10 @@ bool supports(const ItemStack& item, EnchantingChoice choice) {
+     case EnchantingChoice::Infinity:
+     case EnchantingChoice::Punch:
+         return isBow(item);
++    case EnchantingChoice::Respiration:
++        return item.isArmor() && armorSlotFor(item.armor) == ArmorSlot::Helmet;
++    case EnchantingChoice::Thorns:
++        return item.isArmor() && armorSlotFor(item.armor) == ArmorSlot::Chestplate;
+     case EnchantingChoice::Loyalty:   // REDSTONE_TRIDENT_ENCHANTS
+     case EnchantingChoice::Impaling:
+         case EnchantingChoice::Riptide:   // REDSTONE_TRIDENT_RIPTIDE
+@@ -219,6 +225,10 @@ int currentLevel(const ItemStack& item, EnchantingChoice choice) {
+         return item.extraEnchantments[enchantmentIndex(EnchantmentId::Impaling)];
+     case EnchantingChoice::Riptide:   // REDSTONE_TRIDENT_RIPTIDE
+         return item.extraEnchantments[enchantmentIndex(EnchantmentId::Riptide)];
++    case EnchantingChoice::Respiration:
++        return item.extraEnchantments[enchantmentIndex(EnchantmentId::Respiration)];
++    case EnchantingChoice::Thorns:
++        return item.extraEnchantments[enchantmentIndex(EnchantmentId::Thorns)];
+     }
+     return 0;
+ }
+@@ -380,6 +390,12 @@ void setEnchantmentLevel(ItemStack& item, const EnchantmentEntry& entry) {
+     case EnchantingChoice::Riptide:   // REDSTONE_TRIDENT_RIPTIDE
+         item.extraEnchantments[enchantmentIndex(EnchantmentId::Riptide)] = level;
+         break;
++    case EnchantingChoice::Respiration:
++        item.extraEnchantments[enchantmentIndex(EnchantmentId::Respiration)] = level;
++        break;
++    case EnchantingChoice::Thorns:
++        item.extraEnchantments[enchantmentIndex(EnchantmentId::Thorns)] = level;
++        break;
+     }
+ }
+ 
+@@ -481,7 +497,8 @@ bool canReceiveEnchantment(const ItemStack& item, int bit) {
+         EnchantingChoice::Fortune, EnchantingChoice::SilkTouch, EnchantingChoice::Sharpness,
+         EnchantingChoice::Protection, EnchantingChoice::Power, EnchantingChoice::FireAspect,
+         EnchantingChoice::Knockback, EnchantingChoice::FeatherFalling, EnchantingChoice::Flame,
+-        EnchantingChoice::Infinity, EnchantingChoice::Punch, EnchantingChoice::Loyalty, EnchantingChoice::Impaling, EnchantingChoice::Riptide, /* REDSTONE_TRIDENT_ENCHANTS */ EnchantingChoice::Efficiency,
++        EnchantingChoice::Infinity, EnchantingChoice::Punch, EnchantingChoice::Loyalty, EnchantingChoice::Impaling, EnchantingChoice::Riptide, /* REDSTONE_TRIDENT_ENCHANTS */ EnchantingChoice::Respiration, EnchantingChoice::Thorns,
++        EnchantingChoice::Efficiency,
+         EnchantingChoice::Unbreaking};
+     constexpr int count = static_cast<int>(sizeof(order) / sizeof(order[0]));
+     if (bit >= 0 && bit < count) return supports(item, order[bit]);
+diff --git a/src/EnchantingTable.hpp b/src/EnchantingTable.hpp
+index 65523dc..43e3598 100644
+--- a/src/EnchantingTable.hpp
++++ b/src/EnchantingTable.hpp
+@@ -21,6 +21,8 @@ enum class EnchantingChoice : std::uint8_t {
+     Punch,
+     Loyalty,
+     Impaling,
++    Respiration,
++    Thorns,
+     Riptide /* REDSTONE_TRIDENT_RIPTIDE */ /* REDSTONE_TRIDENT_ENCHANTS */ // fall damage / arrows
+                                                                            // (Arrow, main.cpp)
+ };
+diff --git a/src/Enchantments.hpp b/src/Enchantments.hpp
+index 66e3ec2..11c4d5c 100644
+--- a/src/Enchantments.hpp
++++ b/src/Enchantments.hpp
+@@ -22,6 +22,8 @@ enum class EnchantmentId : std::uint8_t {
+     Loyalty,        // REDSTONE_TRIDENT_ENCHANTS
+     Impaling,       // REDSTONE_TRIDENT_ENCHANTS
+     Riptide,        // REDSTONE_TRIDENT_RIPTIDE
++    Respiration,
++    Thorns,
+     Count
+ };
+ 
+@@ -37,7 +39,7 @@ inline constexpr std::size_t enchantmentIndex(EnchantmentId id) {
+ }
+ 
+ inline constexpr EnchantmentLevels EnchantmentMaximumLevels{
+-    {3, 1, 5, 4, 5, 2, 2, 4, 1, 1, 2, 3, 5, 3}}; /* REDSTONE_TRIDENT_ENCHANTS */
++    {3, 1, 5, 4, 5, 2, 2, 4, 1, 1, 2, 3, 5, 3, 3, 3}}; /* REDSTONE_TRIDENT_ENCHANTS */
+ 
+ inline bool validEnchantmentLevels(const EnchantmentLevels& levels) {
+     for (std::size_t index = 0; index < levels.size(); ++index) {
+diff --git a/src/InventoryUI.cpp b/src/InventoryUI.cpp
+index 3e20bd6..6442d63 100644
+--- a/src/InventoryUI.cpp
++++ b/src/InventoryUI.cpp
+@@ -160,7 +160,7 @@ std::string durabilityTooltip(const ItemStack& item) {
+         addLine("Mending");
+     static constexpr const char* EnchantmentNames[] = {
+         "Fortune", "Silk Touch", "Sharpness", "Protection", "Power", "Fire Aspect", "Knockback",
+-        "Feather Falling", "Flame", "Infinity", "Punch", "Loyalty", "Impaling", "Riptide"}; /* REDSTONE_TRIDENT_RIPTIDE */ // REDSTONE_TRIDENT_ENCHANTS
++        "Feather Falling", "Flame", "Infinity", "Punch", "Loyalty", "Impaling", "Riptide", "Respiration", "Thorns"}; /* REDSTONE_TRIDENT_RIPTIDE */ // REDSTONE_TRIDENT_ENCHANTS
+     for (std::size_t index = 0; index < item.extraEnchantments.size() &&
+          index < sizeof(EnchantmentNames) / sizeof(EnchantmentNames[0]); ++index) { // REDSTONE_TRIDENT_ENCHANTS
+         enchantment(EnchantmentNames[index], item.extraEnchantments[index]);
+@@ -4072,6 +4072,10 @@ void InventoryUI::drawEnchantingTable(int width, int height, const Inventory& in
+             return "Impaling";
+         case EnchantingChoice::Riptide:   // REDSTONE_TRIDENT_RIPTIDE
+             return "Riptide";
++        case EnchantingChoice::Respiration:
++            return "Respiration";
++        case EnchantingChoice::Thorns:
++            return "Thorns";
+         }
+         return "Enchantment";
+     };
+diff --git a/src/SurvivalStats.cpp b/src/SurvivalStats.cpp
+index 24fc008..6219336 100644
+--- a/src/SurvivalStats.cpp
++++ b/src/SurvivalStats.cpp
+@@ -324,14 +324,14 @@ SurvivalTickResult SurvivalStats::update(float deltaTime) {
+     return result;
+ }
+ 
+-AirTickResult SurvivalStats::updateAir(float deltaTime, bool headUnderwater) {
++AirTickResult SurvivalStats::updateAir(float deltaTime, bool headUnderwater, int respiration) {
+     AirTickResult result;
+     submerged = headUnderwater;
+     if (!std::isfinite(deltaTime) || deltaTime <= 0.0f)
+         return result;
+     const float ticks = std::min(deltaTime, 0.25f) * 20.0f;
+     if (headUnderwater) {
+-        currentAir -= ticks;
++        currentAir -= ticks / static_cast<float>(1 + std::max(0, respiration)); // RESPIRATION
+         while (currentAir <= -20.0f) { // vanilla: out of air for one second = one hit
+             currentAir += 20.0f;
+             if (damage(2.0f, 0))
+diff --git a/src/SurvivalStats.hpp b/src/SurvivalStats.hpp
+index 0af49d3..883025d 100644
+--- a/src/SurvivalStats.hpp
++++ b/src/SurvivalStats.hpp
+@@ -65,7 +65,7 @@ class SurvivalStats {
+     bool headSubmerged() const {
+         return submerged;
+     }
+-    AirTickResult updateAir(float deltaTime, bool headUnderwater);
++    AirTickResult updateAir(float deltaTime, bool headUnderwater, int respiration = 0);
+     bool restore(float health, float hunger, float saturation);
+ 
+     // Experience: vanilla level curve.
+diff --git a/src/main.cpp b/src/main.cpp
+index bd76b76..651ced2 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -6378,6 +6378,20 @@ int main() {
+             } else if (survival.damage(amount, inventory)) {
+                 soundManager.playGlobalSound(MobSound::PlayerHurt);
+                 survival.addExhaustion(0.1f);
++                // THORNS: 15 % per level to hurt the attacker standing at `source` (1 to 4).
++                const int thorns = inventory.equippedArmor(ArmorSlot::Chestplate)
++                                       .extraEnchantments[enchantmentIndex(EnchantmentId::Thorns)];
++                if (thorns > 0 && std::rand() % 100 < 15 * thorns) {
++                    for (const auto& entity : entityManager.entities()) {
++                        const float dx = entity->position.x - source.x;
++                        const float dz = entity->position.z - source.z;
++                        if (entity->dying || entity->dead || dx * dx + dz * dz > 2.25f ||
++                            std::fabs(entity->position.y - source.y) > 3.0f)
++                            continue;
++                        entity->hurt(static_cast<float>(1 + std::rand() % 4), {0.0f, 2.0f, 0.0f});
++                        break;
++                    }
++                }
+                 if (knockback > 0.0f) {
+                     const Vec3 feet = player.position();
+                     const Vec3 away = normalize(Vec3{feet.x - source.x, 0.0f, feet.z - source.z});
+@@ -9329,7 +9343,9 @@ int main() {
+         }
+         // AIR_UPDATE: breath meter and drowning.
+         const AirTickResult airEvents = survival.updateAir(
+-            deltaTime, player.headUnderwater() && !statusEffects.canBreatheUnderwater());
++            deltaTime, player.headUnderwater() && !statusEffects.canBreatheUnderwater(),
++            inventory.equippedArmor(ArmorSlot::Helmet)
++                .extraEnchantments[enchantmentIndex(EnchantmentId::Respiration)]);
+         if (airEvents.drowned)
+             soundManager.playGlobalSound(MobSound::PlayerHurt, 0.55f);
+         if (airEvents.bubbleLost)

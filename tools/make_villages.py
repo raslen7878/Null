@@ -5,40 +5,24 @@
 
 src/VillageData.cpp holds Mojang's designs: it is in .gitignore, keep it out of GitHub.
 """
+import json
 import random
 import re
 import tempfile
 from pathlib import Path
 
 import convert_structures as cs
+import village_jigsaw
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "structers" / "overworld" / "village"
 STYLES = ["plains", "desert", "savanna", "snowy", "taiga"]
-VARIANTS = 4
+VARIANTS = 8
+POOLS = ROOT / "tools" / "village_pools.json"
 RADIUS = 40      # pieces stay this close to the centre (World.cpp reaches 48 blocks)
 MAX_DEPTH = 6
-CROPS = {"wheat": ("WheatStage", 7), "carrots": ("CarrotStage", 3),
+CROPS = {"melon_stem": ("MelonStem", 7), "pumpkin_stem": ("PumpkinStem", 7), "wheat": ("WheatStage", 7), "carrots": ("CarrotStage", 3),
          "potatoes": ("PotatoStage", 3), "beetroots": ("BeetrootStage", 3)}
-
-
-def read_weights():
-    """{"village/plains/houses/plains_small_house_1": weight} from the *VillagePools.java files,
-    when they are somewhere under Decompiled/ (optional; without them every piece weighs 1)."""
-    pattern = re.compile(r'legacy\(\s*"(?:minecraft:)?([^"]+)"[^()]*\)\s*,\s*(?:\(Object\))?\s*(\d+)')
-    weights = {}
-    for path in (ROOT / "Decompiled").rglob("*VillagePools.java"):
-        for name, weight in pattern.findall(path.read_text(encoding="utf-8", errors="replace")):
-            weights[name] = max(int(weight), weights.get(name, 0))
-    return weights
-
-
-WEIGHTS = read_weights()
-
-
-def weighted_order(pieces, rng):
-    """A random order in which a piece comes first as often as its weight says."""
-    return sorted(pieces, key=lambda p: rng.random() ** (1.0 / max(p.weight, 1)), reverse=True)
 
 
 class VillageMapper(cs.Mapper):
@@ -84,110 +68,33 @@ class VillageMapper(cs.Mapper):
         return super().expression(name, props)
 
 
-def box(item):
-    sx, sy, sz = item.piece.size
-    if item.turns & 1:
-        sx, sz = sz, sx
-    lo = item.offset
-    return lo, (lo[0] + sx - 1, lo[1] + sy - 1, lo[2] + sz - 1)
-
-
-def overlaps(a, b):
-    return all(a[0][i] <= b[1][i] and b[0][i] <= a[1][i] for i in range(3))
-
-
-def inside(point, b):
-    return all(b[0][i] <= point[i] <= b[1][i] for i in range(3))
-
-
-def contains(outer, inner):
-    # horizontally only: a house is much taller than the flat street box it stands in
-    return all(outer[0][i] <= inner[0][i] and inner[1][i] <= outer[1][i] for i in (0, 2))
-
-
-def load_piece(path):
+def read_piece(path):
+    """A Piece whose jigsaws also carry the joint and the two priorities."""
     piece = cs.Piece(path)
-    key = "village/" + path.relative_to(SOURCE).with_suffix("").as_posix()
-    piece.weight = WEIGHTS.get(key, 1)
-    piece.follows_ground = False
+    extra = {tuple(b["pos"]): b.get("nbt") or {} for b in cs.load_nbt(path).get("blocks", [])}
+    for jigsaw in piece.jigsaws:
+        nbt = extra.get(tuple(jigsaw["pos"]), {})
+        jigsaw["joint"] = nbt.get("joint")
+        jigsaw["selection"] = nbt.get("selection_priority", 0)
+        jigsaw["placement"] = nbt.get("placement_priority", 0)
     return piece
 
 
-def load(directory):
-    pieces = [load_piece(p) for p in sorted(directory.glob("*.nbt"))]
-    for piece in pieces:
-        piece.follows_ground = directory.name in ("streets", "terminators")
-    return pieces
+CACHE = {}
 
 
-def assemble(style, rng):
-    base = SOURCE / style
-    pools = {name: load(base / name) for name in ("town_centers", "streets", "houses", "terminators")}
-    lamps = [load_piece(p) for p in sorted(base.glob("*lamp*.nbt"))]
-    decor = lamps + [load_piece(p) for p in sorted(base.glob("*decoration*.nbt"))]
-    root = cs.Placed(weighted_order(pools["town_centers"], rng)[0], rng.randrange(4), (0, 0, 0))
-    lo, hi = box(root)
-    root.offset = (-(hi[0] // 2), 0, -(hi[2] // 2))
-    root.anchor = (0, 0)  # the centre of the village
-    placed, used = [root], {}
-    queue = [(root, 0)]
-    inner = {}  # id(parent) -> boxes of the pieces placed inside it
-    while queue:
-        parent, depth = queue.pop(0)
-        jigsaws = list(parent.piece.jigsaws)
-        rng.shuffle(jigsaws)
-        for jigsaw in jigsaws:
-            last = jigsaw["pool"].rsplit("/", 1)[-1]
-            if last == "streets":
-                options = pools["streets"] if depth < MAX_DEPTH else []
-                fallback = pools["terminators"]
-            elif last == "houses":
-                options, fallback = pools["houses"], []
-            elif last == "decor":
-                if rng.random() > 0.3:
-                    continue
-                options, fallback = decor, []
-            else:
-                continue  # villagers and animals: the game spawns them itself
-            options = weighted_order(options, rng)
-            front = parent.direction(jigsaw["front"])
-            dx, dz = cs.DIR_VECTOR.get(front, (0, 0))
-            origin = parent.world(jigsaw["pos"])
-            target = (origin[0] + dx, origin[1] + {"up": 1, "down": -1}.get(front, 0), origin[2] + dz)
-            parent_box = box(parent)
-            nested = inside(target, parent_box)
-            for piece in options + fallback:
-                child = cs.attach(parent, jigsaw, piece)
-                if child is None:
-                    continue
-                b = box(child)
-                if any(abs(v) > RADIUS for v in (b[0][0], b[0][2], b[1][0], b[1][2])):
-                    continue
-                if nested:
-                    taken = inner.setdefault(id(parent), [])
-                    if not contains(parent_box, b) or any(overlaps(b, o) for o in taken):
-                        continue
-                    taken.append(b)
-                elif any(overlaps(b, box(o)) for o in placed):
-                    continue
-                # a house takes the ground height of the street column it is connected to
-                if piece.follows_ground:
-                    child.anchor = None
-                elif parent.piece.follows_ground:
-                    child.anchor = (origin[0], origin[2])
-                else:
-                    child.anchor = parent.anchor
-                placed.append(child)
-                used[piece.name] = used.get(piece.name, 0) + 1
-                queue.append((child, depth + 1))
-                break
-    return placed
+def load_template(template):
+    """'village/plains/streets/corner_01' -> Piece, or None."""
+    if template not in CACHE:
+        path = SOURCE / (template.replace("minecraft:", "").removeprefix("village/") + ".nbt")
+        CACHE[template] = read_piece(path) if path.exists() else None
+    return CACHE[template]
 
 
 def keep_roads(placed, cells, mins):
     """The dirt and grass around a house must not cut the street it stands next to."""
     for item in placed:
-        if not item.piece.follows_ground:
+        if item.rigid:
             continue
         for pos, (name, _) in item.piece.cells.items():
             if name != "dirt_path":
@@ -219,7 +126,7 @@ def ground_columns(placed, size, mins):
         anchor = (item.anchor[0] - mins[0], item.anchor[1] - mins[2])
         if anchor not in anchors:
             anchors.append(anchor)
-        lo, hi = box(item)
+        lo, hi = item.bbox
         for z in range(max(lo[2] - mins[2], 0), min(hi[2] - mins[2] + 1, size[2])):
             for x in range(max(lo[0] - mins[0], 0), min(hi[0] - mins[0] + 1, size[0])):
                 columns[z * size[0] + x] = anchors.index(anchor)
@@ -245,10 +152,11 @@ def ground_code(tables):
 
 
 def main():
+    if not POOLS.exists():
+        raise SystemExit(f"ERROR: {POOLS} not found: run tools/extract_village_pools.py first")
+    assembler = village_jigsaw.Assembler(json.loads(POOLS.read_text(encoding="utf-8")), load_template)
     game = cs.Game(ROOT / "src" / "Chunk.hpp", ROOT / "src" / "ShapedBlocks.hpp")
     mapper = VillageMapper(game, 0)
-    print(f"piece weights from Decompiled/: {len(WEIGHTS)}" if WEIGHTS
-          else "no *VillagePools.java under Decompiled/: every piece has weight 1")
     kinds = []
     tables = []
     for style in STYLES:
@@ -256,7 +164,8 @@ def main():
             continue
         variants = []
         for number in range(VARIANTS):
-            placed = max((assemble(style, random.Random(f"{style}{number}{t}")) for t in range(6)), key=len)
+            placed = assembler.assemble(f"village/{style}/town_centers",
+                                        random.Random(f"{style}{number}"))
             cells, size, mins = cs.flatten(placed)
             keep_roads(placed, cells, mins)
             ground = -mins[1]  # the layer of the town centre's paths
@@ -276,6 +185,9 @@ def main():
     text = text.replace('#include "StructureData.hpp"', '#include "VillageStructure.hpp"')
     (ROOT / "src" / "VillageData.cpp").write_text(text + ground_code(tables), encoding="utf-8")
     print("wrote src/VillageData.cpp")
+    print(f"features skipped (trees, piles): {assembler.features}")
+    if assembler.missing:
+        print(f"missing .nbt files ({len(assembler.missing)}):", sorted(assembler.missing)[:10])
     print("blocks left out:", dict(sorted(mapper.unsupported.items(), key=lambda kv: -kv[1])))
 
 

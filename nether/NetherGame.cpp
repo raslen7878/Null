@@ -23,6 +23,10 @@
 #include "NetherSound.hpp"
 
 #include <algorithm>
+#include <filesystem>
+#include <fstream>
+#include <string>
+#include <system_error>
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -584,6 +588,128 @@ bool uploadModel(GLuint& vao, GLuint& vbo, std::vector<Vertex>& vertices,
 
 }
 
+// NETHER_SAVE: every chunk the player changed, kept for the whole session and written to disk.
+using NetherChunkMap =
+    std::unordered_map<ChunkPosition, std::unique_ptr<nether::Chunk>, ChunkPositionHash>;
+
+NetherChunkMap& netherEditedChunks() {
+    static NetherChunkMap chunks;
+    return chunks;
+}
+
+constexpr std::uint32_t NetherSaveMagic = 0x3148544E; // "NTH1"
+constexpr std::uint32_t NetherSaveLimit = 100000;     // sanity limit for a damaged file
+
+template <typename T> void netherWrite(std::ostream& out, const T& value) {
+    out.write(reinterpret_cast<const char*>(&value), sizeof(T));
+}
+
+template <typename T> bool netherRead(std::istream& in, T& value) {
+    return static_cast<bool>(in.read(reinterpret_cast<char*>(&value), sizeof(T)));
+}
+
+bool readNetherSave(const std::filesystem::path& path, std::vector<PortalSite>& sites,
+                    NetherChunkMap& chunks) {
+    std::ifstream in(path, std::ios::binary);
+    std::uint32_t magic = 0, siteCount = 0, chunkCount = 0;
+    if (!netherRead(in, magic) || magic != NetherSaveMagic || !netherRead(in, siteCount) ||
+        siteCount > NetherSaveLimit)
+        return false;
+    for (std::uint32_t i = 0; i < siteCount; ++i) {
+        PortalSite site{};
+        std::uint8_t built = 0;
+        if (!netherRead(in, site.x) || !netherRead(in, site.y) || !netherRead(in, site.z) ||
+            !netherRead(in, site.ox) || !netherRead(in, site.oy) || !netherRead(in, site.oz) ||
+            !netherRead(in, built))
+            return false;
+        site.built = built != 0;
+        sites.push_back(site);
+    }
+    if (!netherRead(in, chunkCount) || chunkCount > NetherSaveLimit)
+        return false;
+    std::vector<char> blocks(static_cast<std::size_t>(nether::Chunk::Size) * nether::Chunk::Height *
+                             nether::Chunk::Size);
+    for (std::uint32_t i = 0; i < chunkCount; ++i) {
+        std::int32_t cx = 0, cz = 0;
+        if (!netherRead(in, cx) || !netherRead(in, cz) ||
+            !in.read(blocks.data(), static_cast<std::streamsize>(blocks.size())))
+            return false;
+        auto chunk = std::make_unique<nether::Chunk>(cx, cz);
+        std::size_t next = 0;
+        for (int y = 0; y < nether::Chunk::Height; ++y)
+            for (int z = 0; z < nether::Chunk::Size; ++z)
+                for (int x = 0; x < nether::Chunk::Size; ++x)
+                    chunk->set(x, y, z,
+                               static_cast<nether::Block>(
+                                   static_cast<unsigned char>(blocks[next++])));
+        chunks[{cx, cz}] = std::move(chunk);
+    }
+    return true;
+}
+
+// Called on entering: reads the file of this world once per world.
+void loadNether(const std::string& directory) {
+    static std::string loaded;
+    if (directory.empty() || directory == loaded)
+        return;
+    loaded = directory;
+    portalSites().clear();
+    netherEditedChunks().clear();
+    const std::filesystem::path path = std::filesystem::path(directory) / "nether.dat";
+    std::error_code error;
+    if (!std::filesystem::exists(path, error))
+        return;
+    std::vector<PortalSite> sites;
+    NetherChunkMap chunks;
+    if (!readNetherSave(path, sites, chunks)) {
+        // keep the damaged file aside, so the next save does not destroy it
+        std::cerr << "[Nether] could not read " << path.string() << " (kept as nether.dat.bad)\n";
+        std::filesystem::rename(path, path.string() + ".bad", error);
+        return;
+    }
+    portalSites() = std::move(sites);
+    netherEditedChunks() = std::move(chunks);
+}
+
+// Called on leaving. Writes to a temporary file first, then replaces the old one.
+void saveNether(const std::string& directory) {
+    if (directory.empty())
+        return;
+    const std::filesystem::path path = std::filesystem::path(directory) / "nether.dat";
+    const std::filesystem::path temporary = path.string() + ".tmp";
+    {
+        std::ofstream out(temporary, std::ios::binary | std::ios::trunc);
+        netherWrite(out, NetherSaveMagic);
+        netherWrite(out, static_cast<std::uint32_t>(portalSites().size()));
+        for (const PortalSite& site : portalSites()) {
+            netherWrite(out, site.x);
+            netherWrite(out, site.y);
+            netherWrite(out, site.z);
+            netherWrite(out, site.ox);
+            netherWrite(out, site.oy);
+            netherWrite(out, site.oz);
+            netherWrite(out, static_cast<std::uint8_t>(site.built ? 1 : 0));
+        }
+        netherWrite(out, static_cast<std::uint32_t>(netherEditedChunks().size()));
+        for (const auto& [position, chunk] : netherEditedChunks()) {
+            netherWrite(out, static_cast<std::int32_t>(position.x));
+            netherWrite(out, static_cast<std::int32_t>(position.z));
+            for (int y = 0; y < nether::Chunk::Height; ++y)
+                for (int z = 0; z < nether::Chunk::Size; ++z)
+                    for (int x = 0; x < nether::Chunk::Size; ++x)
+                        netherWrite(out, static_cast<std::uint8_t>(chunk->get(x, y, z)));
+        }
+        if (!out.flush()) {
+            std::cerr << "[Nether] could not save " << temporary.string() << "\n";
+            return;
+        }
+    }
+    std::error_code error;
+    std::filesystem::rename(temporary, path, error);
+    if (error)
+        std::cerr << "[Nether] could not save " << path.string() << ": " << error.message() << "\n";
+}
+
 int nether::runGame(GLFWwindow* window,
                     const std::function<void(std::size_t)>& selectSharedHotbar,
                     const std::function<void(bool, double, double)>& drawSharedHud,
@@ -687,6 +813,8 @@ void main() {
         return 1;
     }
 
+    if (link != nullptr) loadNether(link->saveDirectory); // NETHER_SAVE
+
     Application application;
     constexpr std::uint64_t Seed = 937;
     int linkedSite = -1;   // REDSTONE_NETHER_LINK2: index in portalSites() when we came through a portal
@@ -740,9 +868,7 @@ void main() {
     constexpr int ChunksPerFrame = 2;
     constexpr int MeshesPerFrame = 4;
     // REDSTONE_NETHER_LINK2: kept between visits, so the Nether is no longer rebuilt every time you enter it.
-    static std::unordered_map<ChunkPosition, std::unique_ptr<nether::Chunk>, ChunkPositionHash>
-        persistentEditedChunks;
-    auto& editedChunks = persistentEditedChunks;
+    auto& editedChunks = netherEditedChunks(); // NETHER_SAVE
     std::vector<ChunkPosition> pendingChunks;
     std::deque<ChunkPosition> meshQueue;
     std::unordered_set<ChunkPosition, ChunkPositionHash> meshQueued;
@@ -2294,6 +2420,7 @@ void main() {
     for (auto& entry : chunks) {   // REDSTONE_NETHER_LINK2: keep the player's changes for the next visit
         if (entry.second.edited && entry.second.data) editedChunks[entry.first] = std::move(entry.second.data);
     }
+    if (link != nullptr) saveNether(link->saveDirectory); // NETHER_SAVE
     for (auto& entry : chunks) {
         if (entry.second.vbo != 0) glDeleteBuffers(1, &entry.second.vbo);
         if (entry.second.vao != 0) glDeleteVertexArrays(1, &entry.second.vao);

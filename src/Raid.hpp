@@ -20,6 +20,8 @@ class Raid {
     struct Events {
         bool horn{false};
         bool bell{false};
+        bool bottle{false}; // OMINOUS_BOTTLE: a captain fell here
+        Vec3 bottleAt{};
         bool victory{false}; // RAID_END
         bool defeat{false};
     };
@@ -51,6 +53,14 @@ class Raid {
     bool won() const {
         return lastWon;
     }
+    // RAID_BELL: a bell rung during a raid shows the raiders through walls for 3 s.
+    void revealRaiders() {
+        if (running)
+            revealSeconds = 3.0f;
+    }
+    bool revealsRaiders() const {
+        return running && revealSeconds > 0.0f;
+    }
     bool hasBadOmen() const {
         return badOmen > 0.0f;
     }
@@ -75,6 +85,7 @@ class Raid {
     int difficulty{1};  // for the next raid: 0 easy, 1 normal, 2 hard
     int totalWaves{5};  // of the running raid
     float resultSeconds{0.0f};
+    float revealSeconds{0.0f};
     bool lastWon{false};
     float waveDelay{0.0f};
     float awaySeconds{0.0f};

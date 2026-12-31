@@ -328,5 +328,7 @@ enum class MobSound : std::uint16_t {
     BatHurt,
     BatDeath,
     BatTakeoff,
+    ArmorStandHit, // ARMOR_STAND
+    ArmorStandBreak,
     Count
 };

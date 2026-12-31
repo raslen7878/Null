@@ -1,0 +1,27 @@
+diff --git a/src/Chunk.hpp b/src/Chunk.hpp
+index a5374d5..bee6e00 100644
+--- a/src/Chunk.hpp
++++ b/src/Chunk.hpp
+@@ -1344,7 +1344,9 @@ inline bool isBannerDesign(Block block) {
+     return block >= Block::BannerDesign0 && block <= Block::BannerDesignLast;
+ }
+ inline bool isBannerBlock(Block block) {
+-    return block >= Block::BannerState0 && block <= Block::BannerDesignLast;
++    // two ranges: the anvil and the smithing table sit between them
++    return (block >= Block::BannerState0 && block <= Block::BannerStateLast) ||
++           isBannerDesign(block);
+ }
+ inline int bannerDesignIndex(Block block) {
+     return static_cast<int>(block) - static_cast<int>(Block::BannerDesign0);
+diff --git a/src/Inventory.cpp b/src/Inventory.cpp
+index 22f1be7..97c37cd 100644
+--- a/src/Inventory.cpp
++++ b/src/Inventory.cpp
+@@ -1246,6 +1246,7 @@ const char* blockDisplayName(Block block) {
+     case Block::PotentSulfer:
+         return "Potent Sulfer";
+     case Block::SmitingTable:
++    case Block::SmithingTable:
+         return "Smithing Table";
+     case Block::SmoothQuartz:
+         return "Smooth Quartz";

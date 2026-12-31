@@ -1,0 +1,261 @@
+diff --git a/src/entities/core/Entity.hpp b/src/entities/core/Entity.hpp
+index 4a9254d..9b5977a 100644
+--- a/src/entities/core/Entity.hpp
++++ b/src/entities/core/Entity.hpp
+@@ -62,6 +62,7 @@ enum class MobType {
+     Boat, // BOAT
+     Ravager, // RAID
+     Vex,     // RAID
++    Bat,     // BAT
+     Unknown
+ };
+ 
+diff --git a/src/entities/mobs/passive/bat/Bat.cpp b/src/entities/mobs/passive/bat/Bat.cpp
+new file mode 100644
+index 0000000..42a39a6
+--- /dev/null
++++ b/src/entities/mobs/passive/bat/Bat.cpp
+@@ -0,0 +1,131 @@
++#include "entities/mobs/passive/bat/Bat.hpp"
++
++#include "World.hpp"
++#include "entities/core/EntityPhysics.hpp"
++#include "entities/render/SkinModel.hpp"
++
++#include <array>
++#include <cmath>
++#include <iostream>
++#include <memory>
++#include <random>
++#include <vector>
++
++namespace {
++
++std::unique_ptr<SkinModel> batModel;
++enum Part { Head, Body, RightEar, LeftEar, RightWing, LeftWing, PartCount };
++
++float randomRange(float low, float high) {
++    static std::mt19937 generator{std::random_device{}()};
++    return std::uniform_real_distribution<float>(low, high)(generator);
++}
++
++bool blockAt(const World& world, float x, float y, float z, Block& block) {
++    return world.tryGetBlockAtWorld(static_cast<int>(std::floor(x)),
++                                    static_cast<int>(std::floor(y)),
++                                    static_cast<int>(std::floor(z)), block);
++}
++
++bool airAt(const World& world, float x, float y, float z) {
++    Block block = Block::Air;
++    return blockAt(world, x, y, z, block) && block == Block::Air;
++}
++
++} // namespace
++
++bool Bat::initialize() {
++    // Pixel boxes with their position in the 32x32 skin.
++    std::vector<ModelPart> parts(PartCount);
++    parts[Head] = {{0.0f, 9.0f, 0.0f}, {-3.0f, -1.0f, -3.0f}, {3.0f, 5.0f, 3.0f}, 0, 0};
++    parts[Body] = {{0.0f, 8.0f, 0.0f}, {-2.0f, -6.0f, -1.0f}, {2.0f, 0.0f, 1.0f}, 0, 12};
++    parts[RightEar] = {{-2.0f, 14.0f, 0.0f}, {-1.0f, 0.0f, -0.5f}, {1.0f, 3.0f, 0.5f}, 24, 0};
++    parts[LeftEar] = {{2.0f, 14.0f, 0.0f}, {-1.0f, 0.0f, -0.5f}, {1.0f, 3.0f, 0.5f}, 24, 0};
++    parts[RightWing] = {{-2.0f, 8.0f, 0.0f}, {-8.0f, -6.0f, -0.5f}, {0.0f, 0.0f, 0.5f}, 0, 20};
++    parts[LeftWing] = {{2.0f, 8.0f, 0.0f}, {0.0f, -6.0f, -0.5f}, {8.0f, 0.0f, 0.5f}, 0, 20};
++    batModel = std::make_unique<SkinModel>("assets/textures/entity/mini_bat.png", parts,
++                                           1.0f / 16.0f);
++    if (!batModel->isValid()) {
++        std::cerr << "Could not load 'assets/textures/entity/mini_bat.png'\n";
++        batModel.reset();
++    }
++    return batModel != nullptr;
++}
++
++void Bat::shutdown() {
++    batModel.reset();
++}
++
++Bat::Bat(Vec3 feetPosition) : Entity(feetPosition, 0.5f, 0.9f, 6.0f) {
++    yaw = randomRange(-180.0f, 180.0f);
++}
++
++void Bat::update(World& world, Vec3 playerPosition, float deltaTime) {
++    const float dx = position.x - playerPosition.x;
++    const float dy = position.y - playerPosition.y;
++    const float dz = position.z - playerPosition.z;
++    if (dx * dx + dz * dz > 80.0f * 80.0f) {
++        dead = true;
++        return;
++    }
++    if (dying) {
++        EntityPhysics::step(world, *this, deltaTime);
++        return;
++    }
++    Block above = Block::Air;
++    const bool ceiling = blockAt(world, position.x, position.y + height + 0.15f, position.z, above) &&
++                         above != Block::Air && !isWaterBlock(above);
++    if (hanging) {
++        // Wakes up when the player comes close, when hit, or when the ceiling is gone.
++        if (!ceiling || hurtTimer > 0.0f || dx * dx + dy * dy + dz * dz < 16.0f) {
++            hanging = false;
++            turnTimer = 0.0f;
++        }
++        return;
++    }
++    if (ceiling && hurtTimer <= 0.0f && dx * dx + dy * dy + dz * dz > 36.0f &&
++        randomRange(0.0f, 1.0f) < deltaTime * 0.6f) {
++        hanging = true;
++        position.y = std::floor(position.y + height + 0.15f) - height;
++        return;
++    }
++
++    turnTimer -= deltaTime;
++    if (turnTimer <= 0.0f) {
++        turnTimer = randomRange(0.4f, 1.2f);
++        flight = Vec3{randomRange(-3.0f, 3.0f), randomRange(-1.2f, 1.5f), randomRange(-3.0f, 3.0f)};
++        yaw = std::atan2(flight.x, flight.z) * 57.29577951f;
++    }
++    // One axis at a time, so a wall only stops the movement towards it.
++    const auto fits = [&](float x, float y, float z) {
++        return airAt(world, x, y + 0.05f, z) && airAt(world, x, y + height, z);
++    };
++    const float step = std::min(deltaTime, 0.05f);
++    if (fits(position.x + flight.x * step, position.y, position.z))
++        position.x += flight.x * step;
++    else
++        flight.x = -flight.x;
++    if (fits(position.x, position.y + flight.y * step, position.z))
++        position.y += flight.y * step;
++    else
++        flight.y = -flight.y;
++    if (fits(position.x, position.y, position.z + flight.z * step))
++        position.z += flight.z * step;
++    else
++        flight.z = -flight.z;
++    wingPhase += deltaTime * 25.0f;
++}
++
++void Bat::draw(GLuint shaderProgram) const {
++    if (batModel == nullptr)
++        return;
++    std::array<float, PartCount> angles{};
++    std::array<float, PartCount> partYaw{};
++    const float flap = hanging ? 75.0f : std::sin(wingPhase) * 55.0f;
++    partYaw[RightWing] = flap;
++    partYaw[LeftWing] = -flap;
++    const float flash = hurtTimer / Entity::HurtDuration;
++    // Hanging: the whole body is turned upside down around its middle.
++    batModel->draw(shaderProgram, position, yaw, angles.data(), angles.size(), flash, 0.0f,
++                   partYaw.data(), nullptr, hanging ? 180.0f : 0.0f, Vec3{0.0f, 0.55f, 0.0f});
++}
+diff --git a/src/entities/mobs/passive/bat/Bat.hpp b/src/entities/mobs/passive/bat/Bat.hpp
+new file mode 100644
+index 0000000..4dfbdd7
+--- /dev/null
++++ b/src/entities/mobs/passive/bat/Bat.hpp
+@@ -0,0 +1,24 @@
++#pragma once
++
++#include "entities/core/Entity.hpp"
++
++// BAT: flies around dark caves and hangs from ceilings.
++class Bat : public Entity {
++  public:
++    explicit Bat(Vec3 feetPosition);
++
++    void update(World& world, Vec3 playerPosition, float deltaTime) override;
++    void draw(GLuint shaderProgram) const override;
++    MobType mobType() const override {
++        return MobType::Bat;
++    }
++
++    static bool initialize(); // loads the skin once
++    static void shutdown();
++
++  private:
++    Vec3 flight{0.0f, 0.0f, 0.0f};
++    float turnTimer{0.0f};
++    float wingPhase{0.0f};
++    bool hanging{false};
++};
+diff --git a/src/main.cpp b/src/main.cpp
+index 779a663..f7deb57 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -153,6 +153,7 @@ template <class Animal> bool animalIsBaby(const Animal&, long) {
+ #include "entities/mobs/passive/sheep/SheepModel.hpp"
+ #include "entities/mobs/passive/snowman/Snowman.hpp"      // SNOWMAN
+ #include "entities/mobs/passive/snowman/SnowmanModel.hpp" // SNOWMAN
++#include "entities/mobs/passive/bat/Bat.hpp"
+ #include "entities/mobs/passive/squid/Squid.hpp"
+ #include "entities/mobs/passive/squid/SquidModel.hpp"
+ #include "entities/mobs/passive/turtle/Turtle.hpp"     // TURTLE
+@@ -1091,6 +1092,8 @@ int main() {
+         std::cerr << "Fish model unavailable\n";
+     if (!AxolotlModel::initialize())
+         std::cerr << "Axolotl model unavailable\n"; // AXOLOTL
++    if (!Bat::initialize())
++        std::cerr << "Bat model unavailable\n";
+     if (!SquidModel::initialize())
+         std::cerr << "Squid model unavailable\n";
+     if (!TurtleModel::initialize())
+@@ -1997,6 +2000,7 @@ int main() {
+     float fishSpawnTimer = 8.0f;
+     float axolotlSpawnTimer = 20.0f;   // AXOLOTL
+     float glowSquidSpawnTimer = 25.0f; // GLOW_SQUID
++    float batSpawnTimer = 10.0f;       // BAT
+     float squidSpawnTimer = 14.0f;
+     float turtleSpawnTimer = 12.0f;     // TURTLE
+     TurtleEggs::State turtleEggState;   // TURTLE_EGGS
+@@ -7690,6 +7694,44 @@ int main() {
+                 }
+             }
+         }
++        // BAT: small groups in caves, at least 8 blocks under the terrain surface.
++        batSpawnTimer -= deltaTime;
++        if (batSpawnTimer <= 0.0f) {
++            batSpawnTimer = 12.0f;
++            constexpr int MaximumNaturalBats = 8;
++            int batCount = 0;
++            for (const auto& entity : entityManager.entities()) {
++                if (entity->mobType() == MobType::Bat)
++                    ++batCount;
++            }
++            std::uniform_real_distribution<float> batAngle(0.0f, 6.28318530718f);
++            std::uniform_real_distribution<float> batDistance(10.0f, 40.0f);
++            const Vec3 batPlayer = player.position();
++            for (int attempt = 0; attempt < 40 && batCount < MaximumNaturalBats; ++attempt) {
++                const float angle = batAngle(naturalMobSpawnRandom);
++                const float distance = batDistance(naturalMobSpawnRandom);
++                const int x = static_cast<int>(std::floor(batPlayer.x + std::cos(angle) * distance));
++                const int z = static_cast<int>(std::floor(batPlayer.z + std::sin(angle) * distance));
++                if (!world.isChunkLoadedAt(x, z))
++                    continue;
++                const int surface = world.terrainHeightAt(x, z);
++                const int y = surface - 8 - static_cast<int>(naturalMobSpawnRandom() % 48U);
++                Block low = Block::Air;
++                Block high = Block::Air;
++                if (!world.tryGetBlockAtWorld(x, y, z, low) ||
++                    !world.tryGetBlockAtWorld(x, y + 1, z, high) || low != Block::Air ||
++                    high != Block::Air)
++                    continue;
++                const int group = 1 + static_cast<int>(naturalMobSpawnRandom() % 3U);
++                for (int member = 0; member < group && batCount < MaximumNaturalBats; ++member) {
++                    entityManager.spawn(std::make_unique<Bat>(
++                        Vec3{static_cast<float>(x) + 0.5f, static_cast<float>(y),
++                             static_cast<float>(z) + 0.5f}));
++                    ++batCount;
++                }
++                break;
++            }
++        }
+         // AXOLOTL: 1-3 axolotls in water over clay (like the pools of the lush
+         // caves).
+         axolotlSpawnTimer -= deltaTime;
+@@ -14736,6 +14778,7 @@ int main() {
+     AxolotlModel::shutdown(); // AXOLOTL
+     MapSystem::shutdown();    // MAPS
+     SquidModel::shutdown();
++    Bat::shutdown(); // BAT
+     TurtleModel::shutdown();  // TURTLE
+     DolphinModel::shutdown(); // DOLPHIN
+     soundManager.shutdown();

@@ -2,6 +2,7 @@
 
 #include <functional>
 #include <cstddef>
+#include <string>
 #include "Math.hpp"
 
 struct GLFWwindow;
@@ -19,6 +20,7 @@ struct SharedWeaponStats {
 struct NetherLink {
     // in: where the player stood in the overworld when entering
     bool hasEntry{false};
+    std::string saveDirectory; // NETHER_SAVE: the world folder (empty = do not save)
     float entryX{0.0f}, entryY{0.0f}, entryZ{0.0f};
     // out: the player left through a portal -> overworld position of the portal it belongs to
     bool exitedByPortal{false};

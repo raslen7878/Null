@@ -40,6 +40,13 @@ inline const Entry* table(std::size_t& size) {
         {nether::Block::WarpedStem, Block::Air, CraftItem::WarpedPlanks, 1},
         {nether::Block::CrimsonStem, Block::Air, CraftItem::CrimsonPlanks, 1},
         {nether::Block::Bedrock, Block::Bedrock, CraftItem::None, 1},
+        {nether::Block::SoulSoil, Block::SoulSoil, CraftItem::None, 1},
+        {nether::Block::NetherBricks, Block::NetherBricks, CraftItem::None, 1},
+        {nether::Block::Shroomlight, Block::Shroomlight, CraftItem::None, 1},
+        {nether::Block::WarpedWartBlock, Block::WarpedWartBlock, CraftItem::None, 1},
+        {nether::Block::NetherWartBlock, Block::NetherWartBlock, CraftItem::None, 1},
+        {nether::Block::WarpedNylium, Block::Netherrack, CraftItem::None, 1},
+        {nether::Block::CrimsonNylium, Block::Netherrack, CraftItem::None, 1},
         // --- add your blocks above this line ---
     };
     size = sizeof(entries) / sizeof(entries[0]);
@@ -54,7 +61,6 @@ inline const Entry* find(int netherBlock) {
             return &entries[i];
     return nullptr;
 }
-
 inline bool handles(int netherBlock) {
     return find(netherBlock) != nullptr;
 }

@@ -1,0 +1,80 @@
+diff --git a/src/main.cpp b/src/main.cpp
+index c02e26f..4430f6e 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -5289,6 +5289,75 @@ int main() {
+             if (raidEvents.defeat) {
+                 soundManager.playGlobalSound(MobSound::VillagerNo, 1.0f);
+             }
++            // RAID_GIFTS: a Hero of the Village gets presents from villagers within 5 blocks.
++            static std::unordered_map<const Entity*, float> giftWait;
++            if (!raid.isHero())
++                giftWait.clear();
++            for (const auto& entity : entityManager.entities()) {
++                if (!raid.isHero() || entity->mobType() != MobType::Villager || entity->dying)
++                    continue;
++                const auto* villager = static_cast<const Villager*>(entity.get());
++                const float dx = player.position().x - entity->position.x;
++                const float dy = player.position().y - entity->position.y;
++                const float dz = player.position().z - entity->position.z;
++                float& wait = giftWait.try_emplace(entity.get(), 2.0f).first->second;
++                wait = std::max(0.0f, wait - deltaTime);
++                if (villager->isBabyVillager() || wait > 0.0f ||
++                    dx * dx + dy * dy + dz * dz > 25.0f)
++                    continue;
++                const auto pick = [](std::initializer_list<CraftItem> items) {
++                    return items.begin()[std::rand() % items.size()];
++                };
++                using Job = VillagerModel::Profession;
++                using C = CraftItem;
++                CraftItem gift = C::WheatSeeds; // no job or nitwit
++                switch (villager->getProfession()) {
++                case Job::Armorer:
++                case Job::Toolsmith:
++                case Job::Weaponsmith:
++                    gift = pick({C::IronIngot, C::IronNugget, C::Coal});
++                    break;
++                case Job::Butcher:
++                    gift = pick({C::CookedBeef, C::CookedPorkchop, C::CookedChicken,
++                                 C::CookedMutton, C::CookedRabbit});
++                    break;
++                case Job::Cartographer:
++                    gift = pick({C::Paper, C::EmptyMap});
++                    break;
++                case Job::Cleric:
++                    gift = pick({C::RedstoneDust, C::LapisLazuli});
++                    break;
++                case Job::Farmer:
++                    gift = pick({C::Bread, C::PumpkinPie, C::Cookie});
++                    break;
++                case Job::Fisherman:
++                    gift = pick({C::CookedCod, C::CookedSalmon});
++                    break;
++                case Job::Fletcher:
++                    gift = C::Arrow;
++                    break;
++                case Job::Leatherworker:
++                    gift = C::Leather;
++                    break;
++                case Job::Librarian:
++                    gift = C::Book;
++                    break;
++                case Job::Mason:
++                    gift = C::ClayBall;
++                    break;
++                case Job::Shepherd:
++                    gift = pick({C::WhiteWool, C::YellowWool, C::RedWool, C::BlueWool});
++                    break;
++                default:
++                    break;
++                }
++                // tossed from the villager towards the player
++                const Vec3 from{entity->position.x, entity->position.y + 1.2f, entity->position.z};
++                droppedItems.spawnCraftStack(gift, 1, from, {dx * 0.9f, 2.5f, dz * 0.9f}, false,
++                                             0.0f, 0.6f);
++                soundManager.playGlobalSound(MobSound::VillagerYes, 0.6f);
++                wait = 30.0f + static_cast<float>(std::rand() % 300);
++            }
+         }
+         entityManager.update(world, player.position(), deltaTime);
+         if ((villagerAutosaveSeconds += deltaTime) >= 300.0f) {

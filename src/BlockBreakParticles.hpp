@@ -51,10 +51,17 @@ class BlockBreakParticles {
     bool initializeRenderer();
     void clearRenderer();
     void clearParticles();
+    // PARTICLE_LIGHT: brightness (0..1) of a position; without it pieces are full bright
+    void setLightSampler(std::function<float(Vec3)> sampler) {
+        lightSampler = std::move(sampler);
+    }
     using SpawnHandler = std::function<bool(BlockBreakParticle)>;
     void setSpawnHandler(SpawnHandler handler) { spawnHandler = std::move(handler); }
     bool spawnBurst(Block type, Vec3 blockPosition,
                     const std::array<float, 4>& tint = {1.0f, 1.0f, 1.0f, 0.0f});
+    // MC_PARTICLES: one small piece from the face that is being mined.
+    bool spawnHit(Block type, Vec3 blockPosition, BlockFace face,
+                  const std::array<float, 4>& tint);
     bool spawnParticle(BlockBreakParticle particle);
     // LANDING_DUST: pieces of the block under the feet (a ring on landing, a trail while
     // sprinting).
@@ -84,6 +91,7 @@ class BlockBreakParticles {
     GLuint vbo{0};
     std::uint32_t randomState{0x4d56584fU};
     SpawnHandler spawnHandler;
+    std::function<float(Vec3)> lightSampler; // PARTICLE_LIGHT
 
     std::uint32_t nextRandom();
     std::size_t availableParticleSlots(bool itemBatch = false) const;

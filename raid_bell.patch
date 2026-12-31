@@ -1,0 +1,80 @@
+diff --git a/src/Raid.cpp b/src/Raid.cpp
+index d95f764..7663fec 100644
+--- a/src/Raid.cpp
++++ b/src/Raid.cpp
+@@ -31,6 +31,7 @@ Raid::Events Raid::update(float deltaTime, World& world, EntityManager& entities
+     Events events;
+     badOmen = std::max(0.0f, badOmen - deltaTime);
+     hero = std::max(0.0f, hero - deltaTime);
++    revealSeconds = std::max(0.0f, revealSeconds - deltaTime);
+     resultSeconds = std::max(0.0f, resultSeconds - deltaTime);
+ 
+     Vec3 villagers{};
+diff --git a/src/Raid.hpp b/src/Raid.hpp
+index 55d982a..1b72dfa 100644
+--- a/src/Raid.hpp
++++ b/src/Raid.hpp
+@@ -51,6 +51,14 @@ class Raid {
+     bool won() const {
+         return lastWon;
+     }
++    // RAID_BELL: a bell rung during a raid shows the raiders through walls for 3 s.
++    void revealRaiders() {
++        if (running)
++            revealSeconds = 3.0f;
++    }
++    bool revealsRaiders() const {
++        return running && revealSeconds > 0.0f;
++    }
+     bool hasBadOmen() const {
+         return badOmen > 0.0f;
+     }
+@@ -75,6 +83,7 @@ class Raid {
+     int difficulty{1};  // for the next raid: 0 easy, 1 normal, 2 hard
+     int totalWaves{5};  // of the running raid
+     float resultSeconds{0.0f};
++    float revealSeconds{0.0f};
+     bool lastWon{false};
+     float waveDelay{0.0f};
+     float awaySeconds{0.0f};
+diff --git a/src/main.cpp b/src/main.cpp
+index bd76b76..05cc28f 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -13133,8 +13133,10 @@ int main() {
+                     inventory = candidate;
+                 }
+             } else if (isBellBlock(target.blockType)) { // BELL
+-                if (bellAnimation.ring(world, target.block.x, target.block.y, target.block.z))
++                if (bellAnimation.ring(world, target.block.x, target.block.y, target.block.z)) {
+                     soundManager.playBellRing();
++                    raid.revealRaiders(); // RAID_BELL
++                }
+             } else if (isSignBlock(target.blockType)) { // WOOD_SIGN_TEXT
+                 openSignEditor(target.block.x, target.block.y, target.block.z, false);
+             } else if (isFenceGateBlock(target.blockType)) { // WOOD_FENCES
+@@ -13954,12 +13956,23 @@ int main() {
+             chestAnimation.draw(program);
+             // BELL: arrows ring too
+             for (const auto& cell : bellHitQueue()) {
+-                if (bellAnimation.ring(world, cell[0], cell[1], cell[2]))
++                if (bellAnimation.ring(world, cell[0], cell[1], cell[2])) {
+                     soundManager.playBellRing();
++                    raid.revealRaiders(); // RAID_BELL
++                }
+             }
+             bellHitQueue().clear();
+             bellAnimation.update(world, deltaTime);
+             bellAnimation.draw(world, program);
++            if (raid.revealsRaiders()) {
++                // RAID_BELL: draw the raiders again in a depth range in front of the world
++                glDepthRange(0.0, 0.02);
++                for (const auto& entity : entityManager.entities()) {
++                    if (entity->raider)
++                        entity->draw(program);
++                }
++                glDepthRange(0.0, 1.0);
++            }
+             for (int design : BannerPatterns::instance().takeFresh()) // BANNER_DESIGNS
+                 droppedItems.refreshBannerModel(
+                     static_cast<Block>(static_cast<int>(Block::BannerDesign0) + design));

@@ -1,0 +1,19 @@
+diff --git a/src/IllagerMagic.cpp b/src/IllagerMagic.cpp
+index 3364b5e..1637498 100644
+--- a/src/IllagerMagic.cpp
++++ b/src/IllagerMagic.cpp
+@@ -145,11 +145,13 @@ void IllagerMagic::draw(GLuint shaderProgram) const {
+         const float open = 40.0f - 47.0f * shut * shut;
+         roll[FrontJaw] = open;
+         roll[BackJaw] = -open;
++        std::array<float, PartCount> yaws{}; // turned around: its teeth face the other jaw
++        yaws[FrontJaw] = 180.0f;
+         // rises out of the ground, then sinks back
+         const float rise = std::min({1.0f, fang.age * 5.0f, (FangLife - fang.age) * 4.0f});
+         Vec3 position = fang.position;
+         position.y -= (1.0f - std::max(0.0f, rise)) * 0.9f;
+         fangModel->draw(shaderProgram, position, fang.yaw, angles.data(), angles.size(), 0.0f, 0.0f,
+-                        nullptr, roll.data());
++                        yaws.data(), roll.data());
+     }
+ }

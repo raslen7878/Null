@@ -44,3 +44,5 @@ assets/data/
 
 # Village data generated from Mojang files
 src/VillageData.cpp
+tools/village_pools.json
+tools/village_pools.json

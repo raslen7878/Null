@@ -1,0 +1,127 @@
+diff --git a/src/Raid.cpp b/src/Raid.cpp
+index 84bea05..ea51a90 100644
+--- a/src/Raid.cpp
++++ b/src/Raid.cpp
+@@ -9,6 +9,7 @@
+ 
+ #include <algorithm>
+ #include <cmath>
++#include <fstream>
+ #include <memory>
+ 
+ namespace {
+@@ -69,6 +70,13 @@ Raid::Events Raid::update(float deltaTime, World& world, EntityManager& entities
+         return events;
+     }
+ 
++    // just loaded: wait for the villagers before judging the raid
++    if (resumeSeconds > 0.0f) {
++        resumeSeconds = villagerCount > 0 ? 0.0f : resumeSeconds - deltaTime;
++        if (resumeSeconds > 0.0f)
++            return events;
++    }
++
+     // the raid is lost when no villager is left, or the player stays away for a minute
+     awaySeconds = flatDistance(playerPosition, center) > 96.0f ? awaySeconds + deltaTime : 0.0f;
+     if (villagerCount == 0 || awaySeconds > 60.0f) {
+@@ -134,6 +142,38 @@ Raid::Events Raid::update(float deltaTime, World& world, EntityManager& entities
+     return events;
+ }
+ 
++bool Raid::save(const std::filesystem::path& directory) const {
++    std::error_code code;
++    std::filesystem::create_directories(directory, code);
++    std::ofstream file(directory / "raid.txt", std::ios::trunc);
++    file.precision(9);
++    // the raiders themselves are not saved, so a wave still being fought is not counted
++    const int finished = running && waveSize > 0 ? wave - 1 : wave;
++    file << badOmen << ' ' << hero << ' ' << running << ' ' << finished << ' ' << center.x << ' '
++         << center.y << ' ' << center.z << '\n';
++    return static_cast<bool>(file.flush());
++}
++
++void Raid::load(const std::filesystem::path& directory) {
++    std::ifstream file(directory / "raid.txt");
++    float omen = 0.0f;
++    float heroLeft = 0.0f;
++    bool wasRunning = false;
++    int finished = 0;
++    Vec3 at{};
++    if (!(file >> omen >> heroLeft >> wasRunning >> finished >> at.x >> at.y >> at.z))
++        return; // no file yet, or a damaged one
++    badOmen = std::clamp(omen, 0.0f, BadOmenSeconds);
++    hero = std::clamp(heroLeft, 0.0f, HeroSeconds);
++    running = wasRunning;
++    wave = std::clamp(finished, 0, WaveCount);
++    center = at;
++    waveSize = 0;
++    waveDelay = 0.0f;
++    progressValue = 0.0f;
++    resumeSeconds = running ? 30.0f : 0.0f;
++}
++
+ int Raid::spawnWave(World& world, EntityManager& entities) {
+     std::uniform_real_distribution<float> turn(0.0f, 6.2831853f);
+     std::uniform_real_distribution<float> spread(-4.0f, 4.0f);
+diff --git a/src/Raid.hpp b/src/Raid.hpp
+index c6e3a1e..2ef8260 100644
+--- a/src/Raid.hpp
++++ b/src/Raid.hpp
+@@ -4,6 +4,7 @@
+ 
+ #include "Math.hpp"
+ 
++#include <filesystem>
+ #include <random>
+ 
+ class EntityManager;
+@@ -22,6 +23,9 @@ class Raid {
+     };
+ 
+     Events update(float deltaTime, World& world, EntityManager& entities, Vec3 playerPosition);
++    // RAID_SAVE: raid.txt in the world folder. A raid in progress restarts its current wave.
++    bool save(const std::filesystem::path& directory) const;
++    void load(const std::filesystem::path& directory);
+     void giveBadOmen() {
+         badOmen = BadOmenSeconds;
+     }
+@@ -57,6 +61,7 @@ class Raid {
+     float awaySeconds{0.0f};
+     float thinkSeconds{0.0f};
+     float progressValue{0.0f};
++    float resumeSeconds{0.0f}; // after loading: time for the villagers to appear
+     Vec3 center{};
+     std::mt19937 random{std::random_device{}()};
+ 
+diff --git a/src/main.cpp b/src/main.cpp
+index bf829f0..f5e8d07 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -2785,6 +2785,7 @@ int main() {
+     StructureLoot structureLoot;
+     structureLoot.load(worldDirectory);
+     Raid raid; // RAID
++    raid.load(worldDirectory); // RAID_SAVE
+     RaidHud raidHud;
+     if (!raidHud.initialize()) {
+         std::cerr << "Raid bar unavailable\n";
+@@ -5280,6 +5281,9 @@ int main() {
+             if (!saveTime(worldDirectory, dayNight)) {
+                 std::cerr << "Could not save the time of day\n";
+             }
++            if (!raid.save(worldDirectory)) { // RAID_SAVE
++                std::cerr << "Could not save the raid\n";
++            }
+             std::string villagerError;
+             storeVehicles();
+             if (!villagerStore.save(worldDirectory, entityManager, villagerError)) {
+@@ -14632,6 +14636,9 @@ int main() {
+     outline.clear();
+     signRenderer.clear(); // WOOD_SIGN_TEXT
+     storeVehicles();
++    if (!raid.save(worldDirectory)) { // RAID_SAVE
++        std::cerr << "Could not save the raid\n";
++    }
+     if (!saveTime(worldDirectory, dayNight)) { // TIME-SAVE
+         std::cerr << "Could not save the time of day\n";
+     }

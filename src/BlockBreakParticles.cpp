@@ -20,7 +20,7 @@ constexpr float Gravity = 12.0f;
 
 // VANILLA_PARTICLES: shared Minecraft-like size, life and physics of block/item pieces.
 void applyVanillaPiece(BlockBreakParticle& particle, float sizeRandom, float lifeRandom) {
-    const float sampledSize = 0.055f + sizeRandom * 0.06f;
+    const float sampledSize = 0.05f + sizeRandom * 0.05f;
     particle.startSize = sampledSize;
     particle.targetSize = sampledSize;
     particle.size = sampledSize;
@@ -273,9 +273,9 @@ bool BlockBreakParticles::spawnBurst(Block type, Vec3 blockPosition,
                 particle.position = {blockPosition.x + fx, blockPosition.y + fy,
                                      blockPosition.z + fz};
                 particle.velocity = {dx / length * speed * TicksPerSecond,
-                                     dy / length * speed * TicksPerSecond,
+                                     dy / length * speed * TicksPerSecond + 2.0f, // MC_PARTICLES
                                      dz / length * speed * TicksPerSecond};
-                const float sampledSize = 0.055f + unit() * 0.06f;
+                const float sampledSize = 0.05f + unit() * 0.05f;
                 particle.startSize = sampledSize;
                 particle.targetSize = sampledSize;
                 particle.size = sampledSize;
@@ -296,6 +296,46 @@ bool BlockBreakParticles::spawnBurst(Block type, Vec3 blockPosition,
         }
     }
     return accepted > 0;
+}
+
+// MC_PARTICLES: Minecraft's "crack" particle: a slow, small piece just outside the mined face.
+bool BlockBreakParticles::spawnHit(Block type, Vec3 blockPosition, BlockFace face,
+                                   const std::array<float, 4>& tint) {
+    if ((!Inventory::isValidBlock(type) && !isPlantBlock(type)) || availableParticleSlots() == 0)
+        return false;
+    const auto unit = [this]() {
+        return static_cast<float>(nextRandom() & 0x00ffffffU) / 16777215.0f;
+    };
+    Vec3 at{0.1f + unit() * 0.8f, 0.1f + unit() * 0.8f, 0.1f + unit() * 0.8f};
+    if (face == BlockFace::Left)
+        at.x = -0.1f;
+    else if (face == BlockFace::Right)
+        at.x = 1.1f;
+    else if (face == BlockFace::Bottom)
+        at.y = -0.1f;
+    else if (face == BlockFace::Top)
+        at.y = 1.1f;
+    else if (face == BlockFace::Back)
+        at.z = -0.1f;
+    else
+        at.z = 1.1f;
+    BlockBreakParticle particle;
+    particle.type = type;
+    particle.position = {blockPosition.x + at.x, blockPosition.y + at.y, blockPosition.z + at.z};
+    Vec3 velocity = vanillaPieceVelocity((unit() * 2.0f - 1.0f) * 0.4f,
+                                         (unit() * 2.0f - 1.0f) * 0.4f,
+                                         (unit() * 2.0f - 1.0f) * 0.4f, unit(), unit());
+    particle.velocity = {velocity.x * 0.2f, velocity.y * 0.2f + 2.0f, velocity.z * 0.2f};
+    applyVanillaPiece(particle, unit(), unit());
+    particle.startSize *= 0.6f;
+    particle.targetSize = particle.size = particle.startSize;
+    particle.tintRed = tint[0];
+    particle.tintGreen = tint[1];
+    particle.tintBlue = tint[2];
+    particle.tintMode = tint[3];
+    particle.sampleU = std::floor(unit() * 12.999f) / 16.0f;
+    particle.sampleV = std::floor(unit() * 12.999f) / 16.0f;
+    return queueParticle(std::move(particle));
 }
 
 // EATING_PARTICLES: small pieces of the food icon thrown out of the mouth while eating.
@@ -349,6 +389,7 @@ bool BlockBreakParticles::spawnLandingDust(Block type, Vec3 feet, float fallDist
             vanillaPieceVelocity((unit() * 2.0f - 1.0f) * 0.4f, (unit() * 2.0f - 1.0f) * 0.4f,
                                  (unit() * 2.0f - 1.0f) * 0.4f, unit(), unit());
         applyVanillaPiece(particle, unit(), unit());
+        particle.velocity.y += 2.0f; // MC_PARTICLES
         particle.rotationX = unit() * 6.28318530718f;
         particle.rotationY = unit() * 6.28318530718f;
         particle.sampleU = std::floor(unit() * 12.999f) / 16.0f;
@@ -378,6 +419,7 @@ bool BlockBreakParticles::spawnSprintDust(Block type, Vec3 feet, Vec3 velocity) 
         perTickX * -4.0f + (unit() * 2.0f - 1.0f) * 0.4f, 1.5f + (unit() * 2.0f - 1.0f) * 0.4f,
         perTickZ * -4.0f + (unit() * 2.0f - 1.0f) * 0.4f, unit(), unit());
     applyVanillaPiece(particle, unit(), unit());
+    particle.velocity.y += 2.0f; // MC_PARTICLES
     particle.rotationX = unit() * 6.28318530718f;
     particle.rotationY = unit() * 6.28318530718f;
     particle.sampleU = std::floor(unit() * 12.999f) / 16.0f;
@@ -482,7 +524,7 @@ void BlockBreakParticles::drawBatch(const Mat4& projection, const Mat4& view, GL
     constexpr int triangleOrder[6] = {0, 1, 2, 2, 3, 0};
     constexpr float quadCorners[4][2] = {{-1, -1}, {-1, 1}, {1, 1}, {1, -1}};
     constexpr float quadUv[4][2] = {{0, 0}, {0, 1}, {1, 1}, {1, 0}};
-    constexpr float particleShade = 0.7f;
+    constexpr float particleShade = 0.6f;
 
     for (const BlockBreakParticle& particle : particles) {
         if ((particle.itemTile >= 0) != itemBatch)
@@ -491,12 +533,13 @@ void BlockBreakParticles::drawBatch(const Mat4& projection, const Mat4& view, GL
             std::clamp((particle.age + partialTick) / particle.lifetime, 0.0f, 1.0f);
         const float alpha = 1.0f; // VANILLA_BREAK: pieces do not fade out
         (void)normalizedAge;
-        const float half = particle.size * 0.9f;
+        const float half = particle.size; // JAVA_PARTICLES
         const AtlasUvRect uvRect =
             particle.itemTile >= 0
                 ? TextureAtlasLayout::uiTileUv(particle.itemTile)
                 : TextureAtlasLayout::blockTileUv(static_cast<int>(Chunk::textureForBlock(
                       particle.type, static_cast<int>(particle.textureFace))));
+        const float light = lightSampler ? lightSampler(particle.position) : 1.0f;
         for (int index : triangleOrder) {
             const Vec3 interpolated =
                 particle.previousPosition + (particle.position - particle.previousPosition) *
@@ -508,7 +551,7 @@ void BlockBreakParticles::drawBatch(const Mat4& projection, const Mat4& view, GL
             const float v = uvRect.vBottom + (uvRect.vTop - uvRect.vBottom) *
                                                  (particle.sampleV + 0.25f * quadUv[index][1]);
             appendParticleVertex(vertices, position, u, v, particle.tintRed, particle.tintGreen,
-                                 particle.tintBlue, particle.itemTile >= 0 ? 1.0f : particleShade,
+                                 particle.tintBlue, (particle.itemTile >= 0 ? 1.0f : particleShade) * light,
                                  alpha, particle.tintMode);
         }
     }

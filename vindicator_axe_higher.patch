@@ -1,0 +1,13 @@
+diff --git a/src/entities/mobs/hostile/pillager/Pillager.cpp b/src/entities/mobs/hostile/pillager/Pillager.cpp
+index 2381ce9..20f5101 100644
+--- a/src/entities/mobs/hostile/pillager/Pillager.cpp
++++ b/src/entities/mobs/hostile/pillager/Pillager.cpp
+@@ -319,7 +319,7 @@ void Pillager::drawVindicator(GLuint shaderProgram) const {
+     angles[PillagerModel::LeftLeg] = -swing;
+     // hunting: the axe is raised, and chops on each hit
+     const bool hunting = !dying && hasTarget();
+-    angles[PillagerModel::RightArm] = hunting ? -130.0f + 90.0f * attackSwing : -swing * 0.6f;
++    angles[PillagerModel::RightArm] = hunting ? -148.0f + 108.0f * attackSwing : -swing * 0.6f;
+     angles[PillagerModel::LeftArm] = hunting ? -20.0f : swing * 0.6f;
+     angles[PillagerModel::CrossbowTurn] = 45.0f; // AXE_POSE
+     angles[PillagerModel::Head] = dying ? 0.0f : modelHeadPitch();

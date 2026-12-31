@@ -1,0 +1,98 @@
+diff --git a/src/MobSound.hpp b/src/MobSound.hpp
+index 859947c..4214e5b 100644
+--- a/src/MobSound.hpp
++++ b/src/MobSound.hpp
+@@ -324,5 +324,9 @@ enum class MobSound : std::uint16_t {
+     VexDeath,
+     VexCharge,
+     TotemUse,
++    BatIdle, // BAT
++    BatHurt,
++    BatDeath,
++    BatTakeoff,
+     Count
+ };
+diff --git a/src/SoundManager.cpp b/src/SoundManager.cpp
+index a919db5..d75086a 100644
+--- a/src/SoundManager.cpp
++++ b/src/SoundManager.cpp
+@@ -1694,6 +1694,13 @@ float mobBaseGain(MobSound sound) {
+         return 0.25f;
+     case MobSound::ChickenPlop:
+         return 0.7f;
++    case MobSound::BatIdle: // BAT
++        return 0.25f;
++    case MobSound::BatTakeoff:
++        return 0.3f;
++    case MobSound::BatHurt:
++    case MobSound::BatDeath:
++        return 0.5f;
+     case MobSound::SquidHurt:
+         return 0.6f;
+     case MobSound::SquidDeath:
+@@ -2207,6 +2214,10 @@ void SoundManager::loadMobSounds(const std::filesystem::path& audioDirectory) {
+         {MobSound::ChickenBabyDeath, "entities/chicken/baby_chicken", {"death.ogg"}},
+         {MobSound::ChickenBabyStep, "entities/chicken/baby_chicken", {"step.ogg"}},
+         {MobSound::ChickenPlop, "entities/chicken", {"plop.ogg"}},
++        {MobSound::BatIdle, "entities/bat", numberedNames("idle", 4)}, // BAT
++        {MobSound::BatHurt, "entities/bat", numberedNames("hurt", 4)},
++        {MobSound::BatDeath, "entities/bat", {"death.ogg"}},
++        {MobSound::BatTakeoff, "entities/bat", {"takeoff.ogg"}},
+         {MobSound::SquidHurt, "entities/squid", numberedNames("hurt", 4)},
+         {MobSound::SquidDeath, "entities/squid", numberedNames("death", 3)},
+         {MobSound::SquidSwim, "entities/squid", numberedNames("ambient", 5)},
+diff --git a/src/entities/mobs/passive/bat/Bat.cpp b/src/entities/mobs/passive/bat/Bat.cpp
+index 13a4cc7..0739ff1 100644
+--- a/src/entities/mobs/passive/bat/Bat.cpp
++++ b/src/entities/mobs/passive/bat/Bat.cpp
+@@ -67,6 +67,10 @@ Bat::Bat(Vec3 feetPosition) : Entity(feetPosition, 0.5f, 0.9f, 6.0f) {
+     yaw = randomRange(-180.0f, 180.0f);
+ }
+ 
++void Bat::onHurt(bool died) {
++    pendingSounds.push_back(died ? MobSound::BatDeath : MobSound::BatHurt);
++}
++
+ void Bat::update(World& world, Vec3 playerPosition, float deltaTime) {
+     const float dx = position.x - playerPosition.x;
+     const float dy = position.y - playerPosition.y;
+@@ -79,6 +83,12 @@ void Bat::update(World& world, Vec3 playerPosition, float deltaTime) {
+         EntityPhysics::step(world, *this, deltaTime);
+         return;
+     }
++    soundTimer -= deltaTime;
++    if (soundTimer <= 0.0f) {
++        soundTimer = randomRange(4.0f, 10.0f);
++        if (!hanging) // a sleeping bat is quiet
++            pendingSounds.push_back(MobSound::BatIdle);
++    }
+     Block above = Block::Air;
+     const bool ceiling = blockAt(world, position.x, position.y + height + 0.15f, position.z, above) &&
+                          above != Block::Air && !isWaterBlock(above);
+@@ -86,6 +96,7 @@ void Bat::update(World& world, Vec3 playerPosition, float deltaTime) {
+         // Wakes up when the player comes close, when hit, or when the ceiling is gone.
+         if (!ceiling || hurtTimer > 0.0f || dx * dx + dy * dy + dz * dz < 16.0f) {
+             hanging = false;
++            pendingSounds.push_back(MobSound::BatTakeoff);
+             turnTimer = 0.0f;
+         }
+         return;
+diff --git a/src/entities/mobs/passive/bat/Bat.hpp b/src/entities/mobs/passive/bat/Bat.hpp
+index 4dfbdd7..9c6e787 100644
+--- a/src/entities/mobs/passive/bat/Bat.hpp
++++ b/src/entities/mobs/passive/bat/Bat.hpp
+@@ -9,6 +9,7 @@ class Bat : public Entity {
+ 
+     void update(World& world, Vec3 playerPosition, float deltaTime) override;
+     void draw(GLuint shaderProgram) const override;
++    void onHurt(bool died) override;
+     MobType mobType() const override {
+         return MobType::Bat;
+     }
+@@ -20,5 +21,6 @@ class Bat : public Entity {
+     Vec3 flight{0.0f, 0.0f, 0.0f};
+     float turnTimer{0.0f};
+     float wingPhase{0.0f};
++    float soundTimer{3.0f};
+     bool hanging{false};
+ };

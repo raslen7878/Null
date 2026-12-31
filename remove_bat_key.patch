@@ -1,0 +1,25 @@
+diff --git a/src/main.cpp b/src/main.cpp
+index f896320..c02e26f 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -7692,20 +7692,6 @@ int main() {
+                 }
+             }
+         }
+-        // BAT_KEY: G puts a bat in front of the player (for testing).
+-        {
+-            static bool batKeyWasDown = false;
+-            const bool batKeyDown = glfwGetKey(window, GLFW_KEY_G) == GLFW_PRESS;
+-            if (batKeyDown && !batKeyWasDown && !inventoryOpen && !craftingOpen &&
+-                !signEditorOpen && sleepTimer < 0.0f) {
+-                const Vec3 look = camera.forward();
+-                const Vec3 feet = player.position();
+-                entityManager.spawn(std::make_unique<Bat>(
+-                    Vec3{feet.x + look.x * 2.5f, feet.y + 1.2f, feet.z + look.z * 2.5f}));
+-            }
+-if (batKeyDown) std::cerr << "[BAT] G pressed\n";
+-            batKeyWasDown = batKeyDown;
+-        }
+         // BAT: small groups in caves, at least 8 blocks under the terrain surface.
+         batSpawnTimer -= deltaTime;
+         if (batSpawnTimer <= 0.0f) {

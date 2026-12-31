@@ -455,14 +455,15 @@ void main() {
 
     // MOB_POOF_V2: the white cloud of a dying mob; bigger mobs get a few more puffs.
     void spawnMobDeathPoof(Vec3 feet, float width, float height) {
-        const int count = std::clamp(static_cast<int>(6.0f + width * height * 4.0f), 8, 16);
+        const int count = 20; // MC_PARTICLES
         for (int i = 0; i < count; ++i) {
+            const float grey = 0.7f + random01() * 0.3f;
             spawn(AmbientParticleKind::Poof,
                   Vec3{feet.x + (random01() - 0.5f) * width, feet.y + random01() * height,
                        feet.z + (random01() - 0.5f) * width},
                   Vec3{(random01() - 0.5f) * 0.5f, 0.2f + random01() * 0.6f,
                        (random01() - 0.5f) * 0.5f},
-                  1.0f, 1.0f, 1.0f, 0.24f + random01() * 0.16f, 0.40f + random01() * 0.20f);
+                  grey, grey, grey, 0.24f + random01() * 0.16f, 0.40f + random01() * 0.20f);
         }
     }
 
