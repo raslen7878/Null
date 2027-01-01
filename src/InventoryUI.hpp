@@ -27,6 +27,8 @@ class InventoryUI {
     bool initialize();
     // Black fade (0..1) plus an optional centred message; drawn last.
     void drawSleepOverlay(int width, int height, float fade, const char* message);
+    // ADVANCEMENTS: a small panel in the top right corner.
+    void drawToast(int width, int height, const char* title, const char* text);
     // Optional vanilla textures (font, backgrounds, icons); may be null.
     void setAssets(const UiAssets* newAssets) {
         assets = newAssets;

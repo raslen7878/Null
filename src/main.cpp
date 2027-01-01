@@ -154,6 +154,7 @@ template <class Animal> bool animalIsBaby(const Animal&, long) {
 #include "entities/mobs/passive/snowman/Snowman.hpp"      // SNOWMAN
 #include "entities/mobs/passive/snowman/SnowmanModel.hpp" // SNOWMAN
 #include "entities/mobs/passive/armorstand/ArmorStand.hpp"
+#include "Advancements.hpp"
 #include "entities/mobs/passive/bat/Bat.hpp"
 #include "entities/mobs/passive/squid/Squid.hpp"
 #include "entities/mobs/passive/squid/SquidModel.hpp"
@@ -935,6 +936,14 @@ int main() {
                     return;
                 }
             }
+        }
+        // DESERT_TEMPLE: stepping on a plate
+        if (redstone::isRedstonePressurePlate(source) &&
+            redstone::pressurePlateStrength(source) > 0) {
+            for (const auto& offset : offsets)
+                armTnt(x + offset[0], y + offset[1], z + offset[2]);
+            armTnt(x, y - 2, z);
+            return;
         }
         if (!hasSignal(source))
             return;
@@ -1803,6 +1812,8 @@ int main() {
     bool structureOutpostKeyWasDown = false;
     bool structureVillageKeyWasDown = false;
     std::vector<std::pair<int, int>> structureVillageVisited;
+    bool templeKeyWasDown = false; // DESERT_TEMPLE
+    std::vector<std::pair<int, int>> templeVisited;
     bool swampHutKeyWasDown = false; // SWAMP_HUT
     std::vector<std::pair<int, int>> swampHutVisited;
     std::array<bool, 3> structureMoreKeyWasDown{};
@@ -1835,6 +1846,8 @@ int main() {
     int craftingGridSize = 2;
     std::array<ItemStack, 9> craftingGrid{};
     ArmorStand::loadAll(worldDirectory, entityManager); // ARMOR_STAND
+    Advancements advancements; // ADVANCEMENTS
+    advancements.load(worldDirectory);
     SignManager signs; // WOOD_SIGN_TEXT
     {
         std::string signLoadError;
@@ -2907,6 +2920,7 @@ int main() {
         }
         if (sleepMessageTimer > 0.0f)
             sleepMessageTimer -= deltaTime;
+        advancements.update(inventory, deltaTime); // ADVANCEMENTS
         waterAnimation.update(deltaTime);     // WATER_ANIM
         waterFlowAnimation.update(deltaTime); // WATER_FLOW_LOOK
         lavaStillAnimation.update(deltaTime); // LAVA_ANIM
@@ -3229,6 +3243,8 @@ int main() {
                  "village", 52}, // VILLAGE_V1: Shift+F10
                 {GLFW_KEY_F6, &structureMoreKeyWasDown[0], &structureMoreVisited[0], "igloo",
                  "igloo", 10},
+                {GLFW_KEY_F1, &templeKeyWasDown, &templeVisited, "desert_temple",
+                 "desert temple", 16}, // DESERT_TEMPLE: Shift+F1
                 {GLFW_KEY_F8, &swampHutKeyWasDown, &swampHutVisited, "swamp_hut",
                  "swamp hut", 10}, // SWAMP_HUT: Shift+F8
                 {GLFW_KEY_F9, &structureMoreKeyWasDown[1], &structureMoreVisited[1], "shipwreck",
@@ -14757,6 +14773,9 @@ int main() {
                 if (fade > 0.0f || *shownMessage != '\0') {
                     inventoryUI.drawSleepOverlay(width, height, fade, shownMessage);
                 }
+            }
+            if (const char* toast = advancements.toast()) { // ADVANCEMENTS
+                inventoryUI.drawToast(width, height, "Advancement Made!", toast);
             }
             if (signEditorOpen) { // WOOD_SIGN_TEXT
                 signRenderer.drawEditor(uiAssets, width, height, signEdit, glfwGetTime());

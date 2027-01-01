@@ -5773,6 +5773,20 @@ void InventoryUI::drawSleepOverlay(int width, int height, float fade, const char
     drawVertices(width, height, 0);
 }
 
+// ADVANCEMENTS: a dark panel with two lines of text, top right.
+void InventoryUI::drawToast(int width, int height, const char* title, const char* text) {
+    if (width <= 0 || height <= 0 || program == 0)
+        return;
+    vertices.clear();
+    const float scale = std::max(1.0f, std::floor(static_cast<float>(height) / 270.0f));
+    const float boxWidth = std::max(textWidth(title, scale), textWidth(text, scale)) + 16.0f * scale;
+    const float left = static_cast<float>(width) - boxWidth - 4.0f * scale;
+    addQuad(left, 4.0f * scale, boxWidth, 32.0f * scale, 0.08f, 0.08f, 0.1f, 0.9f, false);
+    addText(left + 8.0f * scale, 10.0f * scale, title, scale);
+    addText(left + 8.0f * scale, 22.0f * scale, text, scale);
+    drawVertices(width, height, 0);
+}
+
 // NAUTILUS_SCREEN: the nautilus screen (background assets/textures/gui/nautilus.png). The
 // saddle and armor slots are not part of the background (as in the game): they are drawn here.
 void InventoryUI::drawNautilus(int width, int height, const Inventory& inventory,

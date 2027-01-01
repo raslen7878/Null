@@ -1,6 +1,7 @@
 #include "World.hpp"
 #include "StructureData.hpp"
 #include "SwampHut.hpp" // SWAMP_HUT
+#include "DesertTemple.hpp" // DESERT_TEMPLE
 #include "VillageStructure.hpp"
 #include "StructurePlacement.hpp"
 #include "ShipwreckChests.inc"
@@ -8539,6 +8540,8 @@ bool World::findNearestLushCave(int fromX, int fromZ, int minDistance, int searc
 namespace {
 
 const structures::Kind* lookupStructure(const char* name) { // VILLAGE_V1
+    if (std::strcmp(name, "desert_temple") == 0) // DESERT_TEMPLE
+        return structures::desertTempleKind();
     if (std::strcmp(name, "swamp_hut") == 0) // SWAMP_HUT
         return structures::swampHutKind();
     return std::strcmp(name, "village") == 0 ? village::kind() : structures::findKind(name);
@@ -8566,6 +8569,8 @@ bool ruleActive(const StructureRule& rule, std::uint32_t generatorVersion) {
 }
 
 constexpr StructureRule StructureRules[] = {
+    {"desert_temple", 7201, 384, 32, 0.8f, 96, 6, 24,
+     WorldSave::MoreStructuresGeneratorVersion}, // DESERT_TEMPLE
     {"swamp_hut", 7101, 384, 32, 0.8f, 48, 8, 16, WorldSave::MoreStructuresGeneratorVersion,
      StructureGround::Swamp}, // SWAMP_HUT
     {"desert_well", 6101, 64, 12, 0.14f, 48, 2, 12},
@@ -8589,6 +8594,8 @@ bool isMountainBiome(BiomeType biome) { // OUTPOSTS_WIKI
 }
 
 bool structureBiomeAllowed(const char* kind, BiomeType biome) {
+    if (std::strcmp(kind, "desert_temple") == 0) // DESERT_TEMPLE
+        return biome == BiomeType::Desert;
     if (std::strcmp(kind, "desert_well") == 0)
         return biome == BiomeType::Desert;
     if (std::strcmp(kind, "village") == 0) // VILLAGE_V1
@@ -9080,6 +9087,8 @@ std::string World::structureLootTable(int x, int y, int z) const {
                 if (structures::blockAt(v, site.turn, localX, layer, localZ) != Block::Chest)
                     continue;
                 const std::string name = rule.kind;
+                if (name == "desert_temple") // DESERT_TEMPLE
+                    return "desert_pyramid";
                 if (name == "igloo")
                     return "igloo_chest";
                 if (name == "ruined_portal" || name == "pillager_outpost")
