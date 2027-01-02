@@ -2,6 +2,8 @@
 
 #include "../entity/hostile/Piglin/NetherPiglin.hpp"
 #include "../entity/hostile/Piglin/NetherPiglinModel.hpp"
+#include "../entity/hostile/zombifiedpiglin/NetherZombifiedPiglin.hpp"
+#include "../entity/hostile/magmacube/NetherMagmaCube.hpp"
 #include "../entity/hostile/ghast/NetherGhast.hpp"
 #include "../entity/hostile/ghast/NetherGhastModel.hpp"
 #include "../entity/hostile/hoglin/NetherHoglin.hpp"
@@ -59,6 +61,49 @@ void registerNetherEntities(
                 // The registry only hands Piglins to this renderer.
                 return NetherPiglinModel::buildVertices(
                     static_cast<const NetherPiglin&>(entity).pose());
+            },
+            {}
+        }
+    );
+
+    // ZOMBIFIED_PIGLIN
+    entityRegistry.registerType(
+        EntityType::ZombifiedPiglin,
+        [](Vec3 position) -> std::unique_ptr<NetherEntity> {
+            return std::make_unique<NetherZombifiedPiglin>(position);
+        }
+    );
+
+    {
+        std::string skin = entityTexture("zombified_piglin", "zombified_piglin.png");
+        if (!std::filesystem::exists(skin)) skin = NETHER_PIGLIN_TEXTURE_PATH;
+        renderRegistry.registerRenderer(
+            EntityType::ZombifiedPiglin,
+            EntityRenderDefinition{
+                skin,
+                [](const NetherEntity& entity) {
+                    return NetherPiglinModel::buildVertices(
+                        static_cast<const NetherPiglin&>(entity).pose());
+                },
+                {}
+            }
+        );
+    }
+
+    // MAGMA_CUBE
+    entityRegistry.registerType(
+        EntityType::MagmaCube,
+        [](Vec3 position) -> std::unique_ptr<NetherEntity> {
+            return std::make_unique<NetherMagmaCube>(position);
+        }
+    );
+
+    renderRegistry.registerRenderer(
+        EntityType::MagmaCube,
+        EntityRenderDefinition{
+            entityTexture("magma_cube", "magmacube.png"),
+            [](const NetherEntity& entity) {
+                return static_cast<const NetherMagmaCube&>(entity).vertices();
             },
             {}
         }

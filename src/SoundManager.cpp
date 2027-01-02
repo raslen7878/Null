@@ -235,6 +235,14 @@ int clampSample(int value) {
 } // namespace
 
 bool soundCategoryForBlock(Block block, SoundCategory& category) {
+    if (block == Block::MagmaBlock) {
+        category = SoundCategory::Stone;
+        return true;
+    }
+    if (block >= Block::CrimsonFungus && block <= Block::TwistingVines) {
+        category = SoundCategory::Grass;
+        return true;
+    }
     if (isCocoaBlock(block)) { // COCOA
         category = SoundCategory::Wood;
         return true;

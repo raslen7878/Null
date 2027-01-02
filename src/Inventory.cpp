@@ -190,6 +190,8 @@ bool Inventory::isValidBlock(Block type) {
     if (type == Block::AncientDebris)
         return true;
 
+    if (type >= Block::MagmaBlock && type <= Block::TwistingVines)
+        return true;
     if (type == Block::NetherBricks)
         return true;
     
@@ -1326,6 +1328,20 @@ const char* blockDisplayName(Block block) {
         return "NetherWartBlock";
     case Block::AncientDebris:
         return "AncientDebris";
+    case Block::MagmaBlock:
+        return "Magma Block";
+    case Block::CrimsonFungus:
+        return "Crimson Fungus";
+    case Block::WarpedFungus:
+        return "Warped Fungus";
+    case Block::CrimsonRoots:
+        return "Crimson Roots";
+    case Block::WarpedRoots:
+        return "Warped Roots";
+    case Block::NetherSprouts:
+        return "Nether Sprouts";
+    case Block::TwistingVines:
+        return "Twisting Vines";
     case Block::NetherBricks:
         return "NetherBricks";
     default:

@@ -1419,6 +1419,35 @@ if (isStainedGlassBlock(block)) {
         static_cast<int>(TextureTile::WhiteStainedGlassTexture) +
         stainedGlassColorIndex(block));
 }
+    if (block == Block::MagmaBlock)
+        return TextureTile::MagmaBlock;
+    if (block == Block::CrimsonFungus)
+        return TextureTile::CrimsonFungus;
+    if (block == Block::WarpedFungus)
+        return TextureTile::WarpedFungus;
+    if (block == Block::CrimsonRoots)
+        return TextureTile::CrimsonRoots;
+    if (block == Block::WarpedRoots)
+        return TextureTile::WarpedRoots;
+    if (block == Block::NetherSprouts)
+        return TextureTile::NetherSprouts;
+    if (block == Block::TwistingVines)
+        return TextureTile::TwistingVines;
+    if (block == Block::NetherWartBlock)
+        return TextureTile::NetherWartBlock;
+    if (block == Block::WarpedNylium || block == Block::CrimsonNylium) {
+        const bool warped = block == Block::WarpedNylium;
+        if (face == static_cast<int>(BlockFace::Top))
+            return warped ? TextureTile::WarpedNylium : TextureTile::CrimsonNylium;
+        if (face == static_cast<int>(BlockFace::Bottom))
+            return TextureTile::NetherrackTexture;
+        return warped ? TextureTile::WarpedNyliumSide : TextureTile::CrimsonNyliumSide;
+    }
+    if (block == Block::AncientDebris)
+        return face == static_cast<int>(BlockFace::Top) ||
+                       face == static_cast<int>(BlockFace::Bottom)
+                   ? TextureTile::AncientDebrisTop
+                   : TextureTile::AncientDebrisSide;
     if (block == Block::SoulSoil)
         return TextureTile::SoulSoil;
 

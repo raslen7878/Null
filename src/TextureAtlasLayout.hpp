@@ -13,7 +13,7 @@ namespace TextureAtlasLayout {
 constexpr int BlockTileSize = 16;
 constexpr int BlockPadding = 2;
 constexpr int BlockColumns = 6;
-constexpr int BlockRows = 137; // NETHER_WART: tiles through 752
+constexpr int BlockRows = 139; // NETHER_WART: tiles through 752
                                // COPPER_BULB   // ENCHANTING: tiles through 654
 //   // PRISMARINE (tiles through 620)
 constexpr int BlockCellSize = BlockTileSize + BlockPadding * 2;

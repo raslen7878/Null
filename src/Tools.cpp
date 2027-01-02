@@ -193,6 +193,8 @@ float blockHardness(Block block) {
         return 0.3f; // PRISMARINE
     if (block == Block::Obsidian)
         return 50.0f;
+    if (block == Block::MagmaBlock)
+        return 0.5f;
     if (block == Block::CryingObsidian)
         return 50.0f;
     if (isTntBlock(block))

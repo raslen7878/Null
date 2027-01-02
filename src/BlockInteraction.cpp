@@ -510,6 +510,12 @@ Block plantDrop(Block block) {
     case Block::FireflyBush:
     case Block::SugarCane:
     case Block::Wildflowers:
+    case Block::CrimsonFungus:
+    case Block::WarpedFungus:
+    case Block::CrimsonRoots:
+    case Block::WarpedRoots:
+    case Block::NetherSprouts:
+    case Block::TwistingVines:
     case Block::RedMushroom:
     case Block::BrownMushroom:
         return block;

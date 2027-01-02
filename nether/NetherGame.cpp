@@ -5,6 +5,7 @@
 #include "NetherPlayerModel.hpp"
 #include "NetherTextureAtlas.hpp"
 #include "NetherWorld.hpp"
+#include "entity/hostile/zombifiedpiglin/NetherZombifiedPiglin.hpp"
 #include "entities/NetherEntityManager.hpp"
 #include "entities/NetherMobRenderer.hpp"
 #include "entities/NetherTextureCache.hpp"
@@ -1227,6 +1228,8 @@ void main() {
             };
 
             const int piglins = spawnMobs(nether::EntityType::Piglin, 0.6f, 4, 12.0f, 24.0f, false);
+            spawnMobs(nether::EntityType::MagmaCube, 1.1f, 2, 14.0f, 40.0f, false);
+            spawnMobs(nether::EntityType::ZombifiedPiglin, 0.6f, 4, 10.0f, 30.0f, false);
             // Hoglins live in the Crimson Forest only (more appear while you explore).
             const int hoglins = spawnMobs(nether::EntityType::Hoglin, 1.4f, 3, 10.0f, 60.0f, true);
             std::cout << "[Nether] spawned " << piglins << " Piglin(s), "
@@ -1292,6 +1295,17 @@ void main() {
                     if (lz == nether::Chunk::Size - 1) queueMesh({cx, cz + 1});
                     return true;
                 });
+        }
+        if (link != nullptr && link->standOnMagma && player.grounded()) { // MAGMA_DAMAGE
+            const nether::Vec3 at = player.position();
+            bool onMagma = false;
+            for (const float dx : {-0.29f, 0.29f})
+                for (const float dz : {-0.29f, 0.29f})
+                    onMagma = onMagma || blockAt(chunks,
+                        static_cast<int>(std::floor(at.x + dx)),
+                        static_cast<int>(std::floor(at.y - 0.1f)),
+                        static_cast<int>(std::floor(at.z + dz))) == nether::Block::MagmaBlock;
+            if (onMagma) link->standOnMagma();
         }
         if (sharedLavaTick) {   // NETHER_LAVA
             const auto lavaAtPoint = [&](float x, float y, float z) {
@@ -1452,6 +1466,7 @@ void main() {
             // --- explosion blocks end -----------------------------------------------
 
             entities.update(deltaTime, entityContext);
+            nether::alertZombifiedPiglins(entities); // ZOMBIFIED_PIGLIN
 
             // Play what the mobs queued: hurt, death, steps, grunts...
             for (std::size_t i = 0; i < entities.size(); ++i) {
@@ -1578,6 +1593,110 @@ void main() {
             }
         }
         previousAttackButton = breakButtonDown;
+
+        // --- zombified piglin spawner begin -------------------------------------
+        {
+            // Small groups keep appearing around the player, outside the Warped Forest.
+            static float timer = 5.0f;
+            timer -= deltaTime;
+            if (timer <= 0.0f) {
+                timer = 6.0f;
+                int near = 0;
+                for (std::size_t i = 0; i < entities.size(); ++i) {
+                    auto* mob = entities.at(i);
+                    if (mob == nullptr || !mob->isAlive()
+                        || mob->type() != nether::EntityType::ZombifiedPiglin) continue;
+                    const float dx = mob->position().x - feet.x;
+                    const float dz = mob->position().z - feet.z;
+                    if (dx * dx + dz * dz < 64.0f * 64.0f) ++near;
+                }
+                const auto random01 = [&]() {
+                    mobSpawnRandom = mobSpawnRandom * 1664525u + 1013904223u;
+                    return static_cast<float>(mobSpawnRandom >> 8) / 16777216.0f;
+                };
+                for (int attempt = 0; attempt < 24 && near < 6; ++attempt) {
+                    const float angle = random01() * 6.2831853f;
+                    const float radius = 24.0f + random01() * 24.0f;
+                    const int x = static_cast<int>(std::floor(feet.x + std::cos(angle) * radius));
+                    const int z = static_cast<int>(std::floor(feet.z + std::sin(angle) * radius));
+                    if (nether::World::biomeAt(x, z, Seed) == nether::Biome::WarpedForest) continue;
+                    const int floorY = nether::World::floorHeightAt(x, z, Seed);
+                    if (floorY <= nether::World::LavaSeaLevel) continue;
+                    for (int y = floorY + 3; y >= std::max(1, floorY - 3); --y) {
+                        if (!nether::isSolidBlock(blockAt(chunks, x, y - 1, z))
+                            || nether::isSolidBlock(blockAt(chunks, x, y, z))
+                            || nether::isSolidBlock(blockAt(chunks, x, y + 1, z))
+                            || nether::isLiquid(blockAt(chunks, x, y, z))) continue;
+                        auto mob = entityRegistry.create(
+                            nether::EntityType::ZombifiedPiglin,
+                            nether::Vec3{static_cast<float>(x) + 0.5f,
+                                         static_cast<float>(y) + 0.02f,
+                                         static_cast<float>(z) + 0.5f});
+                        if (mob) {
+                            entities.add(std::move(mob));
+                            ++near;
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+        // --- zombified piglin spawner end ---------------------------------------
+
+        // --- magma cube spawner begin -------------------------------------------
+        {
+            // Magma Cubes live in the Wastes and the Basalt Deltas.
+            static float timer = 8.0f;
+            timer -= deltaTime;
+            if (timer <= 0.0f) {
+                timer = 10.0f;
+                int near = 0;
+                for (std::size_t i = 0; i < entities.size(); ++i) {
+                    auto* mob = entities.at(i);
+                    if (mob == nullptr || !mob->isAlive()
+                        || mob->type() != nether::EntityType::MagmaCube) continue;
+                    const float dx = mob->position().x - feet.x;
+                    const float dz = mob->position().z - feet.z;
+                    if (dx * dx + dz * dz < 64.0f * 64.0f) ++near;
+                }
+                const auto random01 = [&]() {
+                    mobSpawnRandom = mobSpawnRandom * 1664525u + 1013904223u;
+                    return static_cast<float>(mobSpawnRandom >> 8) / 16777216.0f;
+                };
+                for (int attempt = 0; attempt < 24 && near < 4; ++attempt) {
+                    const float angle = random01() * 6.2831853f;
+                    const float radius = 20.0f + random01() * 24.0f;
+                    const int x = static_cast<int>(std::floor(feet.x + std::cos(angle) * radius));
+                    const int z = static_cast<int>(std::floor(feet.z + std::sin(angle) * radius));
+                    const nether::Biome biome = nether::World::biomeAt(x, z, Seed);
+                    if (biome != nether::Biome::NetherWastes
+                        && biome != nether::Biome::BasaltDeltas) continue;
+                    const int floorY = nether::World::floorHeightAt(x, z, Seed);
+                    if (floorY <= nether::World::LavaSeaLevel) continue;
+                    for (int y = floorY + 3; y >= std::max(1, floorY - 3); --y) {
+                        if (!nether::isSolidBlock(blockAt(chunks, x, y - 1, z))) continue;
+                        bool fits = true; // room for the biggest cube (2.1 blocks)
+                        for (int dx = -1; dx <= 1; ++dx)
+                            for (int dz = -1; dz <= 1; ++dz)
+                                for (int dy = 0; dy <= 2; ++dy)
+                                    fits = fits
+                                        && !nether::isSolidBlock(blockAt(chunks, x + dx, y + dy, z + dz));
+                        if (!fits) continue;
+                        auto mob = entityRegistry.create(
+                            nether::EntityType::MagmaCube,
+                            nether::Vec3{static_cast<float>(x) + 0.5f,
+                                         static_cast<float>(y) + 0.02f,
+                                         static_cast<float>(z) + 0.5f});
+                        if (mob) {
+                            entities.add(std::move(mob));
+                            ++near;
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+        // --- magma cube spawner end ---------------------------------------------
 
         // --- crimson hoglin spawner begin ---------------------------------------
         {

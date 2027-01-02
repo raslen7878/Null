@@ -47,6 +47,14 @@ inline const Entry* table(std::size_t& size) {
         {nether::Block::NetherWartBlock, Block::NetherWartBlock, CraftItem::None, 1},
         {nether::Block::WarpedNylium, Block::Netherrack, CraftItem::None, 1},
         {nether::Block::CrimsonNylium, Block::Netherrack, CraftItem::None, 1},
+        {nether::Block::MagmaBlock, Block::MagmaBlock, CraftItem::None, 1},
+        {nether::Block::CrimsonFungus, Block::CrimsonFungus, CraftItem::None, 1},
+        {nether::Block::WarpedFungus, Block::WarpedFungus, CraftItem::None, 1},
+        {nether::Block::CrimsonRoots, Block::CrimsonRoots, CraftItem::None, 1},
+        {nether::Block::WarpedRoots, Block::WarpedRoots, CraftItem::None, 1},
+        {nether::Block::NetherSprouts, Block::NetherSprouts, CraftItem::None, 1},
+        {nether::Block::TwistingVines, Block::TwistingVines, CraftItem::None, 1},
+        {nether::Block::TwistingVinesPlant, Block::TwistingVines, CraftItem::None, 1},
         // --- add your blocks above this line ---
     };
     size = sizeof(entries) / sizeof(entries[0]);

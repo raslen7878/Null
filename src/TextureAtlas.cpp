@@ -525,6 +525,47 @@ bool patchBlockAtlas(LoadedImage& atlas, const std::filesystem::path& directory)
             }
         }
     }
+    // NETHER_PLANTS: Nether block textures. A missing file only leaves that tile blank.
+    {
+        const std::pair<TextureTile, const char*> netherTiles[] = {
+            {TextureTile::SoulSoil, "soul_soil.png"},
+            {TextureTile::WarpedNyliumSide, "warped_nylium_side.png"},
+            {TextureTile::WarpedNylium, "warped_nylium.png"},
+            {TextureTile::WarpedWartBlock, "warped_wart_block.png"},
+            {TextureTile::Shroomlight, "shroomlight.png"},
+            {TextureTile::CrimsonNyliumSide, "crimson_nylium_side.png"},
+            {TextureTile::CrimsonNylium, "crimson_nylium.png"},
+            {TextureTile::NetherWartBlock, "nether_wart_block.png"},
+            {TextureTile::AncientDebrisTop, "ancient_debris_top.png"},
+            {TextureTile::AncientDebrisSide, "ancient_debris_side.png"},
+            {TextureTile::NetherBricks, "nether_bricks.png"},
+            {TextureTile::MagmaBlock, "magma.png"},
+            {TextureTile::CrimsonFungus, "crimson_fungus.png"},
+            {TextureTile::WarpedFungus, "warped_fungus.png"},
+            {TextureTile::CrimsonRoots, "crimson_roots.png"},
+            {TextureTile::WarpedRoots, "warped_roots.png"},
+            {TextureTile::NetherSprouts, "nether_sprouts.png"},
+            {TextureTile::TwistingVines, "twisting_vines.png"},
+            {TextureTile::TwistingVinesPlant, "twisting_vines_plant.png"}};
+        for (const auto& [tile, file] : netherTiles) {
+            std::filesystem::path path = directory / file;
+            if (!std::filesystem::exists(path)) // the Nether has its own copy
+                path = std::filesystem::path("nether/assets/textures/block") / file;
+            LoadedImage image;
+            if (!loadPngRgba(path.string(), image)) {
+                std::cerr << "Could not add Nether block texture '" << file << "'\n";
+                continue;
+            }
+            if (image.height > image.width) { // animated strip: keep the first frame
+                image.height = image.width;
+                image.rgba.resize(static_cast<std::size_t>(image.width) * image.width * 4);
+            }
+            if (!copyAtlasTile(atlas, image, static_cast<int>(tile),
+                               TextureAtlasLayout::BlockTileSize, TextureAtlasLayout::BlockPadding,
+                               TextureAtlasLayout::BlockColumns))
+                std::cerr << "Nether block texture does not fit the atlas: " << file << "\n";
+        }
+    }
     // CARTOGRAPHY_TABLE: a missing texture only leaves that tile blank.
     {
         constexpr const char* cartographyFiles[] = {

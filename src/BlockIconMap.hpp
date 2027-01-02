@@ -863,6 +863,13 @@ inline int blockIconUiTile(Block block) {
     case Block::OakPlanks: return 839;
     case Block::NetherWartBlock: return 829;
     case Block::AncientDebris: return 372;
+    case Block::MagmaBlock: return 803;
+    case Block::CrimsonFungus: return 551;
+    case Block::WarpedFungus: return 1130;
+    case Block::CrimsonRoots: return 555;
+    case Block::WarpedRoots: return 1134;
+    case Block::NetherSprouts: return 828;
+    case Block::TwistingVines: return 1126;
     default: return -1;
     }
 }

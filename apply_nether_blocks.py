@@ -50,12 +50,17 @@ if MARKER in load("src/Chunk.hpp"):
     sys.exit(0)
 
 # 1) Block ids: appended at the very end so saved worlds keep their ids.
-edit("src/Chunk.hpp", r"(WallTorchWest,)(\s*\};)",
-     lambda m: m.group(1) + f"\n    // {MARKER}\n    " + ",\n    ".join(NEW) + "," + m.group(2),
-     "enum Block")
+def add_blocks(m):
+    body = m.group(1).rstrip()
+    if not re.sub(r"//[^\n]*", "", body).rstrip().endswith(","):
+        body += ","
+    return body + f"\n    // {MARKER}\n    " + ",\n    ".join(NEW) + "," + m.group(2)
+
+
+edit("src/Chunk.hpp", r"(enum class Block\b[^{]*\{[\s\S]*?)(\n\};)", add_blocks, "enum Block")
 edit("src/Chunk.hpp",
-     r"static_cast<std::size_t>\(\s*Block::WallTorchWest\s*\)\s*\+\s*1",
-     lambda m: "static_cast<std::size_t>(Block::TwistingVines) + 1", "BlockCount")
+     r"(BlockCount\s*=\s*static_cast<std::size_t>\(\s*)Block::\w+",
+     lambda m: m.group(1) + "Block::TwistingVines", "BlockCount")
 
 # 2) Texture tiles 826..833 (after NetherBricks = 825).
 edit("src/Chunk.hpp", r"(enum class TextureTile\s*:\s*int\s*\{[\s\S]*?)(\s*\};)",

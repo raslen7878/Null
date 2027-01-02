@@ -3834,6 +3834,16 @@ int main() {
                     case nether::EntityType::Piglin:
                         experience = 5;
                         break;
+                    case nether::EntityType::ZombifiedPiglin:
+                        experience = 5;
+                        give(CraftItem::RottenFlesh, between(0, 1));
+                        give(CraftItem::GoldNugget, between(0, 1));
+                        give(CraftItem::GoldIngot, between(0, 39) == 0 ? 1 : 0);
+                        break;
+                    case nether::EntityType::MagmaCube:
+                        experience = 2;
+                        give(CraftItem::MagmaCream, between(0, 1));
+                        break;
                     case nether::EntityType::Hoglin:
                         experience = 5;
                         give(CraftItem::RawPorkchop, between(2, 4));
@@ -3878,6 +3888,14 @@ int main() {
                 nether::NetherLink netherLink; // REDSTONE_NETHER_LINK2
                 netherLink.hasEntry = true;
                 netherLink.saveDirectory = worldDirectory.string(); // NETHER_SAVE
+                netherLink.standOnMagma = [&]() { // MAGMA_DAMAGE
+                    static double nextMagmaHit = 0.0;
+                    if (glfwGetTime() < nextMagmaHit || statusEffects.fireImmune())
+                        return;
+                    nextMagmaHit = glfwGetTime() + 0.5;
+                    if (survival.damage(1.0f, inventory))
+                        soundManager.playGlobalSound(MobSound::PlayerHurt);
+                };
                 netherLink.entryX = player.position().x;
                 netherLink.entryY = player.position().y;
                 netherLink.entryZ = player.position().z;
@@ -4741,6 +4759,22 @@ int main() {
                         soundManager.playGlobalSound(MobSound::PlayerHurt, 0.55f);
                     }
                 }
+            }
+        }
+        { // MAGMA_DAMAGE: sneaking or fire resistance protects
+            static float magmaCooldown = 0.0f;
+            magmaCooldown = std::max(0.0f, magmaCooldown - deltaTime);
+            const Vec3 at = player.position();
+            Block below = Block::Air;
+            if (magmaCooldown <= 0.0f && player.isGrounded() && !player.isSneaking() &&
+                !statusEffects.fireImmune() &&
+                world.tryGetBlockAtWorld(static_cast<int>(std::floor(at.x)),
+                                         static_cast<int>(std::floor(at.y - 0.1f)),
+                                         static_cast<int>(std::floor(at.z)), below) &&
+                below == Block::MagmaBlock) {
+                magmaCooldown = 0.5f;
+                if (survival.damage(1.0f, inventory))
+                    soundManager.playGlobalSound(MobSound::PlayerHurt);
             }
         }
         if (player.inWater())

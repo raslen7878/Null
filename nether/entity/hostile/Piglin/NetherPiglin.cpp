@@ -194,7 +194,7 @@ void NetherPiglin::think(float rawDelta, const EntityContext& context) {
         alertPending = false;
         chase.alert(context.playerPosition);
     }
-    if (hostile || chaseActive) {
+    if (hostile || (chaseActive && keepsHunting())) {
         hunting = chase.update(
             context.solidAt, liquid, feetPosition, EyeHeight,
             context.playerPosition, context.playerEye, dt, direction, wantsJump);
@@ -280,7 +280,7 @@ void NetherPiglin::think(float rawDelta, const EntityContext& context) {
             if (inReach(context.playerPosition) && context.damagePlayer) {
                 const float length = std::max(0.001f, playerDistance);
                 context.damagePlayer(
-                    AttackDamage, Vec3{toPlayerX / length, 0.0f, toPlayerZ / length});
+                    attackDamage(), Vec3{toPlayerX / length, 0.0f, toPlayerZ / length});
             }
         }
     } else if (hunting && attackCooldown <= 0.0f && inReach(context.playerPosition)) {

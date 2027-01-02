@@ -282,6 +282,24 @@ bool BlockSoundPlayer::loadAll(const std::filesystem::path& netherAudioDirectory
         {EntityType::Piglin, MobSound::Hurt, "piglin", "hurt"},
         {EntityType::Piglin, MobSound::Death, "piglin", "death"},
         {EntityType::Piglin, MobSound::Step, "piglin", "step"},
+        {EntityType::ZombifiedPiglin, MobSound::Idle, "zombified_piglin", "zpig"},
+        {EntityType::ZombifiedPiglin, MobSound::Angry, "zombified_piglin", "zpigangry"},
+        {EntityType::ZombifiedPiglin, MobSound::Hurt, "zombified_piglin", "zpighurt"},
+        {EntityType::ZombifiedPiglin, MobSound::Death, "zombified_piglin", "zpigdeath"},
+        {EntityType::ZombifiedPiglin, MobSound::Step, "zombified_piglin", "step"},
+        {EntityType::ZombifiedPiglin, MobSound::Idle, "piglin", "idle"},
+        {EntityType::ZombifiedPiglin, MobSound::Angry, "piglin", "angry"},
+        {EntityType::ZombifiedPiglin, MobSound::Hurt, "piglin", "hurt"},
+        {EntityType::ZombifiedPiglin, MobSound::Death, "piglin", "death"},
+        {EntityType::ZombifiedPiglin, MobSound::Step, "piglin", "step"},
+        {EntityType::MagmaCube, MobSound::Step, "magma_cube", "jump"},
+        {EntityType::MagmaCube, MobSound::Idle, "magma_cube", "big"},
+        {EntityType::MagmaCube, MobSound::Hurt, "magma_cube", "small"},
+        {EntityType::MagmaCube, MobSound::Death, "magma_cube", "small"},
+        {EntityType::MagmaCube, MobSound::Step, "magmacube", "jump"},
+        {EntityType::MagmaCube, MobSound::Idle, "magmacube", "big"},
+        {EntityType::MagmaCube, MobSound::Hurt, "magmacube", "small"},
+        {EntityType::MagmaCube, MobSound::Death, "magmacube", "small"},
         {EntityType::Hoglin, MobSound::Idle, "hoglin", "idle"},
         {EntityType::Hoglin, MobSound::Angry, "hoglin", "angry"},
         {EntityType::Hoglin, MobSound::Attack, "hoglin", "attack"},
@@ -347,7 +365,8 @@ std::size_t BlockSoundPlayer::loadDirectory(SampleSet& target,
         if (!entry.is_regular_file(error)) continue;
         const std::string name = entry.path().filename().string();
         if (name.size() >= prefix.size() + 4 && name.compare(0, prefix.size(), prefix) == 0
-            && entry.path().extension() == ".ogg") {
+            && entry.path().extension() == ".ogg"
+            && (prefix != "zpig" || (name[4] >= '0' && name[4] <= '9'))) {
             files.push_back(entry.path());
         }
     }

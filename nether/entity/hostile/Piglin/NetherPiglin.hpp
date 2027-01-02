@@ -15,7 +15,7 @@ struct PiglinEvents {
     bool step{false};
 };
 
-class NetherPiglin final : public NetherEntity {
+class NetherPiglin : public NetherEntity {
 public:
     static constexpr float MaxHealth = 16.0f;
     static constexpr float AttackDamage = 5.0f;
@@ -40,6 +40,14 @@ public:
     PiglinPose pose() const;
     PiglinEvents takeEvents();
 
+protected:
+    // ZOMBIFIED_PIGLIN: what a subclass may change.
+    virtual bool keepsHunting() const { return true; }
+    virtual float attackDamage() const { return AttackDamage; }
+    float currentHealth{MaxHealth};
+    float angerTimer{0.0f};
+    bool alertPending{false};
+
 private:
     static constexpr float HurtDuration = 0.4f;
     static constexpr float AttackDuration = 0.45f;
@@ -52,15 +60,12 @@ private:
     ai::Chase chase;
 
     float heading{0.0f};
-    float currentHealth{MaxHealth};
     float lifeTime{0.0f};
     float hurtTimer{0.0f};
     float knockbackTimer{0.0f};
-    float angerTimer{0.0f};
     float attackCooldown{0.0f};
     float attackTimer{0.0f};
     bool hitPending{false};
-    bool alertPending{false};
     bool chaseActive{false};
     bool isDying{false};
     float deathTime{0.0f};

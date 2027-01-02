@@ -1298,6 +1298,14 @@ enum class Block : std::uint16_t {
     LyingOakLogZ,
     LyingBirchLogX,
     LyingBirchLogZ,
+    // NETHER_PLANTS
+    MagmaBlock,
+    CrimsonFungus,
+    WarpedFungus,
+    CrimsonRoots,
+    WarpedRoots,
+    NetherSprouts,
+    TwistingVines,
 };
 
 inline bool isWallTorch(Block block) { // WALL_TORCH
@@ -1407,7 +1415,7 @@ inline Block cauldronWithWater(int level) {
 }
 
 inline constexpr std::size_t BlockCount =
-    static_cast<std::size_t>(Block::LyingBirchLogZ) + 1; // RAILS   // CRAFTER   // BEE_NEST_HONEY   // HONEY_BLOCK   // COPPER_BULB   // TRIPWIRE //
+    static_cast<std::size_t>(Block::TwistingVines) + 1; // RAILS   // CRAFTER   // BEE_NEST_HONEY   // HONEY_BLOCK   // COPPER_BULB   // TRIPWIRE //
        // ENCHANTING
 enum class RailKind : unsigned char { Normal, Powered, Detector, Activator };
 inline bool isRailBlock(Block block) {
@@ -2426,7 +2434,16 @@ enum class TextureTile : int {
     NetherWartBlock,
     AncientDebrisTop,
     AncientDebrisSide,
-    NetherBricks
+    NetherBricks,
+    // NETHER_PLANTS
+    MagmaBlock,
+    CrimsonFungus,
+    WarpedFungus,
+    CrimsonRoots,
+    WarpedRoots,
+    NetherSprouts,
+    TwistingVines,
+    TwistingVinesPlant,
 };
 
 // TURTLE_EGGS: 12 block ids = (number of eggs 1-4) x (crack stage 0-2).
@@ -3107,6 +3124,8 @@ inline bool isLivingCoralPlant(Block block) {
 // SEA_FLOOR: simple block light (0 = none, 1 = brightest) that a block gives off.
 inline bool isCandleLit(Block block);
 inline float blockLightEmission(Block block) {
+    if (block == Block::MagmaBlock)
+        return 0.2f;
     if (isCandleLit(block))
         return 0.2f; // CANDLES: one lit candle emits light level 3.
     if (block == Block::SeaLantern)
@@ -3450,7 +3469,8 @@ inline bool isPlantBlock(Block block) {
            block == Block::ClosedEyeblossom || block == Block::OpenEyeblossom ||
            isCocoaBlock(block) || (block >= Block::CactusFlower && block <= Block::BrownMushroom) ||
            isCandleBlock(block) || block == Block::ShortDryGrass ||
-           block == Block::TallDryGrass || block == Block::TallDryGrassTop;
+           block == Block::TallDryGrass || block == Block::TallDryGrassTop
+           || (block >= Block::CrimsonFungus && block <= Block::TwistingVines);
 }
 
 inline bool isGlassPaneBlock(Block block) {
@@ -4230,6 +4250,10 @@ return block != Block::Air && !isBellBlock(block) && !isCauldron(block) && !isAn
                             vertices, worldX, y, worldZ,
                             block == Block::Fire && ((worldX + worldZ) & 1) != 0
                                 ? TextureTile::Fire2
+                                :
+                            block == Block::TwistingVines &&
+                                    blockAt(worldX, y + 1, worldZ) == Block::TwistingVines
+                                ? TextureTile::TwistingVinesPlant
                                 : cachedTexture(block, 0),
                             plantEmission +
                                 (block == Block::Fire

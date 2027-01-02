@@ -15,6 +15,8 @@ enum class EntityType {
     BlazeFireball,
     SpawnerBlaze,
     WitherSkeleton,
+    ZombifiedPiglin, // ZOMBIFIED_PIGLIN
+    MagmaCube, // MAGMA_CUBE
     Count
 };
 
