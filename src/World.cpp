@@ -1657,12 +1657,56 @@ constexpr std::uint64_t LeafSalt = 13;
 constexpr std::uint64_t SavannaOakSalt = 131; // SAVANNA_OAK
 constexpr std::uint64_t TaigaPineSalt = 132;
 
+// VANILLA_TREES: Minecraft tries a number of spots in every chunk (plains: 1 tree
+// in 1 chunk of 20; forest: 10 or 11; flower forest: 6 or 7).
+bool hasVanillaTrees(BiomeType biome) {
+    return biome == BiomeType::Plains || biome == BiomeType::Forest ||
+           biome == BiomeType::FlowerForest;
+}
+
+TreeKind vanillaTreeAt(std::uint64_t seed, int worldX, int worldZ, BiomeType biome) {
+    const std::uint64_t salt = fieldSeed(seed, 340);
+    const int chunkX = floorDiv(worldX, ChunkSize);
+    const int chunkZ = floorDiv(worldZ, ChunkSize);
+    int draw = 0;
+    const auto random = [&](int count) { // 0 .. count-1
+        return static_cast<int>(seededHash(salt, chunkX, draw++, chunkZ) %
+                                static_cast<std::uint32_t>(count));
+    };
+    const int extra = random(10) == 0 ? 1 : 0;
+    const int tries = biome == BiomeType::Forest         ? 10 + extra
+                      : biome == BiomeType::FlowerForest ? 6 + extra
+                                                         : (random(20) == 0 ? 1 : 0);
+    std::array<std::pair<int, int>, 11> earlier{};
+    for (int i = 0; i < tries; ++i) {
+        const int x = chunkX * ChunkSize + random(ChunkSize);
+        const int z = chunkZ * ChunkSize + random(ChunkSize);
+        const bool birch = biome != BiomeType::Plains && random(5) == 0;
+        bool blocked = false; // no trunks side by side
+        for (int j = 0; j < i; ++j) {
+            const auto& other = earlier[static_cast<std::size_t>(j)];
+            blocked = blocked || (std::abs(other.first - x) <= 1 && std::abs(other.second - z) <= 1);
+        }
+        earlier[static_cast<std::size_t>(i)] = {x, z};
+        if (x == worldX && z == worldZ && !blocked)
+            return birch ? TreeKind::Birch : TreeKind::Oak;
+    }
+    return TreeKind::None;
+}
+
 TreeKind treeKindAt(std::uint64_t seed, int worldX, int worldZ, const Column& column,
                     std::uint32_t generatorVersion) {
     if (std::abs(worldX - SpawnX) <= 3 && std::abs(worldZ - SpawnZ) <= 3)
         return TreeKind::None;
     if (column.height <= SeaY + 1)
         return TreeKind::None; // WATER_GEN
+
+    if (generatorVersion >= WorldSave::VanillaTreeGeneratorVersion &&
+        hasVanillaTrees(column.biome)) { // VANILLA_TREES
+        if (column.top != Block::Grass || nearSinkhole(seed, worldX, worldZ, 2.0f))
+            return TreeKind::None;
+        return vanillaTreeAt(seed, worldX, worldZ, column.biome);
+    }
 
     const float roll = coordinateRandom(seed, worldX, worldZ, TreeSalt);
     TreeKind kind = TreeKind::None;
@@ -1824,6 +1868,71 @@ void placeTrees(Chunk& chunk, std::uint64_t seed, const ColumnGrid& grid,
                 (kind == TreeKind::Birch || kind == TreeKind::TallBirch)) {
                 logBlock = Block::BirchLog; // birch in a mixed (oak) biome
                 leavesBlock = Block::BirchLeaves;
+            }
+
+            if (generatorVersion >= WorldSave::VanillaTreeGeneratorVersion &&
+                hasVanillaTrees(column.biome) && kind == TreeKind::Oak) {
+                logBlock = Block::Wood; // VANILLA_TREES
+                leavesBlock = Block::Leaves;
+            }
+
+            // FANCY_OAK: a tall trunk, a few rising branches and a leaf blob on each end.
+            // It stays within 5 blocks of the trunk (ColumnGrid::Margin).
+            if (generatorVersion >= WorldSave::FancyOakGeneratorVersion &&
+                hasVanillaTrees(column.biome) && kind == TreeKind::Oak &&
+                seededHash(fieldSeed(seed, 341), worldX, 0, worldZ) %
+                        (column.biome == BiomeType::Plains ? 3U : 10U) ==
+                    0U) {
+                int draw = 1;
+                const auto random = [&](int count) {
+                    return static_cast<int>(seededHash(fieldSeed(seed, 341), worldX, draw++,
+                                                       worldZ) %
+                                            static_cast<std::uint32_t>(count));
+                };
+                const int height = 7 + random(4); // 7 .. 10
+                if (surface + height + 3 >= ChunkHeight)
+                    continue;
+                const auto put = [&](int x, int y, int z, Block block) {
+                    const int localX = x - minX;
+                    const int localZ = z - minZ;
+                    if (!inside(localX, y, localZ))
+                        return;
+                    const Block here = chunk.get(localX, y, localZ);
+                    // Wood may replace leaves, leaves only fill air.
+                    if (here == Block::Air || (block == logBlock && here == leavesBlock))
+                        chunk.set(localX, y, localZ, block);
+                };
+                const auto blob = [&](int x, int y, int z) {
+                    constexpr int radius[4] = {1, 2, 2, 1};
+                    for (int layer = 0; layer < 4; ++layer) {
+                        const int r = radius[layer];
+                        for (int dz = -r; dz <= r; ++dz)
+                            for (int dx = -r; dx <= r; ++dx)
+                                if (r == 1 || dx * dx + dz * dz <= 5) // round corners
+                                    put(x + dx, y + layer - 1, z + dz, leavesBlock);
+                    }
+                };
+                for (int dy = 1; dy <= height; ++dy)
+                    put(worldX, surface + dy, worldZ, logBlock);
+                blob(worldX, surface + height, worldZ);
+                constexpr int dirs[8][2] = {{1, 0}, {1, 1},  {0, 1},  {-1, 1},
+                                            {-1, 0}, {-1, -1}, {0, -1}, {1, -1}};
+                const int branches = 3 + random(3);
+                const int first = random(8);
+                for (int i = 0; i < branches; ++i) {
+                    const int* dir = dirs[(first + i * 3) % 8]; // spread around the trunk
+                    const int length = 2 + random(2);
+                    const int from = height / 2 + random(height / 3 + 1);
+                    int x = worldX, y = surface + from, z = worldZ;
+                    for (int step = 1; step <= length; ++step) {
+                        x += dir[0];
+                        z += dir[1];
+                        y += step % 2; // rises every other block
+                        put(x, y, z, logBlock);
+                    }
+                    blob(x, y, z);
+                }
+                continue;
             }
 
             if (kind == TreeKind::Dead) {
