@@ -2,6 +2,7 @@
 
 #include "EnchantingTable.hpp"
 #include "Tools.hpp"
+#include "MapSystem.hpp" // BURIED_TREASURE
 #include "World.hpp"
 
 #include <algorithm>
@@ -345,6 +346,27 @@ void StructureLoot::fill(const World& world, ChestManager& chests, int x, int y,
         std::shuffle(slots.begin(), slots.end(), random);
         for (std::size_t i = 0; i < items.size() && i < slots.size(); ++i)
             chest.slots[slots[i]] = items[i];
+        // BURIED_TREASURE: a shipwreck map chest also holds a map to the nearest treasure
+        int treasureX = 0;
+        int treasureY = 0;
+        int treasureZ = 0;
+        if (table == "shipwreck_map" &&
+            world.findNearestStructure("buried_treasure", x, z, 0, 2048, {}, treasureX, treasureY,
+                                       treasureZ)) {
+            // one zoom step: 256 x 256 blocks
+            const int map = MapSystem::zoomOutMap(MapSystem::createMap(treasureX, treasureZ));
+            if (map > 0) {
+                MapSystem::setTreasureMark(map, treasureX, treasureZ);
+                for (ItemStack& slot : chest.slots) {
+                    if (!slot.empty())
+                        continue;
+                    slot.craftItem = CraftItem::FilledMap;
+                    slot.count = 1;
+                    slot.durability = map;
+                    break;
+                }
+            }
+        }
         for (const std::string& name : unknown)
             std::cerr << "Loot " << table << ": the game has no '" << name << "'\n";
     }

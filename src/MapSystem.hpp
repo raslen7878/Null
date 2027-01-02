@@ -12,6 +12,9 @@ namespace MapSystem {
 bool initialize(const std::filesystem::path& worldDirectory);
 void shutdown(); // saves every changed map and frees the OpenGL objects
 
+// BURIED_TREASURE: draws a red X at this block on the map (kept with the world).
+void setTreasureMark(int mapId, int blockX, int blockZ);
+
 // Creates a new map centred on the grid cell that contains (blockX, blockZ). Returns its id
 // (> 0), or 0 when the file could not be written.
 int createMap(int blockX, int blockZ);

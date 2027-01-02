@@ -434,6 +434,12 @@ int storeNewMap(MapData map) {
 
 } // namespace
 
+// BURIED_TREASURE: maps/mark_<id>.txt holds the block of the X.
+void setTreasureMark(int mapId, int blockX, int blockZ) {
+    std::ofstream(mapsDirectory / ("mark_" + std::to_string(mapId) + ".txt"), std::ios::trunc)
+        << blockX << ' ' << blockZ << '\n';
+}
+
 int createMap(int blockX, int blockZ) {
     if (mapsDirectory.empty())
         return 0;
@@ -618,8 +624,38 @@ void draw(int framebufferWidth, int framebufferHeight, int mapId, float playerX,
 
     // the player: a small arrow that points where the player looks
     const float blocksPerPixel = static_cast<float>(1 << map->scale);
-    const float column = (playerX - static_cast<float>(map->centerX)) / blocksPerPixel + HalfSize;
-    const float row = (playerZ - static_cast<float>(map->centerZ)) / blocksPerPixel + HalfSize;
+    float column = (playerX - static_cast<float>(map->centerX)) / blocksPerPixel + HalfSize;
+    float row = (playerZ - static_cast<float>(map->centerZ)) / blocksPerPixel + HalfSize;
+    // BURIED_TREASURE: the red X. Off the map, the arrow stays on the edge to show the way.
+    static std::unordered_map<std::string, std::pair<bool, std::pair<int, int>>> marks;
+    const std::string markFile =
+        (mapsDirectory / ("mark_" + std::to_string(mapId) + ".txt")).string();
+    auto found = marks.find(markFile);
+    if (found == marks.end()) {
+        std::pair<int, int> at{0, 0};
+        std::ifstream in(markFile);
+        const bool has = static_cast<bool>(in >> at.first >> at.second);
+        found = marks.emplace(markFile, std::make_pair(has, at)).first;
+    }
+    if (found->second.first) {
+        const float unit = static_cast<float>(scale);
+        const float markX =
+            x + ((static_cast<float>(found->second.second.first - map->centerX)) / blocksPerPixel +
+                 HalfSize) * unit;
+        const float markY =
+            y + ((static_cast<float>(found->second.second.second - map->centerZ)) / blocksPerPixel +
+                 HalfSize) * unit;
+        for (float side : {-1.0f, 1.0f}) {
+            const float a = 4.0f * unit;
+            const float t = 1.5f * unit;
+            drawSolidTriangle(markX - a, markY - side * a, markX - a + t, markY - side * a,
+                              markX + a, markY + side * a, 0.85f, 0.05f, 0.05f);
+            drawSolidTriangle(markX - a, markY - side * a, markX + a, markY + side * a,
+                              markX + a - t, markY + side * a, 0.85f, 0.05f, 0.05f);
+        }
+        column = std::clamp(column, 3.0f, static_cast<float>(MapSize) - 4.0f);
+        row = std::clamp(row, 3.0f, static_cast<float>(MapSize) - 4.0f);
+    }
     if (column >= 0.0f && column < MapSize && row >= 0.0f && row < MapSize) {
         float dx = forwardX;
         float dz = forwardZ;

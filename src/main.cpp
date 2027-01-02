@@ -1826,6 +1826,8 @@ int main() {
     std::vector<std::pair<int, int>> structureVillageVisited;
     bool templeKeyWasDown = false; // DESERT_TEMPLE
     std::vector<std::pair<int, int>> templeVisited;
+    bool treasureKeyWasDown = false; // BURIED_TREASURE
+    std::vector<std::pair<int, int>> treasureVisited;
     bool swampHutKeyWasDown = false; // SWAMP_HUT
     std::vector<std::pair<int, int>> swampHutVisited;
     std::array<bool, 3> structureMoreKeyWasDown{};
@@ -3258,6 +3260,8 @@ int main() {
                  "igloo", 10},
                 {GLFW_KEY_F1, &templeKeyWasDown, &templeVisited, "desert_temple",
                  "desert temple", 16}, // DESERT_TEMPLE: Shift+F1
+                {GLFW_KEY_X, &treasureKeyWasDown, &treasureVisited, "buried_treasure",
+                 "buried treasure", 2}, // BURIED_TREASURE: Shift+X
                 {GLFW_KEY_F8, &swampHutKeyWasDown, &swampHutVisited, "swamp_hut",
                  "swamp hut", 10}, // SWAMP_HUT: Shift+F8
                 {GLFW_KEY_F9, &structureMoreKeyWasDown[1], &structureMoreVisited[1], "shipwreck",
