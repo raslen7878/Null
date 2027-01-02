@@ -7552,6 +7552,79 @@ Block flowerFor(BiomeType biome, float noise) {
 constexpr std::uint64_t DeadBushSalt = 91;
 constexpr std::uint64_t FernSizeSalt = 93;
 
+// VANILLA_FLOWERS: rare, crowded patches, from Minecraft's flower_plains,
+// flower_default and forest_flowers placed features.
+void placeVanillaFlowers(Chunk& chunk, std::uint64_t seed, const ColumnGrid& grid) {
+    const std::uint64_t salt = fieldSeed(seed, 330);
+    for (int cz = chunk.z - 1; cz <= chunk.z + 1; ++cz) {
+        for (int cx = chunk.x - 1; cx <= chunk.x + 1; ++cx) {
+            int draw = 0;
+            const auto random = [&](int count) { // 0 .. count-1
+                return static_cast<int>(seededHash(salt, cx, draw++, cz) %
+                                        static_cast<std::uint32_t>(count));
+            };
+            // One patch: `tries` spots around a random origin, denser in the middle.
+            const auto patch = [&](BiomeType biome, int tries, int spread, auto&& flowerAt) {
+                const int originX = cx * ChunkSize + random(ChunkSize);
+                const int originZ = cz * ChunkSize + random(ChunkSize);
+                for (int i = 0; i < tries; ++i) {
+                    const int worldX = originX + random(spread + 1) - random(spread + 1);
+                    const int worldZ = originZ + random(spread + 1) - random(spread + 1);
+                    const Block flower = flowerAt(worldX, worldZ);
+                    const int x = worldX - chunk.x * ChunkSize;
+                    const int z = worldZ - chunk.z * ChunkSize;
+                    if (x < 0 || x >= ChunkSize || z < 0 || z >= ChunkSize)
+                        continue;
+                    const Column& column = grid.at(x, z);
+                    const int y = column.height + 1;
+                    if (column.biome != biome || y + 1 >= ChunkHeight ||
+                        chunk.get(x, column.height, z) != Block::Grass)
+                        continue;
+                    const Block here = chunk.get(x, y, z);
+                    if (here != Block::Air && here != Block::ShortGrass)
+                        continue;
+                    if (!isTallFlower(flower)) {
+                        chunk.set(x, y, z, flower);
+                    } else if (chunk.get(x, y + 1, z) == Block::Air) {
+                        chunk.set(x, y, z, flower);
+                        chunk.set(x, y + 1, z,
+                                  static_cast<Block>(static_cast<unsigned char>(flower) + 1U));
+                    }
+                }
+            };
+
+            // Plains: 4 or 15 chances of 1/32 each.
+            const float density = perlin2(salt, cx * 16 / 200.0f, cz * 16 / 200.0f);
+            const int chances = density < -0.4f ? 4 : 15;
+            for (int i = 0; i < chances; ++i) {
+                if (random(32) != 0)
+                    continue;
+                patch(BiomeType::Plains, 64, 6, [&](int x, int z) {
+                    static constexpr Block Tulips[4] = {Block::OrangeTulip, Block::RedTulip,
+                                                        Block::PinkTulip, Block::WhiteTulip};
+                    static constexpr Block Common[4] = {Block::Poppy, Block::AzureBluet,
+                                                        Block::OxeyeDaisy, Block::Cornflower};
+                    const int pick = random(12);
+                    if (perlin2(salt + 1, x / 200.0f, z / 200.0f) < -0.4f)
+                        return Tulips[pick % 4];
+                    return pick < 4 ? Common[pick] : Block::Dandelion;
+                });
+            }
+            // Forest: poppies and dandelions.
+            if (random(32) == 0)
+                patch(BiomeType::Forest, 64, 7, [&](int, int) {
+                    return random(3) == 0 ? Block::Dandelion : Block::Poppy;
+                });
+            // Forest: a rare bed of one tall flower.
+            if (random(35) == 0) {
+                static constexpr Block Tall[3] = {Block::Lilac, Block::RoseBush, Block::Peony};
+                const Block kind = Tall[random(3)];
+                patch(BiomeType::Forest, 96, 7, [&](int, int) { return kind; });
+            }
+        }
+    }
+}
+
 // Runs after caves and sinkholes, so a plant only ever stands on a block that
 // really exists and in a cell that is really empty.
 void placePlants(Chunk& chunk, std::uint64_t seed, const ColumnGrid& grid,
@@ -7643,7 +7716,10 @@ void placePlants(Chunk& chunk, std::uint64_t seed, const ColumnGrid& grid,
                 sunflowerField ? 0.00f : 0.10f, sunflowerField ? 0.35f : 0.45f,
                 perlin2(fieldSeed(seed, FlowerPatchSalt), worldX / 13.0f, worldZ / 13.0f));
             const float flowerRoll = coordinateRandom(seed, worldX, worldZ, FlowerRollSalt);
-            if (density.flowers > 0.0f && flowerRoll < density.flowers * flowerPatch * 6.0f) {
+            const bool patches = // VANILLA_FLOWERS: placed by placeVanillaFlowers
+                generatorVersion >= WorldSave::VanillaFlowerGeneratorVersion &&
+                (column.biome == BiomeType::Plains || column.biome == BiomeType::Forest);
+            if (!patches && density.flowers > 0.0f && flowerRoll < density.flowers * flowerPatch * 6.0f) {
                 const float kind =
                     perlin2(fieldSeed(seed, FlowerKindSalt), worldX / 17.0f, worldZ / 17.0f);
                 if (expanded) {
@@ -9243,6 +9319,8 @@ void World::generateChunkData(Chunk& chunk, std::uint64_t seed, std::uint32_t ge
         {
             profile::Timer timer(profile::Plants);
             placePlants(chunk, seed, grid, generatorVersion);
+            if (generatorVersion >= WorldSave::VanillaFlowerGeneratorVersion)
+                placeVanillaFlowers(chunk, seed, grid);
         }
         {
             profile::Timer timer(profile::Plants);
