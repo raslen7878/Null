@@ -190,7 +190,7 @@ bool Inventory::isValidBlock(Block type) {
     if (type == Block::AncientDebris)
         return true;
 
-    if (type >= Block::MagmaBlock && type <= Block::TwistingVines)
+    if ((type >= Block::MagmaBlock && type <= Block::TwistingVines) || isLadderBlock(type))
         return true;
     if (type == Block::NetherBricks)
         return true;
@@ -1340,6 +1340,8 @@ const char* blockDisplayName(Block block) {
         return "Warped Roots";
     case Block::NetherSprouts:
         return "Nether Sprouts";
+    case Block::LadderNorth: // LADDER
+        return "Ladder";
     case Block::TwistingVines:
         return "Twisting Vines";
     case Block::NetherBricks:

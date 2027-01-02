@@ -1306,8 +1306,15 @@ enum class Block : std::uint16_t {
     WarpedRoots,
     NetherSprouts,
     TwistingVines,
+    LadderNorth, // LADDER
+    LadderEast,
+    LadderSouth,
+    LadderWest,
 };
 
+inline bool isLadderBlock(Block block) {
+    return block >= Block::LadderNorth && block <= Block::LadderWest;
+}
 inline bool isWallTorch(Block block) { // WALL_TORCH
     return block >= Block::WallTorchNorth && block <= Block::WallTorchWest;
 }
@@ -2444,6 +2451,7 @@ enum class TextureTile : int {
     NetherSprouts,
     TwistingVines,
     TwistingVinesPlant,
+    Ladder, // LADDER
 };
 
 // TURTLE_EGGS: 12 block ids = (number of eggs 1-4) x (crack stage 0-2).
@@ -3447,7 +3455,7 @@ inline bool isBambooBlock(Block block) {
 
 inline bool isCandleBlock(Block block);
 inline bool isPlantBlock(Block block) {
-    return isWallTorch(block) || isRailBlock(block) // RAILS: thin track surface, passable to players
+    return isLadderBlock(block) || isWallTorch(block) || isRailBlock(block) // RAILS: thin track surface, passable to players
            || isBambooBlock(block) || redstone::isRedstoneDust(block) ||
            redstone::isRedstoneLever(block) || redstone::isRepeater(block) ||
            redstone::isRedstoneTorch(block) || redstone::isComparator(block) ||
@@ -4170,6 +4178,10 @@ return block != Block::Air && !isBellBlock(block) && !isCauldron(block) && !isAn
                         }
                         if (redstone::isComparator(block)) {
                             addRedstoneComparator(vertices, worldX, y, worldZ, block);
+                            continue;
+                        }
+                        if (isLadderBlock(block)) { // LADDER
+                            addLadder(vertices, worldX, y, worldZ, block);
                             continue;
                         }
                         if (redstone::isRedstoneTorch(block) || isWallTorch(block)) {
@@ -5079,6 +5091,8 @@ return block != Block::Air && !isBellBlock(block) && !isCauldron(block) && !isAn
                                     Block state);
     static void addRedstoneComparator(std::vector<float>& vertices, int worldX, int y, int worldZ,
                                       Block state);
+    static void addLadder(std::vector<float>& vertices, int worldX, int y, int worldZ,
+                          Block block); // LADDER
     static void addRedstoneTorch(std::vector<float>& vertices, int worldX, int y, int worldZ,
                                  Block state);
     static void addRedstoneButton(std::vector<float>& vertices, int worldX, int y, int worldZ,

@@ -490,6 +490,8 @@ bool isTallPlantTop(Block block) {
 // Blocks that survive breaking as a placeable item.  The upper half of tall
 // flowers and every berry stage deliberately become the same base item.
 Block plantDrop(Block block) {
+    if (isLadderBlock(block)) // LADDER
+        return Block::LadderNorth;
     if (isWallTorch(block)) // WALL_TORCH
         return Block::Torch;
     switch (block) {
@@ -1861,7 +1863,7 @@ static bool breakTargetedBlockOnly(World& world, DroppedItems& droppedItems, Blo
     dropPointedDripstone(droppedItems); // DRIPSTONE_ITEM
     Block over = Block::Air; // WALL_TORCH: it hangs on a wall, not on the block below
     if (!world.tryGetBlockAtWorld(hit.block.x, hit.block.y + 1, hit.block.z, over) ||
-        !isWallTorch(over))
+        (!isWallTorch(over) && !isLadderBlock(over)))
         clearPlantCell(world, hit.block.x, hit.block.y + 1, hit.block.z);
     clearSnowLayer(world, hit.block.x, hit.block.y + 1, hit.block.z);
     dropUnsupportedSigns(world, droppedItems, hit.block.x, hit.block.y, hit.block.z); // WOOD_SIGNS
@@ -2054,7 +2056,8 @@ bool placeSelectedBlock(World& world, Inventory& inventory, const BlockRayHit& h
     }
     // Plants can be built over: clicking one places the block in its own cell.
     BlockPosition placeAt = hit.placement;
-    if ((isPlantBlock(hit.blockType) && !isPointedDripstone(hit.blockType)) // DRIPSTONE_ITEM
+    if ((isPlantBlock(hit.blockType) && !isPointedDripstone(hit.blockType) &&
+         !isLadderBlock(hit.blockType)) // DRIPSTONE_ITEM / LADDER
         || hit.blockType == Block::SnowLayer) {
         placeAt = hit.block;
     }
@@ -2067,6 +2070,28 @@ bool placeSelectedBlock(World& world, Inventory& inventory, const BlockRayHit& h
          destination != Block::SnowLayer && !isAnyWater(destination) &&
          !isAnyLava(destination))) { // WATER_GEN / LAVA
         return false;
+    }
+    if (isLadderBlock(destination)) // LADDER
+        return false;
+    if (isLadderBlock(placementBlock)) { // only on the side of a solid block
+        int sx = 0, sz = 0;
+        if (hit.face == BlockFace::Left) {
+            placementBlock = Block::LadderWest;
+            sx = 1;
+        } else if (hit.face == BlockFace::Right) {
+            placementBlock = Block::LadderEast;
+            sx = -1;
+        } else if (hit.face == BlockFace::Back) {
+            placementBlock = Block::LadderNorth;
+            sz = 1;
+        } else if (hit.face == BlockFace::Front) {
+            placementBlock = Block::LadderSouth;
+            sz = -1;
+        } else {
+            return false;
+        }
+        if (!world.isSolidAtBlock(placeAt.x + sx, placeAt.y, placeAt.z + sz))
+            return false;
     }
     if (placementBlock == Block::Torch && hit.face != BlockFace::Top &&
         hit.face != BlockFace::Bottom) { // WALL_TORCH
@@ -3865,6 +3890,21 @@ bool breakTargetedBlock(World& world, DroppedItems& droppedItems, BlockBreakPart
                                                        {-1, 0, Block::WallTorchEast},
                                                        {0, -1, Block::WallTorchSouth},
                                                        {1, 0, Block::WallTorchWest}};
+    const struct { int x, z; Block ladder; } ladders[4] = {{0, -1, Block::LadderNorth},
+                                                          {1, 0, Block::LadderEast},
+                                                          {0, 1, Block::LadderSouth},
+                                                          {-1, 0, Block::LadderWest}};
+    for (const auto& side : ladders) { // LADDER
+        const int x = hit.block.x + side.x;
+        const int z = hit.block.z + side.z;
+        Block block = Block::Air;
+        if (!world.tryGetBlockAtWorld(x, hit.block.y, z, block) || block != side.ladder)
+            continue;
+        if (droppedItems.spawn(Block::LadderNorth, {static_cast<float>(x) + 0.5f,
+                                                    static_cast<float>(hit.block.y) + 0.5f,
+                                                    static_cast<float>(z) + 0.5f}))
+            world.setBlockAtWorld(x, hit.block.y, z, Block::Air);
+    }
     for (const auto& side : sides) {
         const int x = hit.block.x + side.x;
         const int z = hit.block.z + side.z;

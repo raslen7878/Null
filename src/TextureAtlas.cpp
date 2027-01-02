@@ -546,7 +546,8 @@ bool patchBlockAtlas(LoadedImage& atlas, const std::filesystem::path& directory)
             {TextureTile::WarpedRoots, "warped_roots.png"},
             {TextureTile::NetherSprouts, "nether_sprouts.png"},
             {TextureTile::TwistingVines, "twisting_vines.png"},
-            {TextureTile::TwistingVinesPlant, "twisting_vines_plant.png"}};
+            {TextureTile::TwistingVinesPlant, "twisting_vines_plant.png"},
+            {TextureTile::Ladder, "ladder.png"}};
         for (const auto& [tile, file] : netherTiles) {
             std::filesystem::path path = directory / file;
             if (!std::filesystem::exists(path)) // the Nether has its own copy

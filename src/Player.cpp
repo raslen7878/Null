@@ -555,6 +555,24 @@ void Player::update(GLFWwindow* window, World& world, Camera& camera, float delt
         movementVelocity.y = std::max(movementVelocity.y, -1.0f);
         fallDistance = 0.0f;
     }
+    { // LADDER: pushing or jumping climbs, sneaking holds, otherwise a slow slide
+        Block here = Block::Air;
+        if (!inFluid &&
+            world.tryGetBlockAtWorld(static_cast<int>(std::floor(feetPosition.x)),
+                                     static_cast<int>(std::floor(feetPosition.y)),
+                                     static_cast<int>(std::floor(feetPosition.z)), here) &&
+            isLadderBlock(here)) {
+            fallDistance = 0.0f;
+            if (spaceDown || blockedX || blockedZ) {
+                movementVelocity.y = 2.35f;
+                grounded = false;
+            } else if (sneakingFlag) {
+                movementVelocity.y = 0.0f;
+            } else {
+                movementVelocity.y = std::max(movementVelocity.y, -3.0f);
+            }
+        }
+    }
     const float verticalMove = movementVelocity.y * dt;
     if (!grounded && verticalMove < 0.0f) {
         fallDistance += -verticalMove;

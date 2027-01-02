@@ -369,6 +369,7 @@ enum class CraftRecipeId : std::size_t {
     ArmorStand,      // ARMOR_STAND
     Lead,            // LEADS
     ItemFrame,       // ITEM_FRAME
+    Ladder,          // LADDER
     Count
 };
 

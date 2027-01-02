@@ -61,6 +61,8 @@ class VillageMapper(cs.Mapper):
             entry = color + "Bed" + half + cs.camel(props.get("facing", "north"))
             if self.game.has(entry):
                 return "Block::" + entry
+        if name == "ladder" and self.game.has("LadderNorth"):  # LADDER
+            return "Block::Ladder" + cs.camel(facing)
         if name in CROPS:
             prefix, top = CROPS[name]
             stage = prefix + str(min(top, int(props.get("age", "0"))))

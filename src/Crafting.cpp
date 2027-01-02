@@ -2568,7 +2568,10 @@ constexpr std::array<CraftRecipe, static_cast<std::size_t>(CraftRecipeId::Count)
      // ITEM_FRAME: 8 sticks around leather
      {CraftRecipeId::ItemFrame, "Item Frame",
       {Block::Air, CraftItem::Stick, 8}, {Block::Air, CraftItem::Leather, 1},
-      CraftItem::ItemFrame, ToolType::None, 1}}};
+      CraftItem::ItemFrame, ToolType::None, 1},
+     // LADDER: 7 sticks in an H
+     {CraftRecipeId::Ladder, "Ladder", {Block::Air, CraftItem::Stick, 7}, {},
+      CraftItem::None, ToolType::None, 3, ArmorType::None, {}, Block::LadderNorth}}};
 
 #undef CONCRETE_POWDER_RECIPE
 #undef TERRACOTTA_DYE_RECIPE
@@ -4326,7 +4329,10 @@ constexpr std::array<CraftPattern, static_cast<std::size_t>(CraftRecipeId::Count
       {RecipeIngredient{Block::Air, CraftItem::String, 1}, RecipeIngredient{Block::Air, CraftItem::String, 1}, RecipeIngredient{}, RecipeIngredient{Block::Air, CraftItem::String, 1}, RecipeIngredient{Block::Air, CraftItem::SlimeBall, 1}, RecipeIngredient{}, RecipeIngredient{}, RecipeIngredient{}, RecipeIngredient{Block::Air, CraftItem::String, 1}}},
      // Item Frame (ITEM_FRAME)
      {3, 3, false, true,
-      {RecipeIngredient{Block::Air, CraftItem::Stick, 1}, RecipeIngredient{Block::Air, CraftItem::Stick, 1}, RecipeIngredient{Block::Air, CraftItem::Stick, 1}, RecipeIngredient{Block::Air, CraftItem::Stick, 1}, RecipeIngredient{Block::Air, CraftItem::Leather, 1}, RecipeIngredient{Block::Air, CraftItem::Stick, 1}, RecipeIngredient{Block::Air, CraftItem::Stick, 1}, RecipeIngredient{Block::Air, CraftItem::Stick, 1}, RecipeIngredient{Block::Air, CraftItem::Stick, 1}}}}};
+      {RecipeIngredient{Block::Air, CraftItem::Stick, 1}, RecipeIngredient{Block::Air, CraftItem::Stick, 1}, RecipeIngredient{Block::Air, CraftItem::Stick, 1}, RecipeIngredient{Block::Air, CraftItem::Stick, 1}, RecipeIngredient{Block::Air, CraftItem::Leather, 1}, RecipeIngredient{Block::Air, CraftItem::Stick, 1}, RecipeIngredient{Block::Air, CraftItem::Stick, 1}, RecipeIngredient{Block::Air, CraftItem::Stick, 1}, RecipeIngredient{Block::Air, CraftItem::Stick, 1}}},
+     // Ladder (LADDER)
+     {3, 3, false, true,
+      {RecipeIngredient{Block::Air, CraftItem::Stick, 1}, RecipeIngredient{}, RecipeIngredient{Block::Air, CraftItem::Stick, 1}, RecipeIngredient{Block::Air, CraftItem::Stick, 1}, RecipeIngredient{Block::Air, CraftItem::Stick, 1}, RecipeIngredient{Block::Air, CraftItem::Stick, 1}, RecipeIngredient{Block::Air, CraftItem::Stick, 1}, RecipeIngredient{}, RecipeIngredient{Block::Air, CraftItem::Stick, 1}}}}};
 
 #undef REDSTONE_BUTTON_PATTERN
 #undef REDSTONE_PLATE_PATTERN

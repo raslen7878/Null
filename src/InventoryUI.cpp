@@ -1046,7 +1046,7 @@ void InventoryUI::addBlockIcon(float x, float y, float size, Block block) {
                 icon.u1, icon.vBottom);
         return;
     }
-    if (isRailBlock(block)) { // RAILS: thin texture icon (RAIL_ICON_FIX: block atlas), not an
+    if (isRailBlock(block) || isLadderBlock(block)) { // RAILS: thin texture icon (RAIL_ICON_FIX: block atlas), not an
                               // isometric cube
         const AtlasUvRect icon = TextureAtlasLayout::blockTileUv(
             static_cast<int>(Chunk::textureForBlock(block, static_cast<int>(BlockFace::Top))));

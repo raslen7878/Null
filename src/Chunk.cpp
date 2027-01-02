@@ -1431,6 +1431,8 @@ if (isStainedGlassBlock(block)) {
         return TextureTile::WarpedRoots;
     if (block == Block::NetherSprouts)
         return TextureTile::NetherSprouts;
+    if (isLadderBlock(block))
+        return TextureTile::Ladder;
     if (block == Block::TwistingVines)
         return TextureTile::TwistingVines;
     if (block == Block::NetherWartBlock)
@@ -1973,6 +1975,26 @@ void Chunk::addRedstoneComparator(std::vector<float>& vertices, int worldX, int 
     addRepeaterTorch(vertices, worldX, y, worldZ, x, z, mode);
     repeaterLocalToWorld(facing, 0.75f, 0.75f, x, z);
     addRepeaterTorch(vertices, worldX, y, worldZ, x, z, mode);
+}
+
+// LADDER: a thin sheet near the wall
+void Chunk::addLadder(std::vector<float>& vertices, int worldX, int y, int worldZ, Block block) {
+    constexpr float Near = 0.02f, Far = 0.08f;
+    float x0 = 0.0f, x1 = 1.0f, z0 = 0.0f, z1 = 1.0f;
+    if (block == Block::LadderNorth) {
+        z0 = 1.0f - Far;
+        z1 = 1.0f - Near;
+    } else if (block == Block::LadderSouth) {
+        z0 = Near;
+        z1 = Far;
+    } else if (block == Block::LadderEast) {
+        x0 = Near;
+        x1 = Far;
+    } else {
+        x0 = 1.0f - Far;
+        x1 = 1.0f - Near;
+    }
+    addTextureBox(vertices, worldX, y, worldZ, x0, 0.0f, z0, x1, 1.0f, z1, TextureTile::Ladder, 1.0f);
 }
 
 void Chunk::addRedstoneTorch(std::vector<float>& vertices, int worldX, int y, int worldZ,
