@@ -328,6 +328,15 @@ enum class MobSound : std::uint16_t {
     BatHurt,
     BatDeath,
     BatTakeoff,
+    TraderIdle, // WANDERING_TRADER
+    TraderHurt,
+    TraderDeath,
+    TraderYes,
+    TraderNo,
+    TraderAppeared,
+    TraderDisappeared,
+    TraderDrinkMilk,
+    TraderDrinkPotion,
     ArmorStandHit, // ARMOR_STAND
     ArmorStandBreak,
     Count

@@ -64,6 +64,7 @@ enum class MobType {
     Vex,     // RAID
     Bat,     // BAT
     ArmorStand, // ARMOR_STAND
+    WanderingTrader,
     Unknown
 };
 
@@ -131,6 +132,12 @@ class Entity {
     float hurtTimer{0.0f};
     float deathTimer{0.0f};
     bool grounded{false};
+    // LEADS: see Leads.hpp
+    bool leashed{false};
+    bool leashTied{false};
+    const Entity* leashHolder{nullptr};
+    Vec3 leashAnchor{0.0f, 0.0f, 0.0f};
+    Vec3 leashEnd{0.0f, 0.0f, 0.0f};
     bool collidedHorizontally{false};
     bool dying{false};
     bool dead{false};

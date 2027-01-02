@@ -385,7 +385,8 @@ enum class CraftItem : std::uint16_t {
     GlowInkSac = 276, // GLOW_INK
     ArmorStand = 277, // ARMOR_STAND
     OminousBottle = 278, // OMINOUS_BOTTLE
-    Count = 279
+    Lead = 279, // LEADS
+    Count = 280
 };
 
 inline bool isValidCraftItem(CraftItem item) {

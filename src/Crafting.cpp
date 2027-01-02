@@ -2560,7 +2560,11 @@ constexpr std::array<CraftRecipe, static_cast<std::size_t>(CraftRecipeId::Count)
      // ARMOR_STAND: 6 sticks and a smooth stone slab
      {CraftRecipeId::ArmorStand, "Armor Stand",
       {Block::Air, CraftItem::Stick, 6}, {Block::SmoothStoneSlab, CraftItem::None, 1},
-      CraftItem::ArmorStand, ToolType::None, 1}}};
+      CraftItem::ArmorStand, ToolType::None, 1},
+     // LEADS: 4 string and a slime ball
+     {CraftRecipeId::Lead, "Lead",
+      {Block::Air, CraftItem::String, 4}, {Block::Air, CraftItem::SlimeBall, 1},
+      CraftItem::Lead, ToolType::None, 2}}};
 
 #undef CONCRETE_POWDER_RECIPE
 #undef TERRACOTTA_DYE_RECIPE
@@ -4312,7 +4316,10 @@ constexpr std::array<CraftPattern, static_cast<std::size_t>(CraftRecipeId::Count
       {RecipeIngredient{Block::Air, CraftItem::NetheriteScrap, 1}, RecipeIngredient{Block::Air, CraftItem::NetheriteScrap, 1}, RecipeIngredient{Block::Air, CraftItem::NetheriteScrap, 1}, RecipeIngredient{Block::Air, CraftItem::NetheriteScrap, 1}, RecipeIngredient{Block::Air, CraftItem::GoldIngot, 1}, RecipeIngredient{Block::Air, CraftItem::GoldIngot, 1}, RecipeIngredient{Block::Air, CraftItem::GoldIngot, 1}, RecipeIngredient{Block::Air, CraftItem::GoldIngot, 1}}},
      // Armor Stand (ARMOR_STAND)
      {3, 3, false, true,
-      {RecipeIngredient{Block::Air, CraftItem::Stick, 1}, RecipeIngredient{Block::Air, CraftItem::Stick, 1}, RecipeIngredient{Block::Air, CraftItem::Stick, 1}, RecipeIngredient{}, RecipeIngredient{Block::Air, CraftItem::Stick, 1}, RecipeIngredient{}, RecipeIngredient{Block::Air, CraftItem::Stick, 1}, RecipeIngredient{Block::SmoothStoneSlab, CraftItem::None, 1}, RecipeIngredient{Block::Air, CraftItem::Stick, 1}}}}};
+      {RecipeIngredient{Block::Air, CraftItem::Stick, 1}, RecipeIngredient{Block::Air, CraftItem::Stick, 1}, RecipeIngredient{Block::Air, CraftItem::Stick, 1}, RecipeIngredient{}, RecipeIngredient{Block::Air, CraftItem::Stick, 1}, RecipeIngredient{}, RecipeIngredient{Block::Air, CraftItem::Stick, 1}, RecipeIngredient{Block::SmoothStoneSlab, CraftItem::None, 1}, RecipeIngredient{Block::Air, CraftItem::Stick, 1}}},
+     // Lead (LEADS)
+     {3, 3, true, true,
+      {RecipeIngredient{Block::Air, CraftItem::String, 1}, RecipeIngredient{Block::Air, CraftItem::String, 1}, RecipeIngredient{}, RecipeIngredient{Block::Air, CraftItem::String, 1}, RecipeIngredient{Block::Air, CraftItem::SlimeBall, 1}, RecipeIngredient{}, RecipeIngredient{}, RecipeIngredient{}, RecipeIngredient{Block::Air, CraftItem::String, 1}}}}};
 
 #undef REDSTONE_BUTTON_PATTERN
 #undef REDSTONE_PLATE_PATTERN

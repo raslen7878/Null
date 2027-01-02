@@ -47,5 +47,7 @@ void shutdown();
 // level 1..5 picks the badge (stone, iron, gold, emerald, diamond)
 const SkinModel* get(Profession profession = Profession::None, int level = 1);
 const SkinModel* getBaby();
+// WANDERING_TRADER: the villager boxes with the trader skin; loaded on first use.
+const SkinModel* getTrader();
 
 } // namespace VillagerModel

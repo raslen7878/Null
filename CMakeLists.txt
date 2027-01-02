@@ -63,6 +63,7 @@ add_executable(mini_voxel
     src/InventorySave.cpp
     src/InventoryUI.cpp
     src/main.cpp
+    src/Leads.cpp
     src/entities/mobs/hostile/vex/Vex.cpp
     src/IllagerMagic.cpp
     src/entities/mobs/hostile/ravager/Ravager.cpp

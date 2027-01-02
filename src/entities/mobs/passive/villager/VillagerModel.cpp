@@ -21,6 +21,7 @@ std::array<std::unique_ptr<SkinModel>, slot(VillagerModel::Profession::Count)> a
 std::array<std::array<std::unique_ptr<SkinModel>, 4>, slot(VillagerModel::Profession::Count)>
     levelModels;
 std::unique_ptr<SkinModel> babyModel;
+std::unique_ptr<SkinModel> traderModel; // WANDERING_TRADER
 
 constexpr float PixelScale = 0.9375f / 16.0f; // same as ZombieModel
 
@@ -279,6 +280,7 @@ bool initialize() {
 }
 
 void shutdown() {
+    traderModel.reset();
     for (auto& model : adultModels)
         model.reset();
     for (auto& models : levelModels) {
@@ -295,6 +297,26 @@ const SkinModel* get(Profession profession, int level) {
     }
     const SkinModel* model = adultModels[slot(profession)].get();
     return model ? model : adultModels[slot(Profession::None)].get();
+}
+
+const SkinModel* getTrader() {
+    static bool tried = false;
+    if (!tried) {
+        tried = true;
+        for (const char* path : {"assets/textures/entity/wandering_trader/wandering_trader.png",
+                                 "assets/textures/entity/wandering_trader.png"}) {
+            LoadedImage skin;
+            if (!loadPngRgba(path, skin))
+                continue;
+            auto model = std::make_unique<SkinModel>(skin, villagerParts(), PixelScale);
+            if (model->isValid())
+                traderModel = std::move(model);
+            break;
+        }
+        if (!traderModel)
+            std::cerr << "Could not load wandering_trader.png\n";
+    }
+    return traderModel.get();
 }
 
 const SkinModel* getBaby() {

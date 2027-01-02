@@ -366,6 +366,7 @@ enum class UiTextureTile : int {
     GlowInkSac = 1371, // GLOW_INK
     ArmorStand = 1372, // ARMOR_STAND
     OminousBottle = 1373, // OMINOUS_BOTTLE
+    Lead = 1374, // LEADS
 };
 
 // BOW_ANIM: which picture the bow in the hand shows: 0 = at rest, 1..3 = being drawn.

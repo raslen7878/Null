@@ -19,6 +19,11 @@ class Llama : public HerdMob {
 
     // LLAMA_SPIT: true once when the llama wants to spit; main.cpp then spawns a LlamaSpit.
     bool takeSpit(Vec3& origin, Vec3& velocity);
+    // WANDERING_TRADER: spit at the player shortly (the trader was attacked).
+    void defend() {
+        if (spitDelay < 0.0f)
+            spitDelay = 0.4f;
+    }
 
   protected:
     void frameStart(World& world, float deltaTime) override;

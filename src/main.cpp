@@ -157,7 +157,9 @@ template <class Animal> bool animalIsBaby(const Animal&, long) {
 #include "entities/mobs/passive/snowman/SnowmanModel.hpp" // SNOWMAN
 #include "entities/mobs/passive/armorstand/ArmorStand.hpp"
 #include "Advancements.hpp"
+#include "Leads.hpp"
 #include "entities/mobs/passive/bat/Bat.hpp"
+#include "entities/mobs/passive/trader/WanderingTrader.hpp"
 #include "entities/mobs/passive/squid/Squid.hpp"
 #include "entities/mobs/passive/squid/SquidModel.hpp"
 #include "entities/mobs/passive/turtle/Turtle.hpp"     // TURTLE
@@ -266,7 +268,14 @@ int loomScroll = 0;             // first row shown in the loom's pattern grid
 bool cartographyScreen = false; // CARTOGRAPHY: the stonecutter screen slot is the table's
 bool merchantOpen = false;      // VILLAGER_TRADES: the trading screen
 villager_trades::TradeMenu tradeMenu;
-Villager* merchantVillager = nullptr; // the villager being traded with
+Entity* merchantVillager = nullptr; // the villager or WANDERING_TRADER being traded with
+
+void setMerchantTrading(Entity* merchant, bool trading) {
+    if (auto* villager = dynamic_cast<Villager*>(merchant))
+        villager->setTrading(trading);
+    else if (auto* trader = dynamic_cast<WanderingTrader*>(merchant))
+        trader->setTrading(trading);
+}
 int merchantWheelRows = 0;            // wheel notches waiting to scroll the offer list
 bool enchantingScreen = false;        // ENCHANTING: the same station container backs the table UI
 std::uint32_t enchantingSeed = std::random_device{}();
@@ -2392,7 +2401,7 @@ int main() {
             tradeMenu.close(inventory, [&](const ItemStack& stack) { dropStack(stack); });
             for (const auto& entity : entityManager.entities()) {
                 if (entity.get() == merchantVillager) {
-                    merchantVillager->setTrading(false); // let it walk again
+                    setMerchantTrading(merchantVillager, false); // let it walk again
                     break;
                 }
             }
@@ -7899,6 +7908,66 @@ int main() {
                 (void)inventory.add(CraftItem::ArmorStand, 1);
             standKeyWasDown = standKeyDown;
         }
+        // WANDERING_TRADER: at most one, Java Edition odds every 20 minutes; R calls one (for testing).
+        {
+            static float traderTimer = 1200.0f;
+            static int traderChance = 25; // percent: 25, 50, 75 while he does not come
+            static bool traderKeyWasDown = false;
+            const bool traderKeyDown = glfwGetKey(window, GLFW_KEY_R) == GLFW_PRESS;
+            const bool requested = traderKeyDown && !traderKeyWasDown && !inventoryOpen &&
+                                   !craftingOpen && !signEditorOpen;
+            traderKeyWasDown = traderKeyDown;
+            traderTimer -= deltaTime;
+            bool due = false;
+            if (traderTimer <= 0.0f) {
+                traderTimer = 1200.0f;
+                const int chance = traderChance;
+                traderChance = std::min(75, traderChance + 25);
+                if (static_cast<int>(naturalMobSpawnRandom() % 100U) < chance &&
+                    naturalMobSpawnRandom() % 10U == 0U) {
+                    due = true;
+                    traderChance = 25;
+                }
+            }
+            if (requested || due) {
+                bool present = false;
+                for (const auto& entity : entityManager.entities())
+                    present = present || entity->mobType() == MobType::WanderingTrader;
+                const Vec3 around = player.position();
+                for (int attempt = 0; attempt < 30 && (requested || !present); ++attempt) {
+                    const float angle = static_cast<float>(naturalMobSpawnRandom() % 628U) / 100.0f;
+                    const float distance =
+                        requested ? 3.0f
+                                  : 10.0f + static_cast<float>(naturalMobSpawnRandom() % 15U);
+                    const int x = static_cast<int>(std::floor(around.x + std::cos(angle) * distance));
+                    const int z = static_cast<int>(std::floor(around.z + std::sin(angle) * distance));
+                    if (!world.isChunkLoadedAt(x, z))
+                        continue;
+                    const int y = world.terrainHeightAt(x, z) + 1;
+                    Block low = Block::Stone;
+                    Block high = Block::Stone;
+                    if (!world.tryGetBlockAtWorld(x, y, z, low) ||
+                        !world.tryGetBlockAtWorld(x, y + 1, z, high) || low != Block::Air ||
+                        high != Block::Air)
+                        continue;
+                    const Vec3 spot{static_cast<float>(x) + 0.5f, static_cast<float>(y),
+                                    static_cast<float>(z) + 0.5f};
+                    auto newTrader = std::make_unique<WanderingTrader>(spot);
+                    const Entity* holder = newTrader.get();
+                    entityManager.spawn(std::move(newTrader));
+                    for (int llama = 0; llama < 2; ++llama) { // LEADS: his two llamas
+                        auto follower = std::make_unique<Llama>(
+                            spot, false, LlamaModel::Variant::Creamy);
+                        follower->leashed = true;
+                        follower->leashHolder = holder;
+                        follower->leashEnd = spot;
+                        entityManager.spawn(std::move(follower));
+                    }
+                    soundManager.playGlobalSound(MobSound::TraderAppeared);
+                    break;
+                }
+            }
+        }
         // BAT: small groups in caves, at least 8 blocks under the terrain surface.
         batSpawnTimer -= deltaTime;
         if (batSpawnTimer <= 0.0f) {
@@ -10956,6 +11025,35 @@ int main() {
                 || meleeTarget->mobType() == MobType::Creeper;
             lastHitTime = glfwGetTime();
         }
+        // WANDERING_TRADER: flees zombies and illagers; his llamas spit when he is attacked.
+        for (const auto& entity : entityManager.entities()) {
+            if (entity->mobType() != MobType::WanderingTrader || entity->dying || entity->dead)
+                continue;
+            auto* trader = static_cast<WanderingTrader*>(entity.get());
+            const bool attacked = trader->takeAttacked();
+            for (const auto& other : entityManager.entities()) {
+                if (attacked && other->leashHolder == trader &&
+                    other->mobType() == MobType::Llama)
+                    static_cast<Llama*>(other.get())->defend();
+                float range = 0.0f;
+                if (other->mobType() == MobType::Zombie || other->mobType() == MobType::Vex)
+                    range = 8.0f;
+                else if (other->mobType() == MobType::Pillager)
+                    range = 15.0f;
+                const float dx = other->position.x - trader->position.x;
+                const float dz = other->position.z - trader->position.z;
+                if (range > 0.0f && !other->dying && !other->dead &&
+                    dx * dx + dz * dz < range * range)
+                    trader->flee(other->position);
+            }
+        }
+        // LEADS: pull the leashed mobs, drop the ropes that broke.
+        {
+            std::vector<Vec3> brokenLeads;
+            leads::update(world, entityManager, player.position(), deltaTime, brokenLeads);
+            for (const Vec3& spot : brokenLeads)
+                (void)droppedItems.spawnCraftStack(CraftItem::Lead, 1, spot);
+        }
         // ARMOR_STAND: a broken stand drops itself and what it wears.
         {
             bool removed = false;
@@ -11110,9 +11208,17 @@ int main() {
                     const int completedTrades =
                         tradeMenu.clickResult(carried, shiftDown, inventory, &failedTrade);
                     if (completedTrades > 0)
-                        spawnVillagerTradeMood(merchantVillager, "happy_villager");
+                        {
+                        spawnVillagerTradeMood(dynamic_cast<Villager*>(merchantVillager), "happy_villager");
+                        if (dynamic_cast<WanderingTrader*>(merchantVillager) != nullptr)
+                            soundManager.playGlobalSound(MobSound::TraderYes);
+                    }
                     else if (failedTrade)
-                        spawnVillagerTradeMood(merchantVillager, "angry_villager");
+                        {
+                        spawnVillagerTradeMood(dynamic_cast<Villager*>(merchantVillager), "angry_villager");
+                        if (dynamic_cast<WanderingTrader*>(merchantVillager) != nullptr)
+                            soundManager.playGlobalSound(MobSound::TraderNo);
+                    }
                 } else if (paymentSlot >= 0) {
                     tradeMenu.clickPayment(paymentSlot, carried, leftClicked, shiftDown, inventory);
                 } else if (offerIndex >= 0) {
@@ -12611,7 +12717,7 @@ int main() {
             if (tradeVillager->trader().canTrade() && !tradeVillager->dying &&
                 !tradeVillager->dead) {
                 merchantVillager = tradeVillager;
-                merchantVillager->setTrading(true); // it stops and looks at the player
+                setMerchantTrading(merchantVillager, true); // it stops and looks at the player
                 tradeMenu.open(tradeVillager->trader(), raid.tradeBonus()); // RAID: hero
                 merchantOpen = true;
                 merchantWheelRows = 0;
@@ -12622,6 +12728,57 @@ int main() {
                 firstMouse = true;
             }
             shearedSheep = true; // the click is used up: nothing is placed
+        }
+        // LEADS: right click a mob with a lead to leash it, again to let it go; click a fence
+        // to tie the mobs you are leading.
+        if (rightClicked && !inventoryOpen && !craftingOpen && !signEditorOpen &&
+            !worldMouseBlockedUntilRelease) {
+            if (mobInFront && meleeTarget != nullptr && leads::canLeash(meleeTarget->mobType()) &&
+                !meleeTarget->dying) {
+                const std::size_t heldSlot = Inventory::MainSlotCount + inventory.selectedHotbar();
+                const bool holdsLead = inventory.slot(heldSlot).craftItem == CraftItem::Lead;
+                if (meleeTarget->leashed && meleeTarget->leashHolder == nullptr) {
+                    meleeTarget->leashed = meleeTarget->leashTied = false;
+                    (void)inventory.add(CraftItem::Lead, 1);
+                    shearedSheep = true;
+                } else if (holdsLead) {
+                    meleeTarget->leashed = true;
+                    meleeTarget->leashTied = false;
+                    meleeTarget->leashHolder = nullptr;
+                    meleeTarget->leashEnd = player.position();
+                    (void)inventory.remove(heldSlot, 1);
+                    shearedSheep = true;
+                }
+            } else if (!mobInFront && hasTarget) {
+                Block clicked = Block::Air;
+                if (world.tryGetBlockAtWorld(target.block.x, target.block.y, target.block.z,
+                                             clicked) &&
+                    isFenceBlock(clicked) &&
+                    leads::tieToFence(entityManager, target.block.x, target.block.y,
+                                      target.block.z))
+                    shearedSheep = true; // nothing is placed
+            }
+        }
+        // WANDERING_TRADER: same trading screen as the villagers.
+        if (mobInFront && rightClicked && !inventoryOpen && !craftingOpen && !signEditorOpen &&
+            !worldMouseBlockedUntilRelease && meleeTarget != nullptr &&
+            meleeTarget->mobType() == MobType::WanderingTrader && !meleeTarget->dying &&
+            !meleeTarget->dead) {
+            auto* trader = static_cast<WanderingTrader*>(meleeTarget);
+            merchantVillager = trader;
+            trader->setTrading(true);
+            trader->yaw = std::atan2(player.position().x - trader->position.x,
+                                     player.position().z - trader->position.z) *
+                          57.29577951f; // looks at the customer
+            tradeMenu.open(trader->trader());
+            merchantOpen = true;
+            merchantWheelRows = 0;
+            craftingOpen = true;
+            craftingGridSize = 3;
+            recipeBook.close();
+            glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
+            firstMouse = true;
+            shearedSheep = true; // the click is used up
         }
         // MILK_BUCKET: an empty bucket used on an adult cow or mooshroom fills with
         // milk.
@@ -14361,6 +14518,7 @@ int main() {
             droppedItems.draw(program, projection, view, textureAtlas, uiAtlas, false,
                               uiAssets.enchantedGlintItem); // ENCHANT_ITEM_GLINT
             entityManager.draw(program);
+            leads::draw(program, entityManager); // LEADS
             // ARMOR_STAND: the item in its hand
             for (const auto& entity : entityManager.entities()) {
                 if (entity->mobType() != MobType::ArmorStand || entity->dead)
@@ -15170,6 +15328,7 @@ int main() {
     SquidModel::shutdown();
     Bat::shutdown(); // BAT
     ArmorStand::shutdown(); // ARMOR_STAND
+    leads::shutdown();
     TurtleModel::shutdown();  // TURTLE
     DolphinModel::shutdown(); // DOLPHIN
     soundManager.shutdown();

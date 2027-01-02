@@ -480,6 +480,8 @@ int craftItemTile(CraftItem item) {
         return static_cast<int>(UiTextureTile::OminousBottle);
     case CraftItem::GlowInkSac: // GLOW_INK
         return static_cast<int>(UiTextureTile::GlowInkSac);
+    case CraftItem::Lead: // LEADS
+        return static_cast<int>(UiTextureTile::Lead);
     case CraftItem::ArmorStand: // ARMOR_STAND
         return static_cast<int>(UiTextureTile::ArmorStand);
     case CraftItem::NetheriteIngot: // NETHERITE

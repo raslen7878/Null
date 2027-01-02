@@ -185,6 +185,10 @@ public:
         out.title = name;
         out.level = trader->level;
         out.levelName = levelName(trader->level);
+        if (trader->job() == VillagerModel::Profession::None) { // WANDERING_TRADER
+            out.title = "Wandering Trader";
+            out.levelName = "";
+        }
         out.xp = trader->xp;
         out.xpMin = TraderState::xpAtLevelStart(trader->level);
         out.xpMax = TraderState::xpToLevelUp(trader->level);
