@@ -91,7 +91,9 @@ class WorldSave {
     static constexpr std::uint32_t FlowerForestGeneratorVersion = 81; // VANILLA_FLOWER_FOREST
     static constexpr std::uint32_t VanillaTreeGeneratorVersion = 82; // VANILLA_TREES
     static constexpr std::uint32_t FancyOakGeneratorVersion = 83; // FANCY_OAK
-    static constexpr std::uint32_t GeneratorVersion = FancyOakGeneratorVersion;
+    static constexpr std::uint32_t BeeNestRateGeneratorVersion = 84; // BEE_RATES
+    static constexpr std::uint32_t LyingLogGeneratorVersion = 85; // LYING_LOGS
+    static constexpr std::uint32_t GeneratorVersion = LyingLogGeneratorVersion;
 
     struct BlockEdit {
         std::uint32_t index;

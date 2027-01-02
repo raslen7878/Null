@@ -60,6 +60,8 @@ float armorToughness(ArmorType armor) {
 }
 
 bool Inventory::isValidBlock(Block type) {
+    if (isLyingLog(type))
+        return true; // LYING_LOGS: breakable
     if (type == Block::AnvilState0)
         return true; // ANVIL
     if (isBannerBlock(type))

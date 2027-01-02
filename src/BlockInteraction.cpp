@@ -1644,6 +1644,7 @@ static bool breakTargetedBlockOnly(World& world, DroppedItems& droppedItems, Blo
         : isFurnaceLikeBlock(actual)             ? unlitFurnaceBlock(actual)
         : isAnvilBlock(actual)                   ? Block::AnvilState0 // ANVIL
         : isBellBlock(actual)                    ? Block::BellState0  // BELL
+        : isLyingLog(actual)                     ? uprightLog(actual) // LYING_LOGS
         : isWaterCauldron(actual)                ? Block::Cauldron    // WATER_CAULDRON
         : isBannerBlock(actual)    ? bannerDrop(hit.block.x, hit.block.y, hit.block.z, actual)
         : isComposterBlock(actual) ? Block::Composter // COMPOSTER
@@ -1872,7 +1873,7 @@ static bool breakTargetedBlockOnly(World& world, DroppedItems& droppedItems, Blo
 
 bool stripLog(World& world, Inventory& inventory, std::size_t toolSlot, const BlockRayHit& hit) {
     if (toolSlot >= Inventory::SlotCount || !isLogBlock(hit.blockType) ||
-        isStrippedLogBlock(hit.blockType)) {
+        isStrippedLogBlock(hit.blockType) || isLyingLog(hit.blockType)) {
         return false;
     }
     Block actual = Block::Air;

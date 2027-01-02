@@ -186,6 +186,11 @@ void Chunk::set(int localX, int y, int localZ, Block block) {
 }
 
 TextureTile Chunk::textureForBlock(Block block, int face) {
+    if (isLyingLog(block)) { // LYING_LOGS: end grain at the two ends
+        const bool end = lyingAlongX(block) ? face < 2 : face >= 4;
+        return textureForBlock(uprightLog(block),
+                               static_cast<int>(end ? BlockFace::Top : BlockFace::Left));
+    }
     if (isCandleBlock(block)) {
         const int offset = static_cast<int>(block) - static_cast<int>(Block::Candle);
         return static_cast<TextureTile>(static_cast<int>(TextureTile::CandleTexture) + offset);
@@ -1451,7 +1456,7 @@ if (isStainedGlassBlock(block)) {
 }
 
 void Chunk::addFace(std::vector<float>& vertices, float x, float y, float z, int face,
-                    TextureTile tile, const float* cornerLight, const float (*cornerTint)[4]) {
+                    TextureTile tile, const float* cornerLight, const float (*cornerTint)[4], bool turned) {
     constexpr float offsets[6][4][3] = {
         {{0, 0, 0}, {0, 1, 0}, {0, 1, 1}, {0, 0, 1}}, {{1, 0, 1}, {1, 1, 1}, {1, 1, 0}, {1, 0, 0}},
         {{0, 1, 1}, {0, 1, 0}, {1, 1, 0}, {1, 1, 1}}, {{0, 0, 0}, {0, 0, 1}, {1, 0, 1}, {1, 0, 0}},
@@ -1497,8 +1502,8 @@ void Chunk::addFace(std::vector<float>& vertices, float x, float y, float z, int
         out[0] = x + offsets[face][corner][0];
         out[1] = y + offsets[face][corner][1];
         out[2] = z + offsets[face][corner][2];
-        out[3] = uvCorners[corner][0] == 0.0f ? uv.u0 : uv.u1;
-        out[4] = uvCorners[corner][1] == 0.0f ? uv.vBottom : uv.vTop;
+        out[3] = uvCorners[corner][turned ? 1 : 0] == 0.0f ? uv.u0 : uv.u1;
+        out[4] = uvCorners[corner][turned ? 0 : 1] == 0.0f ? uv.vBottom : uv.vTop;
         out[5] = cornerLight[corner] + leafFlag;
         out[6] = cornerTint[corner][0];
         out[7] = cornerTint[corner][1];

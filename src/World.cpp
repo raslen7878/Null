@@ -1876,6 +1876,36 @@ void placeTrees(Chunk& chunk, std::uint64_t seed, const ColumnGrid& grid,
                 leavesBlock = Block::Leaves;
             }
 
+            // FALLEN_TREES: now and then a stump, a gap and the trunk lying beside it.
+            if (generatorVersion >= WorldSave::LyingLogGeneratorVersion &&
+                hasVanillaTrees(column.biome) &&
+                (kind == TreeKind::Oak || kind == TreeKind::Birch)) {
+                const std::uint32_t pick = seededHash(fieldSeed(seed, 342), worldX, 0, worldZ);
+                const bool birch = kind == TreeKind::Birch;
+                if (pick % 10000U < (birch ? 25U : 125U)) {
+                    constexpr int dirs[4][2] = {{1, 0}, {0, 1}, {-1, 0}, {0, -1}};
+                    const int* dir = dirs[(pick >> 16U) & 3U];
+                    const Block trunk = birch ? Block::BirchLog : Block::Wood;
+                    const Block lying =
+                        dir[0] != 0 ? (birch ? Block::LyingBirchLogX : Block::LyingOakLogX)
+                                    : (birch ? Block::LyingBirchLogZ : Block::LyingOakLogZ);
+                    const int end = 4 + static_cast<int>((pick >> 20U) & 1U); // 3 or 4 logs
+                    for (int step = 0; step <= end; ++step) {
+                        if (step == 1)
+                            continue; // the gap after the stump
+                        const int localX = worldX + dir[0] * step - minX;
+                        const int localZ = worldZ + dir[1] * step - minZ;
+                        if (!inside(localX, surface + 1, localZ) ||
+                            grid.at(localX, localZ).height != surface)
+                            continue;
+                        const Block here = chunk.get(localX, surface + 1, localZ);
+                        if (here == Block::Air || here == Block::ShortGrass)
+                            chunk.set(localX, surface + 1, localZ, step == 0 ? trunk : lying);
+                    }
+                    continue;
+                }
+            }
+
             // FANCY_OAK: a tall trunk, a few rising branches and a leaf blob on each end.
             // It stays within 5 blocks of the trunk (ColumnGrid::Margin).
             if (generatorVersion >= WorldSave::FancyOakGeneratorVersion &&
@@ -1899,7 +1929,7 @@ void placeTrees(Chunk& chunk, std::uint64_t seed, const ColumnGrid& grid,
                         return;
                     const Block here = chunk.get(localX, y, localZ);
                     // Wood may replace leaves, leaves only fill air.
-                    if (here == Block::Air || (block == logBlock && here == leavesBlock))
+                    if (here == Block::Air || (isLogBlock(block) && here == leavesBlock))
                         chunk.set(localX, y, localZ, block);
                 };
                 const auto blob = [&](int x, int y, int z) {
@@ -1928,7 +1958,10 @@ void placeTrees(Chunk& chunk, std::uint64_t seed, const ColumnGrid& grid,
                         x += dir[0];
                         z += dir[1];
                         y += step % 2; // rises every other block
-                        put(x, y, z, logBlock);
+                        put(x, y, z,
+                            generatorVersion < WorldSave::LyingLogGeneratorVersion ? logBlock
+                            : dir[0] != 0 ? Block::LyingOakLogX
+                                          : Block::LyingOakLogZ);
                     }
                     blob(x, y, z);
                 }
@@ -2686,16 +2719,24 @@ constexpr std::uint64_t BeeNestSalt = 16;
 
 // Flower forests have substantially more bee nests than regular forests.  A
 // nest is attached only to oak or birch trunks and never replaces leaves.
-void placeBeeNest(Chunk& chunk, std::uint64_t seed, const ColumnGrid& grid) {
+void placeBeeNest(Chunk& chunk, std::uint64_t seed, const ColumnGrid& grid,
+                  std::uint32_t generatorVersion) {
     const int centerX = chunk.x * ChunkSize + ChunkSize / 2;
     const int centerZ = chunk.z * ChunkSize + ChunkSize / 2;
     const BiomeType biome = grid.at(ChunkSize / 2, ChunkSize / 2).biome;
-    if ((biome != BiomeType::Forest && biome != BiomeType::FlowerForest &&
-         biome != BiomeType::BirchForest && biome != BiomeType::OldGrowthBirchForest) ||
-        coordinateRandom(seed, centerX, centerZ, BeeNestSalt) >=
-            (biome == BiomeType::FlowerForest ? 0.20f : 0.05f)) {
+    // BEE_RATES: the chance that a chunk with a trunk gets a nest.
+    const bool newRates = generatorVersion >= WorldSave::BeeNestRateGeneratorVersion;
+    float chance = 0.0f;
+    if (biome == BiomeType::FlowerForest)
+        chance = newRates ? 0.13f : 0.20f;
+    else if (biome == BiomeType::Forest)
+        chance = newRates ? 0.02f : 0.05f;
+    else if (biome == BiomeType::BirchForest || biome == BiomeType::OldGrowthBirchForest)
+        chance = 0.05f;
+    else if (biome == BiomeType::Plains && newRates)
+        chance = 0.05f;
+    if (coordinateRandom(seed, centerX, centerZ, BeeNestSalt) >= chance)
         return;
-    }
     constexpr int Directions[4][2] = {{0, 1}, {1, 0}, {0, -1}, {-1, 0}};
     for (int y = 2; y < ChunkHeight - 1; ++y) {
         for (int z = 1; z < ChunkSize - 1; ++z) {
@@ -9372,7 +9413,7 @@ void World::generateChunkData(Chunk& chunk, std::uint64_t seed, std::uint32_t ge
     }
     {
         profile::Timer timer(profile::Trees);
-        placeBeeNest(chunk, seed, grid);
+        placeBeeNest(chunk, seed, grid, generatorVersion);
     }
     {
         profile::Timer timer(profile::Bushes);

@@ -1294,6 +1294,10 @@ enum class Block : std::uint16_t {
     WallTorchEast,
     WallTorchSouth,
     WallTorchWest,
+    LyingOakLogX, // LYING_LOGS: lying along x or z
+    LyingOakLogZ,
+    LyingBirchLogX,
+    LyingBirchLogZ,
 };
 
 inline bool isWallTorch(Block block) { // WALL_TORCH
@@ -1403,7 +1407,7 @@ inline Block cauldronWithWater(int level) {
 }
 
 inline constexpr std::size_t BlockCount =
-    static_cast<std::size_t>(Block::WallTorchWest) + 1; // RAILS   // CRAFTER   // BEE_NEST_HONEY   // HONEY_BLOCK   // COPPER_BULB   // TRIPWIRE //
+    static_cast<std::size_t>(Block::LyingBirchLogZ) + 1; // RAILS   // CRAFTER   // BEE_NEST_HONEY   // HONEY_BLOCK   // COPPER_BULB   // TRIPWIRE //
        // ENCHANTING
 enum class RailKind : unsigned char { Normal, Powered, Detector, Activator };
 inline bool isRailBlock(Block block) {
@@ -2594,7 +2598,26 @@ inline Block strippedLogBlock(Block block) {
     }
 }
 
+// LYING_LOGS
+inline bool isLyingLog(Block block) {
+    return block >= Block::LyingOakLogX && block <= Block::LyingBirchLogZ;
+}
+inline bool lyingAlongX(Block block) {
+    return block == Block::LyingOakLogX || block == Block::LyingBirchLogX;
+}
+inline Block uprightLog(Block block) {
+    return block == Block::LyingOakLogX || block == Block::LyingOakLogZ ? Block::Wood : Block::BirchLog;
+}
+// Whether the bark on this face has to be turned by 90 degrees.
+inline bool rotateBark(Block block, int face) {
+    if (!isLyingLog(block))
+        return false;
+    return lyingAlongX(block) ? face >= 2 : face < 2;
+}
+
 inline bool isLogBlock(Block block) {
+    if (isLyingLog(block))
+        return true;
     const Block base = unstrippedLogBlock(block);
     return base == Block::Wood || base == Block::JungleLog || base == Block::AcaciaLog ||
            base == Block::SpruceLog || base == Block::BirchLog || base == Block::CherryLog ||
@@ -4687,7 +4710,7 @@ return block != Block::Air && !isBellBlock(block) && !isCauldron(block) && !isAn
                             }
                             addFace(vertices, static_cast<float>(worldX), static_cast<float>(y),
                                     static_cast<float>(worldZ), face, cachedTexture(block, face),
-                                    cornerLight, cornerTint);
+                                    cornerLight, cornerTint, rotateBark(block, face));
                         }
                     }
                 }
@@ -4971,7 +4994,8 @@ return block != Block::Air && !isBellBlock(block) && !isCauldron(block) && !isAn
     }
 
     static void addFace(std::vector<float>& vertices, float x, float y, float z, int face,
-                        TextureTile tile, const float* cornerLight, const float (*cornerTint)[4]);
+                        TextureTile tile, const float* cornerLight, const float (*cornerTint)[4],
+                        bool turned = false);
     static void addLodFace(std::vector<float>& vertices, float x, float y, float z, int face,
                            TextureTile tile, float width, float height, float depth, float light,
                            const float (*cornerTint)[4]);

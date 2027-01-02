@@ -283,6 +283,10 @@ float blockHardness(Block block) {
     case Block::AcaciaLog:
     case Block::SpruceLog:
     case Block::BirchLog:
+    case Block::LyingOakLogX:
+    case Block::LyingOakLogZ:
+    case Block::LyingBirchLogX:
+    case Block::LyingBirchLogZ:
     case Block::CherryLog:
     case Block::OakPlanks: // OAK_PLANKS
     case Block::BirchPlanks:
