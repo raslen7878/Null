@@ -44,6 +44,13 @@ class Player {
     bool isSneaking() const {
         return sneakingFlag;
     }
+    // JAVA_PLAYER: no sprinting with 3 drumsticks or less; a sprint hit ends the sprint
+    void allowSprint(bool allowed) {
+        sprintAllowed = allowed;
+    }
+    void stopSprinting() {
+        sprintingFlag = false;
+    }
     bool isSprinting() const {
         return sprintingFlag;
     }
@@ -112,6 +119,7 @@ class Player {
     bool flyKeyWasDown{false};
     bool sneakingFlag{false};  // SNEAK_SPRINT
     bool sprintingFlag{false};
+    bool sprintAllowed{true};
     bool wasForwardDown{false};
     float sprintTapTimer{0.0f};
     bool hitWallLastFrame{false};

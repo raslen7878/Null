@@ -12,9 +12,9 @@
 namespace {
 
 constexpr float Gravity = 24.0f;
-constexpr float JumpSpeed = 8.5f;
-constexpr float WalkSpeed = 5.0f;
-constexpr float SprintMultiplier = 1.5f;
+constexpr float JumpSpeed = 7.76f; // JAVA_PLAYER: 1.25 blocks high
+constexpr float WalkSpeed = 4.317f;
+constexpr float SprintMultiplier = 1.3f;
 // SNEAK_SPRINT
 constexpr float SprintDoubleTapSeconds = 0.35f; // second W press within this time = sprint
 constexpr float SneakSpeedFactor = 0.3f;
@@ -476,7 +476,7 @@ void Player::update(GLFWwindow* window, World& world, Camera& camera, float delt
         }
     }
     wasForwardDown = forwardDown;
-    if (sneakingFlag || inFluid || inputForward <= 0.0f || hitWallLastFrame || isSeated())
+    if (sneakingFlag || inFluid || inputForward <= 0.0f || hitWallLastFrame || isSeated() || !sprintAllowed)
         sprintingFlag = false;
     else if (sprintRequested)
         sprintingFlag = true;

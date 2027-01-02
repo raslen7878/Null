@@ -1183,17 +1183,17 @@ int main() {
     const auto spawnDamageIndicators = [&spawnDescribedParticle, &ambientParticles](Vec3 center,
                                                                                     int count) {
         count = std::clamp(count, 0, 10);
-        for (int index = 0; index < count; ++index) {
+        for (int index = 0; index < count; ++index) { // JAVA_PLAYER
+            const auto spread = [&ambientParticles]() { // roughly a gaussian
+                return (ambientParticles.random01() + ambientParticles.random01() +
+                        ambientParticles.random01() - 1.5f) * 2.0f;
+            };
+            const float grey = 0.6f + ambientParticles.random01() * 0.3f;
             spawnDescribedParticle("damage_indicator",
-                                   center + Vec3{(ambientParticles.random01() - 0.5f) * 0.3f,
-                                                 (ambientParticles.random01() - 0.5f) * 0.3f,
-                                                 (ambientParticles.random01() - 0.5f) * 0.3f},
-                                   Vec3{(ambientParticles.random01() - 0.5f) * 1.2f,
-                                        0.4f + ambientParticles.random01() * 0.8f,
-                                        (ambientParticles.random01() - 0.5f) * 1.2f},
-                                   1.0f, 1.0f, 1.0f, 0.20f + ambientParticles.random01() * 0.06f,
-                                   0.7f + ambientParticles.random01() * 0.3f, 2.0f, 1.2f, 0.0f,
-                                   false, 0.0f, 0.7f, false, false);
+                                   center + Vec3{spread() * 0.1f, 0.0f, spread() * 0.1f},
+                                   Vec3{spread() * 1.6f, 8.0f + spread() * 1.6f, spread() * 1.6f},
+                                   grey, grey, grey, 0.15f + ambientParticles.random01() * 0.15f,
+                                   1.0f, 8.0f, 7.13f, 0.0f, false, 0.0f, 0.7f, false, false);
         }
     };
     const auto spawnDescribedPortal = [&spawnDescribedParticle, &ambientParticles](Vec3 feet,
@@ -2068,7 +2068,7 @@ int main() {
     float sprintBlend = 0.0f;               // 0 = walking, 1 = sprinting (smoothed)
     float handExposure = 1.0f;              // how much sky the player sees (dims the hand)
     constexpr float ViewBobStrength = 1.0f; // 0 turns view bobbing off
-    constexpr float InteractionDistance = 5.0f;
+    constexpr float InteractionDistance = 4.5f;
     world.update(static_cast<int>(std::floor(player.position().x)),
                  static_cast<int>(std::floor(player.position().z)));
     bool dropKeyWasDown = false;
@@ -4028,10 +4028,11 @@ int main() {
                 std::sqrt(velocity.x * velocity.x + velocity.z * velocity.z);
             if (horizontalSpeed > 0.15f) {
                 const float distance = horizontalSpeed * deltaTime;
-                survival.addExhaustion(distance * (horizontalSpeed > 5.5f ? 0.1f : 0.01f));
+                survival.addExhaustion(distance * (player.isSprinting() ? 0.1f : 0.0f));
             }
             if (player.jumpedThisFrame())
-                survival.addExhaustion(0.2f);
+                survival.addExhaustion(player.isSprinting() ? 0.2f : 0.05f);
+            player.allowSprint(survival.hunger() > 6.0f); // JAVA_PLAYER
             float landingDistance = player.takeLandingDistance();
             if (statusEffects.active(EffectType::SlowFalling))
                 landingDistance = 0.0f; // REDSTONE_SLOW_FALLING: no fall damage
@@ -10305,6 +10306,80 @@ int main() {
                     }
                 }
             }
+            // TORCH_FX: like Java, each tick looks at random blocks around the player
+            // (667 within 16 and 667 within 32), so near blocks are picked more often.
+            {
+                static float animateTimer = 0.0f;
+                animateTimer = std::min(animateTimer + deltaTime, 0.1f);
+                const auto torchFire = [&](Vec3 tip) {
+                    // SmokeParticle: dark grey, rises slowly, 8..40 ticks
+                    const float grey = unit() * 0.3f;
+                    spawnDescribedParticle(
+                        "smoke", tip,
+                        Vec3{(unit() - 0.5f) * 0.1f, 0.2f + (unit() - 0.5f) * 0.1f,
+                             (unit() - 0.5f) * 0.1f},
+                        grey, grey, grey, 0.15f + unit() * 0.15f,
+                        std::floor(8.0f / (unit() * 0.8f + 0.2f)) / 20.0f, -1.6f, 0.816f, 0.0f,
+                        false, 0.0f, 0.7f, true);
+                    // FlameParticle: almost still, shrinks, 12..44 ticks
+                    const Vec3 jitter{(unit() - unit()) * 0.05f, (unit() - unit()) * 0.05f,
+                                      (unit() - unit()) * 0.05f};
+                    spawnDescribedParticle(
+                        "flame", tip + jitter, Vec3{0.0f, 0.02f, 0.0f}, 1.0f, 1.0f, 1.0f,
+                        0.2f + unit() * 0.2f,
+                        (std::floor(8.0f / (unit() * 0.8f + 0.2f)) + 4.0f) / 20.0f, 0.0f, 0.816f,
+                        0.0f, false, 0.0f, 0.7f, false, false);
+                };
+                const int centreX = static_cast<int>(std::floor(eye.x));
+                const int centreY = static_cast<int>(std::floor(eye.y));
+                const int centreZ = static_cast<int>(std::floor(eye.z));
+                while (animateTimer >= 0.05f) {
+                    animateTimer -= 0.05f;
+                    for (int attempt = 0; attempt < 1334; ++attempt) {
+                        const int range = attempt < 667 ? 16 : 32;
+                        const auto offset = [&unit, range]() {
+                            return static_cast<int>(unit() * static_cast<float>(range)) -
+                                   static_cast<int>(unit() * static_cast<float>(range));
+                        };
+                        const int x = centreX + offset();
+                        const int y = centreY + offset();
+                        const int z = centreZ + offset();
+                        Block block = Block::Air;
+                        if (!blockAt(x, y, z, block) || block == Block::Air)
+                            continue;
+                        const Vec3 corner{static_cast<float>(x), static_cast<float>(y),
+                                          static_cast<float>(z)};
+                        if (block == Block::Torch) {
+                            torchFire(corner + Vec3{0.5f, 0.7f, 0.5f});
+                        } else if (block == Block::WallTorchNorth || block == Block::WallTorchEast ||
+                                   block == Block::WallTorchSouth || block == Block::WallTorchWest) {
+                            // 0.27 towards the wall and 0.22 up (WallTorchBlock)
+                            Vec3 tip = corner + Vec3{0.5f, 0.92f, 0.5f};
+                            if (block == Block::WallTorchNorth)
+                                tip.z -= 0.27f;
+                            else if (block == Block::WallTorchEast)
+                                tip.x += 0.27f;
+                            else if (block == Block::WallTorchSouth)
+                                tip.z += 0.27f;
+                            else
+                                tip.x -= 0.27f;
+                            torchFire(tip);
+                        } else if (block == Block::Lava && unit() < 0.01f) {
+                            Block above = Block::Lava;
+                            if (!blockAt(x, y + 1, z, above) || above != Block::Air)
+                                continue;
+                            // LavaParticle: jumps high and falls, 16..80 ticks
+                            spawnDescribedParticle(
+                                "lava", corner + Vec3{unit(), 1.0f, unit()},
+                                Vec3{(unit() - 0.5f) * 3.0f, 1.0f + unit() * 8.0f,
+                                     (unit() - 0.5f) * 3.0f},
+                                1.0f, 1.0f, 1.0f, (0.2f + unit() * 0.2f) * (unit() * 2.0f + 0.2f),
+                                std::floor(16.0f / (unit() * 0.8f + 0.2f)) / 20.0f, 12.0f, 0.02f,
+                                0.0f, true, 0.0f, 0.7f, false, false);
+                        }
+                    }
+                }
+            }
             // FURNACE_FX: a lit furnace shows a small flame and some smoke at its
             // front, like vanilla.
             {
@@ -10942,14 +11017,14 @@ int main() {
         // SPEARS: a spear reaches 1.5 blocks further than any other weapon.
         const ItemStack& meleeReachStack = inventory.selectedStack();
         const float meleeReach =
-            meleeReachStack.isTool() && isSpearTool(meleeReachStack.tool) ? 5.5f : 4.0f;
+            meleeReachStack.isTool() && isSpearTool(meleeReachStack.tool) ? 4.5f : 3.0f;
         bool mobInFront =
             combatEnabled && entityManager.raycast(camera.position, camera.forward(), meleeReach,
                                                    meleeTarget, meleeDistance);
         if (mobInFront && hasTarget && target.distance < meleeDistance) {
             mobInFront = false;
         }
-        if (mobInFront && leftClicked && meleeCooldown <= 0.0f) {
+        if (mobInFront && leftClicked) {
             const auto unit = [&ambientParticles]() { return ambientParticles.random01(); };
             float dx = meleeTarget->position.x - player.position().x;
             float dz = meleeTarget->position.z - player.position().z;
@@ -10961,25 +11036,33 @@ int main() {
             const ItemStack& heldItem = inventory.selectedStack();
             const ToolType heldTool = heldItem.isTool() ? heldItem.tool : ToolType::None;
             const Vec3 playerVelocity = player.velocity();
-            // CRIT_VANILLA: falling, and not in water, not riding, not sprinting.
-            const float criticalSpeed = std::sqrt(playerVelocity.x * playerVelocity.x +
-                                                  playerVelocity.z * playerVelocity.z);
-            const bool criticalSprinting = player.isSprinting() && criticalSpeed > 6.0f;
-            const bool criticalHit = !player.isGrounded() && playerVelocity.y < -0.5f &&
-                                     !player.inWater() && riddenNautilus == nullptr &&
-                                     !criticalSprinting;
+            // JAVA_PLAYER: the charge of the attack, 0..1 (Player.getAttackStrengthScale)
+            const float attackPeriod = std::max(0.05f, toolAttackCooldown(heldTool));
+            const float strength = std::clamp(
+                (attackPeriod - meleeCooldown + 0.025f) / attackPeriod, 0.0f, 1.0f);
+            const bool fullStrength = strength > 0.9f;
+            const bool sprintHit = player.isSprinting() && fullStrength;
+            const bool criticalHit = fullStrength && !player.isGrounded() &&
+                                     playerVelocity.y < 0.0f && !player.inWater() &&
+                                     riddenNautilus == nullptr && !player.isSprinting();
             if (criticalHit) { // CRIT_FX
                 const Vec3 hitCenter{meleeTarget->position.x,
                                      meleeTarget->position.y + meleeTarget->height * 0.6f,
                                      meleeTarget->position.z};
                 for (int particle = 0; particle < 48; ++particle) { // JAVA_PARTICLES
-                    Vec3 aim{};
-                    do {
-                        aim = {unit() * 2.0f - 1.0f, unit() * 2.0f - 1.0f, unit() * 2.0f - 1.0f};
-                    } while (dot(aim, aim) > 1.0f);
+                    const Vec3 aim{unit() * 2.0f - 1.0f, unit() * 2.0f - 1.0f,
+                                   unit() * 2.0f - 1.0f};
+                    if (dot(aim, aim) > 1.0f)
+                        continue; // Java skips the tries outside the sphere
+                    // x/z: a quarter of the width, y: a quarter of the height from the middle
+                    const Vec3 at{meleeTarget->position.x + aim.x * 0.25f * meleeTarget->width,
+                                  meleeTarget->position.y +
+                                      meleeTarget->height * (0.5f + aim.y * 0.25f),
+                                  meleeTarget->position.z + aim.z * 0.25f * meleeTarget->width};
                     const float grey = 0.6f + unit() * 0.3f;
                     const float ticks = std::floor(6.0f / (unit() * 0.8f + 0.6f));
-                    spawnDescribedParticle("crit", hitCenter + aim * 0.25f, aim * 8.0f,
+                    spawnDescribedParticle("crit", at,
+                                           Vec3{aim.x * 8.0f, (aim.y + 0.2f) * 8.0f, aim.z * 8.0f},
                                            grey * 1.0f, grey * 1.0f, grey,
                                            0.15f + unit() * 0.15f, ticks / 20.0f, 8.0f, 7.13f,
                                            0.0f, false, 0.0f, 0.7f, false, false,
@@ -10994,13 +11077,19 @@ int main() {
                                      meleeTarget->position.y + meleeTarget->height * 0.55f,
                                      meleeTarget->position.z};
                 for (int particle = 0; particle < 48; ++particle) { // JAVA_PARTICLES
-                    Vec3 aim{};
-                    do {
-                        aim = {unit() * 2.0f - 1.0f, unit() * 2.0f - 1.0f, unit() * 2.0f - 1.0f};
-                    } while (dot(aim, aim) > 1.0f);
+                    const Vec3 aim{unit() * 2.0f - 1.0f, unit() * 2.0f - 1.0f,
+                                   unit() * 2.0f - 1.0f};
+                    if (dot(aim, aim) > 1.0f)
+                        continue; // Java skips the tries outside the sphere
+                    // x/z: a quarter of the width, y: a quarter of the height from the middle
+                    const Vec3 at{meleeTarget->position.x + aim.x * 0.25f * meleeTarget->width,
+                                  meleeTarget->position.y +
+                                      meleeTarget->height * (0.5f + aim.y * 0.25f),
+                                  meleeTarget->position.z + aim.z * 0.25f * meleeTarget->width};
                     const float grey = 0.6f + unit() * 0.3f;
                     const float ticks = std::floor(6.0f / (unit() * 0.8f + 0.6f));
-                    spawnDescribedParticle("enchanted_hit", hitCenter + aim * 0.25f, aim * 8.0f,
+                    spawnDescribedParticle("enchanted_hit", at,
+                                           Vec3{aim.x * 8.0f, (aim.y + 0.2f) * 8.0f, aim.z * 8.0f},
                                            grey * 0.3f, grey * 0.8f, grey,
                                            0.15f + unit() * 0.15f, ticks / 20.0f, 8.0f, 7.13f,
                                            0.0f, false, 0.0f, 0.7f, false, false,
@@ -11024,10 +11113,11 @@ int main() {
                          toolAttackDamage(heldTool, meleeTarget->mobType()) -
                              statusEffects.weaknessPenalty() +
                              statusEffects.strengthBonus()) // FERMENTED_SPIDER_EYE: Weakness, REDSTONE_STRENGTH_POTION: Strength
-                    * (criticalHit ? 1.5f : 1.0f) // CRIT_DAMAGE: vanilla critical = 1.5x
-                + (sharpnessLevel > 0 ? 0.5f * static_cast<float>(sharpnessLevel) + 0.5f : 0.0f);
+                    * (0.2f + 0.8f * strength * strength) * (criticalHit ? 1.5f : 1.0f)
+                + (sharpnessLevel > 0 ? 0.5f * static_cast<float>(sharpnessLevel) + 0.5f : 0.0f) * strength;
             const float knockbackPower =
-                toolKnockback(heldTool) + 5.0f * static_cast<float>(knockbackLevel);
+                toolKnockback(heldTool) + 5.0f * static_cast<float>(knockbackLevel) +
+                (sprintHit ? 5.0f : 0.0f);
             const int fireAspectLevel =
                 enchantedWeapon.isTool() // ENCHANT_FIRE
                     ? enchantedWeapon.extraEnchantments[enchantmentIndex(EnchantmentId::FireAspect)]
@@ -11040,10 +11130,10 @@ int main() {
                 heldTool == ToolType::StoneSword || heldTool == ToolType::CopperSword ||
                 heldTool == ToolType::NetheriteSword;
             const bool sweepAttack = heldSword && !criticalHit && player.isGrounded() &&
-                                     !criticalSprinting && !player.inWater();
+                                     fullStrength && !player.isSprinting() && !player.inWater();
             soundManager.playGlobalSound(criticalHit   ? MobSound::PlayerAttackCritical
                                          : sweepAttack ? MobSound::PlayerAttackSweep // SWEEP_FX
-                                         : knockbackPower >= 5.5f ? MobSound::PlayerAttackKnockback
+                                         : sprintHit ? MobSound::PlayerAttackKnockback
                                          : heldTool == ToolType::None
                                              ? MobSound::PlayerHit
                                              : MobSound::PlayerAttackStrong);
@@ -11112,6 +11202,8 @@ int main() {
             }
 
             meleeCooldown = toolAttackCooldown(heldTool);
+            if (sprintHit || knockbackLevel > 0)
+                player.stopSprinting(); // JAVA_PLAYER
             lastHitMob = meleeTarget;
             lastHitWasZombie =
                 meleeTarget->mobType() == MobType::Pillager || // PILLAGER

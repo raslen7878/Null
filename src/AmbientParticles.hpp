@@ -639,6 +639,11 @@ void main() {
                     particle.descriptionName = "falling_water";
                 else if (particle.age >= 0.35f && particle.descriptionName == "dripping_lava")
                     particle.descriptionName = "falling_lava";
+                if (particle.descriptionName == "crit" ||
+                    particle.descriptionName == "enchanted_hit") { // CRIT_FADE
+                    particle.green *= std::exp(-0.816f * dt); // x0.96 per tick
+                    particle.blue *= std::exp(-2.107f * dt);  // x0.90 per tick
+                }
                 particle.velocity.y -= particle.gravityAcceleration * dt;
                 particle.velocity = particle.velocity * std::exp(-particle.drag * dt);
                 if (particle.terminalSpeed > 0.0f)
@@ -939,6 +944,10 @@ void main() {
                 sprite = 11 + std::min(7, static_cast<int>(particle.seed * 8.0f));
                 break;
             case AmbientParticleKind::Described: {
+                if (particle.descriptionName == "flame") // TORCH_FX: FlameParticle.getQuadSize
+                    size *= 1.0f - t * t * 0.5f;
+                else if (particle.descriptionName == "lava") // LavaParticle.getQuadSize
+                    size *= 1.0f - t * t;
                 const std::vector<GLuint>* frames =
                     particleResources.frames(particle.descriptionName);
                 if (frames == nullptr || frames->empty())
