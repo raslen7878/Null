@@ -88,7 +88,8 @@ class WorldSave {
     static constexpr std::uint32_t VillageSpacingGeneratorVersion = 78; // VILLAGE_SPACING
     static constexpr std::uint32_t VanillaOreGeneratorVersion = 79; // VANILLA_ORES
     static constexpr std::uint32_t VanillaFlowerGeneratorVersion = 80; // VANILLA_FLOWERS
-    static constexpr std::uint32_t GeneratorVersion = VanillaFlowerGeneratorVersion;
+    static constexpr std::uint32_t FlowerForestGeneratorVersion = 81; // VANILLA_FLOWER_FOREST
+    static constexpr std::uint32_t GeneratorVersion = FlowerForestGeneratorVersion;
 
     struct BlockEdit {
         std::uint32_t index;

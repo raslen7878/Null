@@ -7554,7 +7554,8 @@ constexpr std::uint64_t FernSizeSalt = 93;
 
 // VANILLA_FLOWERS: rare, crowded patches, from Minecraft's flower_plains,
 // flower_default and forest_flowers placed features.
-void placeVanillaFlowers(Chunk& chunk, std::uint64_t seed, const ColumnGrid& grid) {
+void placeVanillaFlowers(Chunk& chunk, std::uint64_t seed, const ColumnGrid& grid,
+                         std::uint32_t generatorVersion) {
     const std::uint64_t salt = fieldSeed(seed, 330);
     for (int cz = chunk.z - 1; cz <= chunk.z + 1; ++cz) {
         for (int cx = chunk.x - 1; cx <= chunk.x + 1; ++cx) {
@@ -7609,6 +7610,34 @@ void placeVanillaFlowers(Chunk& chunk, std::uint64_t seed, const ColumnGrid& gri
                         return Tulips[pick % 4];
                     return pick < 4 ? Common[pick] : Block::Dandelion;
                 });
+            }
+            // VANILLA_FLOWER_FOREST
+            if (generatorVersion >= WorldSave::FlowerForestGeneratorVersion) {
+                // Three chances of 1/2: a slow noise picks the kind, so colours form bands.
+                for (int i = 0; i < 3; ++i) {
+                    if (random(2) != 0)
+                        continue;
+                    patch(BiomeType::FlowerForest, 96, 6, [&](int x, int z) {
+                        static constexpr Block Kinds[11] = {
+                            Block::Dandelion,  Block::Poppy,      Block::Allium,
+                            Block::AzureBluet, Block::RedTulip,   Block::OrangeTulip,
+                            Block::WhiteTulip, Block::PinkTulip,  Block::OxeyeDaisy,
+                            Block::Cornflower, Block::LilyOfTheValley};
+                        const float noise = perlin2(salt + 2, x / 48.0f, z / 48.0f);
+                        const float t = std::clamp(noise * 0.9f + 0.5f, 0.0f, 0.999f);
+                        return Kinds[static_cast<int>(t * 11.0f)];
+                    });
+                }
+                // Tall flowers: 1 chunk in 7, up to three beds.
+                if (random(7) == 0) {
+                    const int beds = std::max(0, random(5) - 1);
+                    for (int i = 0; i < beds; ++i) {
+                        static constexpr Block Tall[3] = {Block::Lilac, Block::RoseBush,
+                                                          Block::Peony};
+                        const Block kind = Tall[random(3)];
+                        patch(BiomeType::FlowerForest, 96, 7, [&](int, int) { return kind; });
+                    }
+                }
             }
             // Forest: poppies and dandelions.
             if (random(32) == 0)
@@ -7718,7 +7747,9 @@ void placePlants(Chunk& chunk, std::uint64_t seed, const ColumnGrid& grid,
             const float flowerRoll = coordinateRandom(seed, worldX, worldZ, FlowerRollSalt);
             const bool patches = // VANILLA_FLOWERS: placed by placeVanillaFlowers
                 generatorVersion >= WorldSave::VanillaFlowerGeneratorVersion &&
-                (column.biome == BiomeType::Plains || column.biome == BiomeType::Forest);
+                (column.biome == BiomeType::Plains || column.biome == BiomeType::Forest ||
+                 (column.biome == BiomeType::FlowerForest &&
+                  generatorVersion >= WorldSave::FlowerForestGeneratorVersion));
             if (!patches && density.flowers > 0.0f && flowerRoll < density.flowers * flowerPatch * 6.0f) {
                 const float kind =
                     perlin2(fieldSeed(seed, FlowerKindSalt), worldX / 17.0f, worldZ / 17.0f);
@@ -9320,7 +9351,7 @@ void World::generateChunkData(Chunk& chunk, std::uint64_t seed, std::uint32_t ge
             profile::Timer timer(profile::Plants);
             placePlants(chunk, seed, grid, generatorVersion);
             if (generatorVersion >= WorldSave::VanillaFlowerGeneratorVersion)
-                placeVanillaFlowers(chunk, seed, grid);
+                placeVanillaFlowers(chunk, seed, grid, generatorVersion);
         }
         {
             profile::Timer timer(profile::Plants);
