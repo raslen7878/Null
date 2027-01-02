@@ -135,6 +135,7 @@ template <class Animal> bool animalIsBaby(const Animal&, long) {
 #include "entities/mobs/passive/horse/Horse.hpp"
 #include "entities/mobs/passive/horse/HorseModel.hpp"
 #include "entities/mobs/passive/irongolem/IronGolem.hpp"      // IRON_GOLEM
+#include "entities/mobs/passive/irongolem/IronGolemBuilder.hpp"
 #include "entities/mobs/passive/irongolem/IronGolemModel.hpp" // IRON_GOLEM
 #include "entities/mobs/passive/llama/Llama.hpp"
 #include "entities/mobs/passive/llama/LlamaModel.hpp"
@@ -152,6 +153,7 @@ template <class Animal> bool animalIsBaby(const Animal&, long) {
 #include "entities/mobs/passive/sheep/Sheep.hpp"
 #include "entities/mobs/passive/sheep/SheepModel.hpp"
 #include "entities/mobs/passive/snowman/Snowman.hpp"      // SNOWMAN
+#include "entities/mobs/passive/snowman/SnowmanBuilder.hpp"
 #include "entities/mobs/passive/snowman/SnowmanModel.hpp" // SNOWMAN
 #include "entities/mobs/passive/armorstand/ArmorStand.hpp"
 #include "Advancements.hpp"
@@ -13937,6 +13939,15 @@ int main() {
                         }
                         if (placeSelectedBlock(world, inventory, target, intersects)) {
                             soundManager.playPlace(placedBlock);
+                            // GOLEMS: the new block may finish an iron golem or a snowman.
+                            // It lands in `placement`, or in `block` when it replaces a plant.
+                            for (const BlockPosition& cell : {target.placement, target.block}) {
+                                if (trySpawnIronGolemFromBlocks(world, entityManager, cell.x,
+                                                                cell.y, cell.z) ||
+                                    trySpawnSnowmanFromBlocks(world, entityManager, cell.x, cell.y,
+                                                              cell.z))
+                                    break;
+                            }
                         }
                     }
                 }

@@ -10,6 +10,7 @@
 #include <fstream>
 #include <iostream>
 #include <map>
+#include <sstream>
 #include <memory>
 #include <string>
 #include <vector>
@@ -17,6 +18,9 @@
 namespace {
 
 std::unique_ptr<SkinModel> standModel;
+std::unique_ptr<SkinModel> armsModel;
+
+constexpr float BreakWindow = 1.0f; // the second hit must come within this time
 std::map<std::string, std::unique_ptr<SkinModel>> layers; // "layer/material"
 
 std::string materialOf(ArmorType type) {
@@ -111,6 +115,7 @@ ArmorStand::ArmorStand(Vec3 feetPosition, float yawDegrees)
 }
 
 void ArmorStand::update(World& world, Vec3, float deltaTime) {
+    sinceHit += deltaTime;
     knockback = Vec3{0.0f, 0.0f, 0.0f};
     velocity.x = 0.0f;
     velocity.z = 0.0f;
@@ -137,7 +142,16 @@ void ArmorStand::update(World& world, Vec3, float deltaTime) {
 }
 
 void ArmorStand::onHurt(bool) {
-    broken = true;
+    if (sinceHit <= BreakWindow)
+        broken = true; // main drops the items and plays the break sound
+    else
+        pendingSounds.push_back(MobSound::ArmorStandHit);
+    sinceHit = 0.0f;
+}
+
+Mat4 ArmorStand::handModel() const {
+    return multiply(Mat4::translationYaw(position, yaw),
+                    translationMatrix(Vec3{-5.0f / 16.0f, 22.0f / 16.0f, 0.0f}));
 }
 
 void ArmorStand::draw(GLuint shaderProgram) const {
@@ -159,6 +173,16 @@ void ArmorStand::draw(GLuint shaderProgram) const {
     }
     if (standModel->isValid())
         standModel->draw(shaderProgram, position, yaw, nullptr, 0);
+    if (!handItem.empty()) { // arms show only while it holds something
+        if (armsModel == nullptr) {
+            const std::vector<ModelPart> arms = {box({-7, 12, -1}, {-5, 24, 1}, 24, 0),
+                                                 box({5, 12, -1}, {7, 24, 1}, 32, 16)};
+            armsModel = std::make_unique<SkinModel>("assets/textures/entity/armorstand/wood.png",
+                                                    arms, 1.0f / 16.0f);
+        }
+        if (armsModel->isValid())
+            armsModel->draw(shaderProgram, position, yaw, nullptr, 0);
+    }
     for (std::size_t slot = 0; slot < ArmorSlotCount; ++slot) {
         if (!armor[slot].isArmor())
             continue;
@@ -172,6 +196,7 @@ void ArmorStand::draw(GLuint shaderProgram) const {
 
 void ArmorStand::shutdown() {
     standModel.reset();
+    armsModel.reset();
     layers.clear();
 }
 
@@ -195,6 +220,14 @@ void ArmorStand::saveAll(const std::filesystem::path& world, const EntityManager
                 for (const auto level : piece.extraEnchantments)
                     out << ' ' << static_cast<int>(level);
             }
+            const ItemStack& hand = stand.handItem;
+            out << ' ' << static_cast<int>(hand.type) << ' ' << hand.count << ' '
+                << static_cast<int>(hand.tool) << ' ' << hand.durability << ' '
+                << static_cast<int>(hand.craftItem) << ' ' << static_cast<int>(hand.armor) << ' '
+                << static_cast<int>(hand.unbreakingLevel) << ' '
+                << static_cast<int>(hand.efficiencyLevel) << ' ' << hand.mending;
+            for (const auto level : hand.extraEnchantments)
+                out << ' ' << static_cast<int>(level);
             out << '\n';
         }
         if (!out) {
@@ -208,9 +241,13 @@ void ArmorStand::saveAll(const std::filesystem::path& world, const EntityManager
 }
 
 void ArmorStand::loadAll(const std::filesystem::path& world, EntityManager& entities) {
-    std::ifstream in(world / "armor_stands.dat");
+    std::ifstream file(world / "armor_stands.dat");
     float x = 0, y = 0, z = 0, yaw = 0;
-    while (in >> x >> y >> z >> yaw) {
+    std::string line;
+    while (std::getline(file, line)) { // one stand per line; old saves have no hand item
+        std::istringstream in(line);
+        if (!(in >> x >> y >> z >> yaw))
+            continue;
         auto stand = std::make_unique<ArmorStand>(Vec3{x, y, z}, yaw);
         for (ItemStack& piece : stand->armor) {
             int type = 0, durability = 0, unbreaking = 0, efficiency = 0;
@@ -233,13 +270,26 @@ void ArmorStand::loadAll(const std::filesystem::path& world, EntityManager& enti
             piece.extraEnchantments = levels;
         }
         if (!in)
-            break;
+            continue;
+        int type = 0, count = 0, tool = 0, durability = 0, craft = 0, worn = 0;
+        int unbreaking = 0, efficiency = 0;
+        bool mending = false;
+        if (in >> type >> count >> tool >> durability >> craft >> worn >> unbreaking >>
+            efficiency >> mending) {
+            ItemStack hand{static_cast<Block>(type),       count,
+                           static_cast<ToolType>(tool),    durability,
+                           static_cast<CraftItem>(craft),  static_cast<ArmorType>(worn)};
+            hand.unbreakingLevel = static_cast<std::uint8_t>(unbreaking);
+            hand.efficiencyLevel = static_cast<std::uint8_t>(efficiency);
+            hand.mending = mending;
+            for (auto& level : hand.extraEnchantments) {
+                int value = 0;
+                in >> value;
+                level = static_cast<std::uint8_t>(value);
+            }
+            if (in && !hand.empty() && hand.count > 0)
+                stand->handItem = hand;
+        }
         entities.spawn(std::move(stand));
     }
-}
-
-// ARMOR_STAND: the right shoulder; drawHeld puts the item down the arm from here.
-Mat4 ArmorStand::handModel() const {
-    return Mat4::translationYaw(position, yaw) *
-           translationMatrix(Vec3{-5.0f / 16.0f, 22.0f / 16.0f, 0.0f});
 }

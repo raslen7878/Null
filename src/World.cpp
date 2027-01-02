@@ -1,3 +1,4 @@
+#include "VanillaOres.hpp"
 #include "World.hpp"
 #include "StructureData.hpp"
 #include "SwampHut.hpp" // SWAMP_HUT
@@ -3165,8 +3166,13 @@ void placeUnderground(Chunk& chunk, std::uint64_t seed, const ColumnGrid& grid,
     for (std::size_t i = 0; i < Veins.size(); ++i) {
         if (i >= 6 && generatorVersion < WorldSave::CaveExpansionGeneratorVersion)
             continue;
+        // VANILLA_ORES: new worlds keep only the gravel pockets (salt 73) of this list.
+        if (generatorVersion >= WorldSave::VanillaOreGeneratorVersion && Veins[i].salt != 73)
+            continue;
         placeVeins(chunk, seed, grid, Veins[i], generatorVersion);
     }
+    if (generatorVersion >= WorldSave::VanillaOreGeneratorVersion)
+        vanillaores::place(chunk, seed, SeaY);
     placeBedrock(chunk, seed);
 }
 
@@ -8853,6 +8859,14 @@ void levelVillageGround(Chunk& chunk, const ColumnGrid& grid, const StructureSit
             const int clearTo = std::min(ChunkHeight - 1, std::max(ground, level) + 24);
             for (int y = level + 1; y <= clearTo; ++y)
                 chunk.set(localX, y, localZ, Block::Air);
+            if (distance <= 1) { // VILLAGE_FOUNDATION: down to the first solid block
+                for (int y = std::min(level, ground) - 1; y >= std::max(1, level - 24); --y) {
+                    const Block here = chunk.get(localX, y, localZ);
+                    if (here != Block::Air && here != Block::Water)
+                        break;
+                    chunk.set(localX, y, localZ, under == Block::Air ? Block::Dirt : under);
+                }
+            }
             if (level != ground) {
                 for (int y = ground; y < level; ++y)
                     chunk.set(localX, y, localZ, under);
@@ -8898,6 +8912,8 @@ void stampStructure(Chunk& chunk, const ColumnGrid& grid, const StructureSite& s
             for (int layer = 0; layer < v.sizeY; ++layer) {
                 const Block block = structures::blockAt(v, site.turn, localCellX, layer, localCellZ);
                 if (block == structures::IgnoreBlock)
+                    continue;
+                if (block == Block::Air && villageColumn && layer < v.embed) // VILLAGE_FOUNDATION
                     continue;
                 if (bottomLayer < 0 && block != Block::Air && block != Block::Water) {
                     bottomLayer = layer;
