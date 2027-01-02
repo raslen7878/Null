@@ -38,6 +38,14 @@ public:
     bool dying() const { return isDying; }
     bool angered() const { return angerTimer > 0.0f; }
     PiglinPose pose() const;
+    // PIGLIN_BARTER
+    bool wantsBarter() const { return !isDying && !angered() && admireTimer <= 0.0f && !rewardDue; }
+    void startAdmiring() { admireTimer = 6.0f; }
+    bool takeBarterReward() {
+        const bool due = rewardDue;
+        rewardDue = false;
+        return due;
+    }
     PiglinEvents takeEvents();
 
 protected:
@@ -81,6 +89,8 @@ private:
     float headPitch{0.0f};
 
     PiglinEvents events;
+    float admireTimer{0.0f}; // PIGLIN_BARTER
+    bool rewardDue{false};
 };
 
 } // namespace nether

@@ -11,4 +11,6 @@ namespace structures {
 const Kind* villageDataKind(const char* name);
 // VILLAGE_TERRAIN: the column whose ground height moves the column (lx, lz) of a village variant.
 bool villageGroundAnchor(const Variant& v, int lx, int lz, int& anchorX, int& anchorZ);
+// VILLAGE_LOOT: the table of the chest at this cell of a variant, or nullptr.
+const char* villageChestTable(const Variant& v, int lx, int ly, int lz);
 }

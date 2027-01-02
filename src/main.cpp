@@ -3888,6 +3888,65 @@ int main() {
                 nether::NetherLink netherLink; // REDSTONE_NETHER_LINK2
                 netherLink.hasEntry = true;
                 netherLink.saveDirectory = worldDirectory.string(); // NETHER_SAVE
+                netherLink.takeHeldGold = [&]() { // PIGLIN_BARTER
+                    const ItemStack& held = inventory.selectedStack();
+                    if (!held.isCraftItem() || held.craftItem != CraftItem::GoldIngot)
+                        return false;
+                    return inventory.remove(
+                        Inventory::MainSlotCount + inventory.selectedHotbar(), 1);
+                };
+                netherLink.takeThrownGold = [&](Vec3 at) {
+                    return droppedItems.takeOneWith(
+                        {at.x - 2.5f, at.y - 1.0f, at.z - 2.5f},
+                        {at.x + 2.5f, at.y + 2.0f, at.z + 2.5f}, [](const ItemStack& item) {
+                            return item.craftItem == CraftItem::GoldIngot;
+                        });
+                };
+                netherLink.giveBarter = [&](Vec3 from, Vec3 towards) {
+                    static std::mt19937 barterRandom{std::random_device{}()};
+                    struct Barter {
+                        CraftItem item; // None = the block
+                        Block block;
+                        int low, high, weight;
+                    };
+                    static const Barter table[] = {
+                        {CraftItem::Quartz, Block::Air, 5, 12, 20},
+                        {CraftItem::Leather, Block::Air, 2, 4, 40},
+                        {CraftItem::String, Block::Air, 3, 9, 20},
+                        {CraftItem::IronNugget, Block::Air, 10, 36, 10},
+                        {CraftItem::Arrow, Block::Air, 6, 12, 40},
+                        {CraftItem::EnderPearl, Block::Air, 2, 4, 10},
+                        {CraftItem::FireResistancePotion, Block::Air, 1, 1, 8},
+                        {CraftItem::SplashFireResistancePotion, Block::Air, 1, 1, 8},
+                        {CraftItem::None, Block::Gravel, 8, 16, 40},
+                        {CraftItem::None, Block::Blackstone, 8, 16, 40},
+                        {CraftItem::None, Block::SouldSand, 2, 8, 40},
+                        {CraftItem::None, Block::Obsidian, 1, 1, 40},
+                        {CraftItem::None, Block::CryingObsidian, 1, 3, 40}};
+                    int total = 0;
+                    for (const Barter& barter : table)
+                        total += barter.weight;
+                    int roll = std::uniform_int_distribution<int>(0, total - 1)(barterRandom);
+                    const Barter* chosen = &table[0];
+                    for (const Barter& barter : table) {
+                        if (roll < barter.weight) {
+                            chosen = &barter;
+                            break;
+                        }
+                        roll -= barter.weight;
+                    }
+                    const int count = std::uniform_int_distribution<int>(chosen->low,
+                                                                         chosen->high)(barterRandom);
+                    const Vec3 velocity{towards.x * 3.0f, 2.0f, towards.z * 3.0f};
+                    const bool spawned =
+                        chosen->item != CraftItem::None
+                            ? droppedItems.spawnCraftStack(chosen->item, count, from, velocity,
+                                                           false, 0.0f, 0.6f)
+                            : droppedItems.spawnStack(chosen->block, count, from, velocity, false,
+                                                      0.0f, 0.6f);
+                    if (spawned)
+                        droppedItems.markLastAsNether(true);
+                };
                 netherLink.standOnMagma = [&]() { // MAGMA_DAMAGE
                     static double nextMagmaHit = 0.0;
                     if (glfwGetTime() < nextMagmaHit || statusEffects.fireImmune())

@@ -5,6 +5,7 @@
 
 src/VillageData.cpp holds Mojang's designs: it is in .gitignore, keep it out of GitHub.
 """
+import copy
 import json
 import random
 import re
@@ -21,7 +22,7 @@ VARIANTS = 8
 POOLS = ROOT / "tools" / "village_pools.json"
 RADIUS = 40      # pieces stay this close to the centre (World.cpp reaches 48 blocks)
 MAX_DEPTH = 6
-CROPS = {"melon_stem": ("MelonStem", 7), "pumpkin_stem": ("PumpkinStem", 7), "wheat": ("WheatStage", 7), "carrots": ("CarrotStage", 3),
+CROPS = {"sweet_berry_bush": ("SweetBerryBush", 3), "melon_stem": ("MelonStem", 7), "pumpkin_stem": ("PumpkinStem", 7), "wheat": ("WheatStage", 7), "carrots": ("CarrotStage", 3),
          "potatoes": ("PotatoStage", 3), "beetroots": ("BeetrootStage", 3)}
 
 
@@ -77,7 +78,31 @@ def read_piece(path):
         jigsaw["joint"] = nbt.get("joint")
         jigsaw["selection"] = nbt.get("selection_priority", 0)
         jigsaw["placement"] = nbt.get("placement_priority", 0)
+    piece.loot = {}
+    for block in cs.load_nbt(path).get("blocks", []):
+        table = (block.get("nbt") or {}).get("LootTable")
+        if table:
+            piece.loot[tuple(block["pos"])] = table.replace("minecraft:", "").removeprefix("chests/")
     return piece
+
+
+def process(placed, lists, rng):
+    """Apply each piece's processor list to its own copy of the cells."""
+    for node in placed:
+        rules = lists.get(node.element.get("processors"), [])
+        if not rules:
+            continue
+        piece = copy.copy(node.piece)
+        piece.cells = {}
+        for pos, (name, props) in node.piece.cells.items():
+            for source, chance, result in rules:
+                hit = (name.endswith("_door") if source == "#door" else name == source)
+                if hit and rng.random() < chance:
+                    same = name.rsplit("_", 1)[-1] == result.rsplit("_", 1)[-1]
+                    name, props = result, (props if same else {})
+                    break
+            piece.cells[pos] = (name, props)
+        node.piece = piece
 
 
 CACHE = {}
@@ -160,14 +185,28 @@ def ground_code(tables):
     return "\n".join(lines)
 
 
+def chest_code(chests):
+    lines = ["", "namespace structures {",
+             "const char* villageChestTable(const Variant& v, int x, int y, int z) {"]
+    for ref, x, y, z, table in chests:
+        lines.append(f"    if (&v == &{ref} && x == {x} && y == {y} && z == {z}) return \"{table}\";")
+    lines += ["    return nullptr;", "}", "}  // namespace structures", ""]
+    return "\n".join(lines)
+
+
 def main():
     if not POOLS.exists():
         raise SystemExit(f"ERROR: {POOLS} not found: run tools/extract_village_pools.py first")
     assembler = village_jigsaw.Assembler(json.loads(POOLS.read_text(encoding="utf-8")), load_template)
     game = cs.Game(ROOT / "src" / "Chunk.hpp", ROOT / "src" / "ShapedBlocks.hpp")
     mapper = VillageMapper(game, 0)
+    rules_file = ROOT / "tools" / "village_processors.json"
+    if not rules_file.exists():
+        raise SystemExit("ERROR: run tools/extract_village_processors.py first")
+    processors = json.loads(rules_file.read_text(encoding="utf-8"))
     kinds = []
     tables = []
+    chests = []
     for style in STYLES:
         if not (SOURCE / style / "town_centers").is_dir():
             continue
@@ -175,6 +214,7 @@ def main():
         for number in range(VARIANTS):
             placed = assembler.assemble(f"village/{style}/town_centers",
                                         random.Random(f"{style}{number}"))
+            process(placed, processors, random.Random(f"p{style}{number}"))
             cells, size, mins = cs.flatten(
                 sorted(placed, key=lambda n: not getattr(n.piece, "feature", False)))
             keep_roads(placed, cells, mins)
@@ -183,6 +223,10 @@ def main():
             data = cs.VariantData(f"kVillage{style.title()}{number}", cells, size, mapper,
                                   ground + 1, anchor, "covered")
             variants.append(data)
+            for node in placed:
+                for pos, table in getattr(node.piece, "loot", {}).items():
+                    x, y, z = (a - b for a, b in zip(node.world(pos), mins))
+                    chests.append((f"village_{style}Variants[{number}]", x, y, z, table))
             columns, anchors = ground_columns(placed, size, mins)
             open_road_columns(cells, size, columns)
             tables.append((data.ident, f"village_{style}Variants[{number}]", size, columns, anchors))
@@ -194,7 +238,10 @@ def main():
     text = text.replace("const Kind* findKind(const char* name)", "const Kind* villageDataKind(const char* name)")
     text = text.replace('#include "StructureData.hpp"', '#include "VillageStructure.hpp"')
     (ROOT / "src" / "VillageData.cpp").write_text(text + ground_code(tables), encoding="utf-8")
+    with open(ROOT / "src" / "VillageData.cpp", "a", encoding="utf-8") as out:
+        out.write(chest_code(chests))
     print("wrote src/VillageData.cpp")
+    print(f"chests with a loot table: {len(chests)}")
     print(f"features placed: {assembler.features}")
     if assembler.missing:
         print(f"missing .nbt files ({len(assembler.missing)}):", sorted(assembler.missing)[:10])

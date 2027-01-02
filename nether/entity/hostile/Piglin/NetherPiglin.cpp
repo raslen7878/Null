@@ -78,6 +78,7 @@ bool NetherPiglin::hurt(float damage, Vec3 impulse) {
     hurtTimer = HurtDuration;
     knockbackTimer = 0.25f;
     angerTimer = AngerSeconds;
+    admireTimer = 0.0f; // PIGLIN_BARTER: a hit ends the deal
     alertPending = true;
     attackTimer = 0.0f;
     hitPending = false;
@@ -183,6 +184,19 @@ void NetherPiglin::think(float rawDelta, const EntityContext& context) {
     const BlockQuery* liquid = context.liquidAt ? &context.liquidAt : nullptr;
     static const BlockQuery NoLiquid;
     const BlockQuery& liquidRef = liquid ? *liquid : NoLiquid;
+
+    if (admireTimer > 0.0f) { // PIGLIN_BARTER: stand still and look at the ingot
+        admireTimer -= dt;
+        if (admireTimer <= 0.0f) rewardDue = true;
+        velocityVector.x = 0.0f;
+        velocityVector.z = 0.0f;
+        const float ease = std::min(1.0f, 8.0f * dt);
+        headYaw += (0.0f - headYaw) * ease;
+        headPitch += (-0.55f - headPitch) * ease;
+        attackTimer = 0.0f;
+        hitPending = false;
+        return;
+    }
 
     // --- decide: hunt the player or wander --------------------------------
     const bool hostile = angerTimer > 0.0f || !context.playerWearsGold;

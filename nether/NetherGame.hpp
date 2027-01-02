@@ -21,6 +21,10 @@ struct NetherLink {
     // in: where the player stood in the overworld when entering
     bool hasEntry{false};
     std::string saveDirectory; // NETHER_SAVE: the world folder (empty = do not save)
+    // PIGLIN_BARTER
+    std::function<bool()> takeHeldGold;            // one gold ingot from the hand
+    std::function<bool(::Vec3)> takeThrownGold;    // one gold ingot lying near this point
+    std::function<void(::Vec3, ::Vec3)> giveBarter; // (from, towards the player)
     std::function<void()> standOnMagma; // MAGMA_DAMAGE
     float entryX{0.0f}, entryY{0.0f}, entryZ{0.0f};
     // out: the player left through a portal -> overworld position of the portal it belongs to

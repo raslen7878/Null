@@ -3,4 +3,5 @@
 namespace structures {
 const Kind* villageDataKind(const char*) { return nullptr; }
 bool villageGroundAnchor(const Variant&, int, int, int&, int&) { return false; }
+const char* villageChestTable(const Variant&, int, int, int) { return nullptr; }
 }

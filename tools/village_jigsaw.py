@@ -134,6 +134,7 @@ class Assembler:
         cz = (root.bbox[0][2] + root.bbox[1][2]) // 2
         root = Node(piece, turns, (-cx, 0, -cz), True)
         root.anchor = (0, 0)
+        root.element = element
         area = Space(((-MAX_DISTANCE, -MAX_DISTANCE, -MAX_DISTANCE),
                       (MAX_DISTANCE, MAX_DISTANCE, MAX_DISTANCE)), [root.bbox])
         placed = [root]
@@ -196,6 +197,7 @@ class Assembler:
                     if not space.fits(node.bbox):
                         continue
                     space.taken.append(node.bbox)
+                    node.element = element
                     if element["type"] == "feature":
                         self.features += 1
                     if not rigid:

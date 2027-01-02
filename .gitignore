@@ -46,3 +46,5 @@ assets/data/
 src/VillageData.cpp
 tools/village_pools.json
 tools/village_pools.json
+
+tools/village_processors.json

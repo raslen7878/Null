@@ -6,6 +6,7 @@
 #include "NetherTextureAtlas.hpp"
 #include "NetherWorld.hpp"
 #include "entity/hostile/zombifiedpiglin/NetherZombifiedPiglin.hpp"
+#include "entity/hostile/Piglin/NetherPiglin.hpp" // PIGLIN_BARTER
 #include "entities/NetherEntityManager.hpp"
 #include "entities/NetherMobRenderer.hpp"
 #include "entities/NetherTextureCache.hpp"
@@ -1697,6 +1698,50 @@ void main() {
             }
         }
         // --- magma cube spawner end ---------------------------------------------
+
+        if (link != nullptr && link->takeHeldGold && link->takeThrownGold && link->giveBarter) {
+            // --- PIGLIN_BARTER -----------------------------------------------------
+            static bool previousBarterButton = false;
+            const bool barterButton = !inventoryOpen
+                && glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_RIGHT) == GLFW_PRESS;
+            const bool clicked = barterButton && !previousBarterButton;
+            previousBarterButton = barterButton;
+            nether::NetherPiglin* aimed = nullptr;
+            float aimedDistance = 3.4f;
+            for (std::size_t i = 0; i < entities.size(); ++i) {
+                auto* mob = entities.at(i);
+                if (mob == nullptr || !mob->isAlive()
+                    || mob->type() != nether::EntityType::Piglin) continue;
+                auto* piglin = static_cast<nether::NetherPiglin*>(mob);
+                const nether::Vec3 at = piglin->position();
+                if (piglin->takeBarterReward()) {
+                    const float dx = feet.x - at.x;
+                    const float dz = feet.z - at.z;
+                    const float length = std::max(0.001f, std::sqrt(dx * dx + dz * dz));
+                    link->giveBarter(::Vec3{at.x, at.y + 1.3f, at.z},
+                                     ::Vec3{dx / length, 0.0f, dz / length});
+                }
+                if (!piglin->wantsBarter()) continue;
+                if (link->takeThrownGold(::Vec3{at.x, at.y, at.z})) {
+                    piglin->startAdmiring();
+                    continue;
+                }
+                // The nearest Piglin under the crosshair: walk the view ray to its body.
+                for (float t = 0.0f; t < aimedDistance; t += 0.05f) {
+                    const float x = eye.x + viewDirection.x * t;
+                    const float y = eye.y + viewDirection.y * t;
+                    const float z = eye.z + viewDirection.z * t;
+                    if (std::abs(x - at.x) <= piglin->width() * 0.5f
+                        && std::abs(z - at.z) <= piglin->width() * 0.5f
+                        && y >= at.y && y <= at.y + piglin->height()) {
+                        aimed = piglin;
+                        aimedDistance = t;
+                        break;
+                    }
+                }
+            }
+            if (clicked && aimed != nullptr && link->takeHeldGold()) aimed->startAdmiring();
+        }
 
         // --- crimson hoglin spawner begin ---------------------------------------
         {

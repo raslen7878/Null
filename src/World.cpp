@@ -9361,14 +9361,26 @@ std::string World::structureLootTable(int x, int y, int z) const {
                 const structures::Variant& v = *site.variant;
                 const int dx = x - site.minX;
                 const int dz = z - site.minZ;
-                const int layer = y - site.y0;
-                if (dx < 0 || dz < 0 || layer < 0 || layer >= v.sizeY ||
+                int layer = y - site.y0;
+                if (dx < 0 || dz < 0 ||
                     dx >= structures::footprintWidth(v, site.turn) ||
                     dz >= structures::footprintDepth(v, site.turn))
                     continue;
                 int localX = 0;
                 int localZ = 0;
                 structures::toLocal(v, site.turn, dx, dz, localX, localZ);
+                int anchorX = 0;
+                int anchorZ = 0;
+                if (structures::villageGroundAnchor(v, localX, localZ, anchorX, anchorZ)) { // VILLAGE_LOOT
+                    int turnedX = 0;
+                    int turnedZ = 0;
+                    structures::toTurned(v, site.turn, anchorX, anchorZ, turnedX, turnedZ);
+                    const int surface = sampleColumn(worldSeed, site.minX + turnedX, site.minZ + turnedZ,
+                                                     worldGeneratorVersion).height;
+                    layer -= std::clamp(std::max(surface, SeaY) - site.centerHeight, -10, 10);
+                }
+                if (layer < 0 || layer >= v.sizeY)
+                    continue;
                 if (structures::blockAt(v, site.turn, localX, layer, localZ) != Block::Chest)
                     continue;
                 const std::string name = rule.kind;
@@ -9379,6 +9391,8 @@ std::string World::structureLootTable(int x, int y, int z) const {
                 if (name == "ruined_portal" || name == "pillager_outpost")
                     return name;
                 if (name == "village") {
+                    if (const char* table = structures::villageChestTable(v, localX, layer, localZ))
+                        return table;
                     switch (sampleColumn(worldSeed, x, z, worldGeneratorVersion).biome) {
                     case BiomeType::Desert: return "village/village_desert_house";
                     case BiomeType::Savanna: return "village/village_savanna_house";
