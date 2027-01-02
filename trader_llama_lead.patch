@@ -1,0 +1,832 @@
+diff --git a/src/Crafting.cpp b/src/Crafting.cpp
+index 4471120..6e6253c 100644
+--- a/src/Crafting.cpp
++++ b/src/Crafting.cpp
+@@ -2560,7 +2560,11 @@ constexpr std::array<CraftRecipe, static_cast<std::size_t>(CraftRecipeId::Count)
+      // ARMOR_STAND: 6 sticks and a smooth stone slab
+      {CraftRecipeId::ArmorStand, "Armor Stand",
+       {Block::Air, CraftItem::Stick, 6}, {Block::SmoothStoneSlab, CraftItem::None, 1},
+-      CraftItem::ArmorStand, ToolType::None, 1}}};
++      CraftItem::ArmorStand, ToolType::None, 1},
++     // LEADS: 4 string and a slime ball
++     {CraftRecipeId::Lead, "Lead",
++      {Block::Air, CraftItem::String, 4}, {Block::Air, CraftItem::SlimeBall, 1},
++      CraftItem::Lead, ToolType::None, 2}}};
+ 
+ #undef CONCRETE_POWDER_RECIPE
+ #undef TERRACOTTA_DYE_RECIPE
+@@ -4312,7 +4316,10 @@ constexpr std::array<CraftPattern, static_cast<std::size_t>(CraftRecipeId::Count
+       {RecipeIngredient{Block::Air, CraftItem::NetheriteScrap, 1}, RecipeIngredient{Block::Air, CraftItem::NetheriteScrap, 1}, RecipeIngredient{Block::Air, CraftItem::NetheriteScrap, 1}, RecipeIngredient{Block::Air, CraftItem::NetheriteScrap, 1}, RecipeIngredient{Block::Air, CraftItem::GoldIngot, 1}, RecipeIngredient{Block::Air, CraftItem::GoldIngot, 1}, RecipeIngredient{Block::Air, CraftItem::GoldIngot, 1}, RecipeIngredient{Block::Air, CraftItem::GoldIngot, 1}}},
+      // Armor Stand (ARMOR_STAND)
+      {3, 3, false, true,
+-      {RecipeIngredient{Block::Air, CraftItem::Stick, 1}, RecipeIngredient{Block::Air, CraftItem::Stick, 1}, RecipeIngredient{Block::Air, CraftItem::Stick, 1}, RecipeIngredient{}, RecipeIngredient{Block::Air, CraftItem::Stick, 1}, RecipeIngredient{}, RecipeIngredient{Block::Air, CraftItem::Stick, 1}, RecipeIngredient{Block::SmoothStoneSlab, CraftItem::None, 1}, RecipeIngredient{Block::Air, CraftItem::Stick, 1}}}}};
++      {RecipeIngredient{Block::Air, CraftItem::Stick, 1}, RecipeIngredient{Block::Air, CraftItem::Stick, 1}, RecipeIngredient{Block::Air, CraftItem::Stick, 1}, RecipeIngredient{}, RecipeIngredient{Block::Air, CraftItem::Stick, 1}, RecipeIngredient{}, RecipeIngredient{Block::Air, CraftItem::Stick, 1}, RecipeIngredient{Block::SmoothStoneSlab, CraftItem::None, 1}, RecipeIngredient{Block::Air, CraftItem::Stick, 1}}},
++     // Lead (LEADS)
++     {3, 3, true, true,
++      {RecipeIngredient{Block::Air, CraftItem::String, 1}, RecipeIngredient{Block::Air, CraftItem::String, 1}, RecipeIngredient{}, RecipeIngredient{Block::Air, CraftItem::String, 1}, RecipeIngredient{Block::Air, CraftItem::SlimeBall, 1}, RecipeIngredient{}, RecipeIngredient{}, RecipeIngredient{}, RecipeIngredient{Block::Air, CraftItem::String, 1}}}}};
+ 
+ #undef REDSTONE_BUTTON_PATTERN
+ #undef REDSTONE_PLATE_PATTERN
+diff --git a/src/Crafting.hpp b/src/Crafting.hpp
+index f9ec18b..fab207e 100644
+--- a/src/Crafting.hpp
++++ b/src/Crafting.hpp
+@@ -367,6 +367,7 @@ enum class CraftRecipeId : std::size_t {
+     SmithingTable,   // SMITHING_TABLE
+     NetheriteIngot,  // NETHERITE
+     ArmorStand,      // ARMOR_STAND
++    Lead,            // LEADS
+     Count
+ };
+ 
+diff --git a/src/DroppedItems.cpp b/src/DroppedItems.cpp
+index 59e3ecc..d0ffeb1 100644
+--- a/src/DroppedItems.cpp
++++ b/src/DroppedItems.cpp
+@@ -480,6 +480,8 @@ int craftItemTile(CraftItem item) {
+         return static_cast<int>(UiTextureTile::OminousBottle);
+     case CraftItem::GlowInkSac: // GLOW_INK
+         return static_cast<int>(UiTextureTile::GlowInkSac);
++    case CraftItem::Lead: // LEADS
++        return static_cast<int>(UiTextureTile::Lead);
+     case CraftItem::ArmorStand: // ARMOR_STAND
+         return static_cast<int>(UiTextureTile::ArmorStand);
+     case CraftItem::NetheriteIngot: // NETHERITE
+diff --git a/src/HandRenderer.hpp b/src/HandRenderer.hpp
+index 8a5f2a4..e1c7f06 100644
+--- a/src/HandRenderer.hpp
++++ b/src/HandRenderer.hpp
+@@ -939,6 +939,8 @@ class HandRenderer {
+         return static_cast<int>(UiTextureTile::OminousBottle);
+     case CraftItem::GlowInkSac: // GLOW_INK
+         return static_cast<int>(UiTextureTile::GlowInkSac);
++    case CraftItem::Lead: // LEADS
++        return static_cast<int>(UiTextureTile::Lead);
+     case CraftItem::ArmorStand: // ARMOR_STAND
+         return static_cast<int>(UiTextureTile::ArmorStand);
+     case CraftItem::NetheriteIngot: // NETHERITE
+diff --git a/src/Inventory.cpp b/src/Inventory.cpp
+index bf9f58f..d1dca79 100644
+--- a/src/Inventory.cpp
++++ b/src/Inventory.cpp
+@@ -2374,6 +2374,8 @@ const char* craftItemDisplayName(CraftItem item) {
+         return "Cooked Salmon"; // FISH_ITEMS
+     case CraftItem::InkSac:
+         return "Ink Sac"; // FISH_ITEMS
++    case CraftItem::Lead:
++        return "Lead"; // LEADS
+     case CraftItem::ArmorStand:
+         return "Armor Stand"; // ARMOR_STAND
+     case CraftItem::GlowInkSac:
+diff --git a/src/Inventory.hpp b/src/Inventory.hpp
+index 9a4f4f4..72e65ff 100644
+--- a/src/Inventory.hpp
++++ b/src/Inventory.hpp
+@@ -385,7 +385,8 @@ enum class CraftItem : std::uint16_t {
+     GlowInkSac = 276, // GLOW_INK
+     ArmorStand = 277, // ARMOR_STAND
+     OminousBottle = 278, // OMINOUS_BOTTLE
+-    Count = 279
++    Lead = 279, // LEADS
++    Count = 280
+ };
+ 
+ inline bool isValidCraftItem(CraftItem item) {
+diff --git a/src/InventoryUI.cpp b/src/InventoryUI.cpp
+index bfae8e6..12b7db6 100644
+--- a/src/InventoryUI.cpp
++++ b/src/InventoryUI.cpp
+@@ -1617,7 +1617,7 @@ void InventoryUI::addCraftItemIcon(float x, float y, float size, CraftItem item,
+                || item == CraftItem::PufferfishBucket                           // FISH_BUCKET
+                || item == CraftItem::TropicalFishBucket                         // FISH_BUCKET
+                || item == CraftItem::AxolotlBucket                              // AXOLOTL_BUCKET
+-               || item == CraftItem::ArmadilloScute || item == CraftItem::Paper || item == CraftItem::RabbitHide || item == CraftItem::PumpkinPie || item == CraftItem::RabbitStew || item == CraftItem::Clock || item == CraftItem::TotemOfUndying || item == CraftItem::AncientDebris || item == CraftItem::NetheriteScrap || item == CraftItem::NetheriteIngot || item == CraftItem::GlowInkSac || item == CraftItem::OminousBottle || item == CraftItem::ArmorStand || isBannerPatternItem(item) // CARTOGRAPHY_TABLE
++               || item == CraftItem::ArmadilloScute || item == CraftItem::Paper || item == CraftItem::RabbitHide || item == CraftItem::PumpkinPie || item == CraftItem::RabbitStew || item == CraftItem::Clock || item == CraftItem::TotemOfUndying || item == CraftItem::AncientDebris || item == CraftItem::NetheriteScrap || item == CraftItem::NetheriteIngot || item == CraftItem::GlowInkSac || item == CraftItem::OminousBottle || item == CraftItem::ArmorStand || item == CraftItem::Lead || isBannerPatternItem(item) // CARTOGRAPHY_TABLE
+                || item == CraftItem::Compass                                    // MAPS
+                || item == CraftItem::EmptyMap                                   // MAPS
+                || item == CraftItem::FilledMap                                  // MAPS
+@@ -1706,6 +1706,7 @@ void InventoryUI::addCraftItemIcon(float x, float y, float size, CraftItem item,
+             : item == CraftItem::GlowInkSac ? UiTextureTile::GlowInkSac
+             : item == CraftItem::OminousBottle ? UiTextureTile::OminousBottle
+             : item == CraftItem::ArmorStand ? UiTextureTile::ArmorStand
++            : item == CraftItem::Lead ? UiTextureTile::Lead
+             : item == CraftItem::TotemOfUndying ? UiTextureTile::Totem
+             : item == CraftItem::Clock ? UiTextureTile::Clock
+             : isBannerPatternItem(item) // BANNER_PATTERN_ITEMS
+diff --git a/src/Leads.cpp b/src/Leads.cpp
+new file mode 100644
+index 0000000..79ba4aa
+--- /dev/null
++++ b/src/Leads.cpp
+@@ -0,0 +1,158 @@
++#include "Leads.hpp"
++
++#include "TextureAtlas.hpp"
++#include "World.hpp"
++#include "entities/core/EntityPhysics.hpp"
++#include "entities/render/SkinModel.hpp"
++
++#include <algorithm>
++#include <cmath>
++#include <memory>
++
++namespace leads {
++namespace {
++std::unique_ptr<SkinModel> ropeKnot;
++}
++
++bool canLeash(MobType type) {
++    switch (type) {
++    case MobType::Sheep:
++    case MobType::Cow:
++    case MobType::Pig:
++    case MobType::Chicken:
++    case MobType::Rabbit:
++    case MobType::Camel:
++    case MobType::Horse:
++    case MobType::Donkey:
++    case MobType::Mule:
++    case MobType::Llama:
++    case MobType::Wolf:
++    case MobType::Cat:
++    case MobType::Ocelot:
++    case MobType::Fox:
++    case MobType::Goat:
++    case MobType::PolarBear:
++    case MobType::Panda:
++    case MobType::Armadillo:
++        return true;
++    default:
++        return false;
++    }
++}
++
++void update(const World& world, EntityManager& entities, Vec3 playerFeet, float deltaTime,
++            std::vector<Vec3>& dropped) {
++    for (const auto& entity : entities.entities()) {
++        if (!entity->leashed || entity->dead)
++            continue;
++        Vec3 anchor = playerFeet;
++        if (entity->leashHolder != nullptr) { // a trader llama
++            const Entity* holder = nullptr;
++            for (const auto& other : entities.entities()) {
++                if (other.get() == entity->leashHolder)
++                    holder = other.get();
++            }
++            if (holder == nullptr || holder->dying || holder->dead) {
++                // The trader left: his llamas leave too. He was killed: they stay, free.
++                if (holder == nullptr || !holder->dying)
++                    entity->dead = true;
++                entity->leashed = false;
++                entity->leashHolder = nullptr;
++                continue;
++            }
++            anchor = holder->position;
++        } else if (entity->leashTied) {
++            anchor = entity->leashAnchor;
++            Block block = Block::Air;
++            if (world.tryGetBlockAtWorld(static_cast<int>(std::floor(anchor.x)),
++                                         static_cast<int>(std::floor(anchor.y)),
++                                         static_cast<int>(std::floor(anchor.z)), block) &&
++                !isFenceBlock(block)) { // the fence was broken
++                entity->leashed = entity->leashTied = false;
++                dropped.push_back(anchor);
++                continue;
++            }
++        }
++        const float dx = anchor.x - entity->position.x;
++        const float dy = anchor.y - entity->position.y;
++        const float dz = anchor.z - entity->position.z;
++        const float flat = std::sqrt(dx * dx + dz * dz);
++        const float distance = std::sqrt(flat * flat + dy * dy);
++        if (distance > 12.0f || entity->dying) {
++            if (entity->leashHolder != nullptr) {
++                entity->position = anchor; // a trader llama never gets lost
++            } else {
++                entity->leashed = entity->leashTied = false;
++                dropped.push_back(entity->position);
++                continue;
++            }
++        } else if (distance > 4.0f && flat > 0.1f) {
++            const float step = std::min(0.3f, (distance - 4.0f) * 3.0f * deltaTime);
++            bool blocked = EntityPhysics::moveAxis(world, entity->position, 0, dx / flat * step,
++                                                   entity->width, entity->height);
++            blocked = EntityPhysics::moveAxis(world, entity->position, 2, dz / flat * step,
++                                              entity->width, entity->height) ||
++                      blocked;
++            if (blocked && entity->grounded)
++                entity->velocity.y = 7.0f; // hop over one block
++            entity->yaw = std::atan2(dx, dz) * 57.29577951f;
++        }
++        // Where the rope ends: the hand, the trader or the knot.
++        entity->leashEnd = entity->leashTied ? anchor : Vec3{anchor.x, anchor.y + 0.9f, anchor.z};
++    }
++}
++
++bool tieToFence(EntityManager& entities, int x, int y, int z) {
++    bool tied = false;
++    for (const auto& entity : entities.entities()) {
++        if (entity->leashed && !entity->leashTied && entity->leashHolder == nullptr) {
++            entity->leashTied = true;
++            entity->leashAnchor = Vec3{static_cast<float>(x) + 0.5f, static_cast<float>(y) + 0.6f,
++                                       static_cast<float>(z) + 0.5f};
++            entity->leashEnd = entity->leashAnchor;
++            tied = true;
++        }
++    }
++    return tied;
++}
++
++void draw(GLuint shaderProgram, const EntityManager& entities) {
++    for (const auto& entity : entities.entities()) {
++        if (!entity->leashed || entity->dead)
++            continue;
++        if (ropeKnot == nullptr) { // a small brown cube, drawn many times along the rope
++            LoadedImage skin;
++            skin.width = skin.height = 16;
++            for (int pixel = 0; pixel < 16 * 16; ++pixel) {
++                const bool dark = (pixel % 3) == 0;
++                skin.rgba.insert(skin.rgba.end(),
++                                 {static_cast<unsigned char>(dark ? 92 : 128),
++                                  static_cast<unsigned char>(dark ? 66 : 94),
++                                  static_cast<unsigned char>(dark ? 40 : 58), 255});
++            }
++            const std::vector<ModelPart> cube = {
++                {{0.0f, 0.0f, 0.0f}, {-0.5f, -0.5f, -0.5f}, {0.5f, 0.5f, 0.5f}, 0, 0}};
++            ropeKnot = std::make_unique<SkinModel>(skin, cube, 1.0f / 16.0f);
++        }
++        if (!ropeKnot->isValid())
++            return;
++        const Vec3 from{entity->position.x, entity->position.y + entity->height * 0.7f,
++                        entity->position.z};
++        const Vec3 to = entity->leashEnd;
++        const float dx = to.x - from.x, dy = to.y - from.y, dz = to.z - from.z;
++        const int count =
++            std::min(200, 2 + static_cast<int>(std::sqrt(dx * dx + dy * dy + dz * dz) / 0.06f));
++        for (int i = 0; i <= count; ++i) {
++            const float t = static_cast<float>(i) / static_cast<float>(count);
++            const Vec3 point{from.x + dx * t, from.y + dy * t - 1.2f * t * (1.0f - t),
++                             from.z + dz * t}; // the rope sags in the middle
++            ropeKnot->draw(shaderProgram, point, 0.0f, nullptr, 0);
++        }
++    }
++}
++
++void shutdown() {
++    ropeKnot.reset();
++}
++
++} // namespace leads
+diff --git a/src/Leads.hpp b/src/Leads.hpp
+new file mode 100644
+index 0000000..ac0199e
+--- /dev/null
++++ b/src/Leads.hpp
+@@ -0,0 +1,21 @@
++#pragma once
++// LEADS: leashed mobs follow the player, a fence knot or the wandering trader.
++// The state lives on the entity (Entity::leashed...) and is not saved with the world.
++#include "entities/core/EntityManager.hpp"
++
++#include <GL/glew.h>
++
++class World;
++
++namespace leads {
++
++bool canLeash(MobType type);
++// Moves the leashed mobs and breaks ropes. `dropped` gets one position per lead to drop.
++void update(const World& world, EntityManager& entities, Vec3 playerFeet, float deltaTime,
++            std::vector<Vec3>& dropped);
++// Ties every mob the player is leading to the fence at this block. Returns true if any.
++bool tieToFence(EntityManager& entities, int x, int y, int z);
++void draw(GLuint shaderProgram, const EntityManager& entities);
++void shutdown();
++
++} // namespace leads
+diff --git a/src/MobSound.hpp b/src/MobSound.hpp
+index 7fa3476..bb4cf84 100644
+--- a/src/MobSound.hpp
++++ b/src/MobSound.hpp
+@@ -328,6 +328,13 @@ enum class MobSound : std::uint16_t {
+     BatHurt,
+     BatDeath,
+     BatTakeoff,
++    TraderIdle, // WANDERING_TRADER
++    TraderHurt,
++    TraderDeath,
++    TraderYes,
++    TraderNo,
++    TraderAppeared,
++    TraderDisappeared,
+     ArmorStandHit, // ARMOR_STAND
+     ArmorStandBreak,
+     Count
+diff --git a/src/SoundManager.cpp b/src/SoundManager.cpp
+index c814037..be7fda2 100644
+--- a/src/SoundManager.cpp
++++ b/src/SoundManager.cpp
+@@ -2218,6 +2218,13 @@ void SoundManager::loadMobSounds(const std::filesystem::path& audioDirectory) {
+         {MobSound::ChickenBabyStep, "entities/chicken/baby_chicken", {"step.ogg"}},
+         {MobSound::ChickenPlop, "entities/chicken", {"plop.ogg"}},
+         {MobSound::BatIdle, "entities/bat", numberedNames("idle", 4)}, // BAT
++        {MobSound::TraderIdle, "entities/wandering_trader", numberedNames("idle", 5)},
++        {MobSound::TraderHurt, "entities/wandering_trader", numberedNames("hurt", 4)},
++        {MobSound::TraderDeath, "entities/wandering_trader", {"death.ogg"}},
++        {MobSound::TraderYes, "entities/wandering_trader", numberedNames("yes", 4)},
++        {MobSound::TraderNo, "entities/wandering_trader", numberedNames("no", 5)},
++        {MobSound::TraderAppeared, "entities/wandering_trader", numberedNames("appeared", 2)},
++        {MobSound::TraderDisappeared, "entities/wandering_trader", numberedNames("disappeared", 2)},
+         {MobSound::BatHurt, "entities/bat", numberedNames("hurt", 4)},
+         {MobSound::BatDeath, "entities/bat", {"death.ogg"}},
+         {MobSound::BatTakeoff, "entities/bat", {"takeoff.ogg"}},
+diff --git a/src/TextureAtlas.cpp b/src/TextureAtlas.cpp
+index 0c3bdee..fbb0c7b 100644
+--- a/src/TextureAtlas.cpp
++++ b/src/TextureAtlas.cpp
+@@ -1303,7 +1303,8 @@ bool patchUiAtlas(LoadedImage& atlas, const std::filesystem::path& directory) {
+                                      std::pair{"netherite_scrap.png", UiTextureTile::NetheriteScrap},
+                                      std::pair{"netherite_ingot.png", UiTextureTile::NetheriteIngot},
+                                      std::pair{"glow_ink_sac.png", UiTextureTile::GlowInkSac},
+-                                     std::pair{"armor_stand.png", UiTextureTile::ArmorStand}}) {
++                                     std::pair{"armor_stand.png", UiTextureTile::ArmorStand},
++                                     std::pair{"lead.png", UiTextureTile::Lead}}) {
+         LoadedImage icon;
+         const std::filesystem::path iconPath = directory / (tile == UiTextureTile::AncientDebris ? "block_icons" : "items") / file;
+         if (!loadPngRgba(iconPath.string(), icon)
+diff --git a/src/TextureAtlas.hpp b/src/TextureAtlas.hpp
+index 4688647..4614af6 100644
+--- a/src/TextureAtlas.hpp
++++ b/src/TextureAtlas.hpp
+@@ -366,6 +366,7 @@ enum class UiTextureTile : int {
+     GlowInkSac = 1371, // GLOW_INK
+     ArmorStand = 1372, // ARMOR_STAND
+     OminousBottle = 1373, // OMINOUS_BOTTLE
++    Lead = 1374, // LEADS
+ };
+ 
+ // BOW_ANIM: which picture the bow in the hand shows: 0 = at rest, 1..3 = being drawn.
+diff --git a/src/entities/core/Entity.hpp b/src/entities/core/Entity.hpp
+index 6350ced..472ee69 100644
+--- a/src/entities/core/Entity.hpp
++++ b/src/entities/core/Entity.hpp
+@@ -64,6 +64,7 @@ enum class MobType {
+     Vex,     // RAID
+     Bat,     // BAT
+     ArmorStand, // ARMOR_STAND
++    WanderingTrader,
+     Unknown
+ };
+ 
+@@ -131,6 +132,12 @@ class Entity {
+     float hurtTimer{0.0f};
+     float deathTimer{0.0f};
+     bool grounded{false};
++    // LEADS: see Leads.hpp
++    bool leashed{false};
++    bool leashTied{false};
++    const Entity* leashHolder{nullptr};
++    Vec3 leashAnchor{0.0f, 0.0f, 0.0f};
++    Vec3 leashEnd{0.0f, 0.0f, 0.0f};
+     bool collidedHorizontally{false};
+     bool dying{false};
+     bool dead{false};
+diff --git a/src/entities/mobs/passive/trader/WanderingTrader.cpp b/src/entities/mobs/passive/trader/WanderingTrader.cpp
+new file mode 100644
+index 0000000..1760fa4
+--- /dev/null
++++ b/src/entities/mobs/passive/trader/WanderingTrader.cpp
+@@ -0,0 +1,104 @@
++#include "entities/mobs/passive/trader/WanderingTrader.hpp"
++
++#include "entities/mobs/passive/villager/VillagerModel.hpp"
++
++#include <algorithm>
++#include <array>
++#include <cmath>
++#include <random>
++#include <vector>
++
++namespace {
++
++using villager_trades::TradeOffer;
++
++TradeOffer sell(CraftItem item, int count, int price, int uses) {
++    TradeOffer offer;
++    offer.wants.item = CraftItem::Emerald;
++    offer.wants.count = price;
++    offer.gives.item = item;
++    offer.gives.count = count;
++    offer.maxUses = uses;
++    offer.xp = 0;
++    return offer;
++}
++
++TradeOffer sellBlock(Block block, int count, int price, int uses) {
++    TradeOffer offer = sell(CraftItem::None, count, price, uses);
++    offer.gives.block = block;
++    return offer;
++}
++
++// One way to get emeralds.
++TradeOffer buy(CraftItem item, int count, int emeralds) {
++    TradeOffer offer = sell(CraftItem::Emerald, emeralds, 1, 4);
++    offer.wants.item = item;
++    offer.wants.count = count;
++    return offer;
++}
++
++} // namespace
++
++WanderingTrader::WanderingTrader(Vec3 feetPosition) : PassiveMob(feetPosition, 0.6f, 1.95f, 20.0f) {
++    movementSpeed = 3.0f;
++    eyeHeight = 1.62f;
++
++    static std::mt19937 random{std::random_device{}()};
++    std::vector<TradeOffer> goods = {
++        sell(CraftItem::NautilusShell, 1, 5, 5), sell(CraftItem::GlowInkSac, 1, 3, 6),
++        sell(CraftItem::Saddle, 1, 6, 1),        sellBlock(Block::BlueIce, 1, 6, 6),
++        sellBlock(Block::Podzol, 3, 3, 6),       sellBlock(Block::Sand, 8, 1, 8),
++        sellBlock(Block::Pumpkin, 1, 1, 4),      sellBlock(Block::Cactus, 1, 3, 8),
++        sellBlock(Block::SeaPickle, 1, 2, 5)};
++    std::shuffle(goods.begin(), goods.end(), random);
++    state.offers.assign(goods.begin(), goods.begin() + 5);
++    state.offers.push_back(buy(CraftItem::Bread, 4, 1));
++    state.offers.push_back(buy(CraftItem::IronIngot, 4, 1));
++    registerGoals();
++}
++
++void WanderingTrader::registerGoals() {
++    addPassiveGoals(0.35f, false);
++}
++
++void WanderingTrader::onHurt(bool died) {
++    pendingSounds.push_back(died ? MobSound::TraderDeath : MobSound::TraderHurt);
++    if (!died)
++        startPanic(3.0f);
++}
++
++void WanderingTrader::frameStart(World&, float deltaTime) {
++    const bool leavingSoon = lifetime > 1.0f && lifetime - deltaTime <= 1.0f;
++    lifetime -= deltaTime;
++    if (leavingSoon)
++        pendingSounds.push_back(MobSound::TraderDisappeared);
++    sayTimer -= deltaTime;
++    if (sayTimer <= 0.0f) {
++        sayTimer = 8.0f + static_cast<float>(static_cast<int>(position.x * 7.0f) & 7);
++        pendingSounds.push_back(MobSound::TraderIdle);
++    }
++    if (lifetime <= 0.0f)
++        dead = true;
++}
++
++void WanderingTrader::afterPhysics(float deltaTime) {
++    animate(deltaTime, 5.0f);
++}
++
++void WanderingTrader::draw(GLuint shaderProgram) const {
++    const SkinModel* model = VillagerModel::getTrader();
++    if (model == nullptr)
++        return;
++    std::array<float, VillagerModel::PartCount> angles{};
++    std::array<float, VillagerModel::PartCount> yawAngles{};
++    const float swing = std::sin(walkPhase) * 40.0f * (dying ? 0.0f : walkBlend);
++    angles[VillagerModel::RightLeg] = swing;
++    angles[VillagerModel::LeftLeg] = -swing;
++    angles[VillagerModel::Arms] = angles[VillagerModel::RightArm] =
++        angles[VillagerModel::LeftArm] = -43.0f;
++    angles[VillagerModel::Head] = angles[VillagerModel::Hat] = headPitchAngle(0.0f);
++    yawAngles[VillagerModel::Head] = yawAngles[VillagerModel::Hat] = headYawAngle();
++    const float roll = -90.0f * std::sqrt(std::min(1.0f, deathProgress() * 1.6f));
++    model->draw(shaderProgram, position, yaw, angles.data(), angles.size(),
++                hurtTimer / Entity::HurtDuration, roll, yawAngles.data());
++}
+diff --git a/src/entities/mobs/passive/trader/WanderingTrader.hpp b/src/entities/mobs/passive/trader/WanderingTrader.hpp
+new file mode 100644
+index 0000000..865ef7e
+--- /dev/null
++++ b/src/entities/mobs/passive/trader/WanderingTrader.hpp
+@@ -0,0 +1,39 @@
++#pragma once
++
++#include "entities/core/PassiveMob.hpp"
++#include "entities/mobs/passive/villager/VillagerTrades.hpp"
++
++// WANDERING_TRADER: walks around, sells a few things for emeralds and leaves after 40 minutes.
++// Uses the villager trading screen. It is not saved with the world.
++class WanderingTrader : public PassiveMob {
++  public:
++    explicit WanderingTrader(Vec3 feetPosition);
++
++    void draw(GLuint shaderProgram) const override;
++    void onHurt(bool died) override;
++    MobType mobType() const override {
++        return MobType::WanderingTrader;
++    }
++
++    villager_trades::TraderState& trader() {
++        return state;
++    }
++    void setTrading(bool value) {
++        trading = value;
++    }
++
++  protected:
++    void frameStart(World& world, float deltaTime) override;
++    void afterPhysics(float deltaTime) override;
++    bool isAiFrozen() const override {
++        return trading && !dying; // stands still while the screen is open
++    }
++
++  private:
++    void registerGoals() override;
++
++    villager_trades::TraderState state;
++    float lifetime{40.0f * 60.0f};
++    bool trading{false};
++    float sayTimer{6.0f};
++};
+diff --git a/src/entities/mobs/passive/villager/VillagerModel.cpp b/src/entities/mobs/passive/villager/VillagerModel.cpp
+index 8f1eb97..cbc5b2b 100644
+--- a/src/entities/mobs/passive/villager/VillagerModel.cpp
++++ b/src/entities/mobs/passive/villager/VillagerModel.cpp
+@@ -21,6 +21,7 @@ std::array<std::unique_ptr<SkinModel>, slot(VillagerModel::Profession::Count)> a
+ std::array<std::array<std::unique_ptr<SkinModel>, 4>, slot(VillagerModel::Profession::Count)>
+     levelModels;
+ std::unique_ptr<SkinModel> babyModel;
++std::unique_ptr<SkinModel> traderModel; // WANDERING_TRADER
+ 
+ constexpr float PixelScale = 0.9375f / 16.0f; // same as ZombieModel
+ 
+@@ -279,6 +280,7 @@ bool initialize() {
+ }
+ 
+ void shutdown() {
++    traderModel.reset();
+     for (auto& model : adultModels)
+         model.reset();
+     for (auto& models : levelModels) {
+@@ -297,6 +299,26 @@ const SkinModel* get(Profession profession, int level) {
+     return model ? model : adultModels[slot(Profession::None)].get();
+ }
+ 
++const SkinModel* getTrader() {
++    static bool tried = false;
++    if (!tried) {
++        tried = true;
++        for (const char* path : {"assets/textures/entity/wandering_trader/wandering_trader.png",
++                                 "assets/textures/entity/wandering_trader.png"}) {
++            LoadedImage skin;
++            if (!loadPngRgba(path, skin))
++                continue;
++            auto model = std::make_unique<SkinModel>(skin, villagerParts(), PixelScale);
++            if (model->isValid())
++                traderModel = std::move(model);
++            break;
++        }
++        if (!traderModel)
++            std::cerr << "Could not load wandering_trader.png\n";
++    }
++    return traderModel.get();
++}
++
+ const SkinModel* getBaby() {
+     return babyModel ? babyModel.get() : adultModels[slot(Profession::None)].get();
+ }
+diff --git a/src/entities/mobs/passive/villager/VillagerModel.hpp b/src/entities/mobs/passive/villager/VillagerModel.hpp
+index 71d1b46..96d416b 100644
+--- a/src/entities/mobs/passive/villager/VillagerModel.hpp
++++ b/src/entities/mobs/passive/villager/VillagerModel.hpp
+@@ -47,5 +47,7 @@ void shutdown();
+ // level 1..5 picks the badge (stone, iron, gold, emerald, diamond)
+ const SkinModel* get(Profession profession = Profession::None, int level = 1);
+ const SkinModel* getBaby();
++// WANDERING_TRADER: the villager boxes with the trader skin; loaded on first use.
++const SkinModel* getTrader();
+ 
+ } // namespace VillagerModel
+diff --git a/src/entities/mobs/passive/villager/VillagerTradeMenu.hpp b/src/entities/mobs/passive/villager/VillagerTradeMenu.hpp
+index c481a08..6f65d6f 100644
+--- a/src/entities/mobs/passive/villager/VillagerTradeMenu.hpp
++++ b/src/entities/mobs/passive/villager/VillagerTradeMenu.hpp
+@@ -185,6 +185,10 @@ public:
+         out.title = name;
+         out.level = trader->level;
+         out.levelName = levelName(trader->level);
++        if (trader->job() == VillagerModel::Profession::None) { // WANDERING_TRADER
++            out.title = "Wandering Trader";
++            out.levelName = "";
++        }
+         out.xp = trader->xp;
+         out.xpMin = TraderState::xpAtLevelStart(trader->level);
+         out.xpMax = TraderState::xpToLevelUp(trader->level);
+diff --git a/src/main.cpp b/src/main.cpp
+index 66fb1ad..30a7c71 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -157,7 +157,9 @@ template <class Animal> bool animalIsBaby(const Animal&, long) {
+ #include "entities/mobs/passive/snowman/SnowmanModel.hpp" // SNOWMAN
+ #include "entities/mobs/passive/armorstand/ArmorStand.hpp"
+ #include "Advancements.hpp"
++#include "Leads.hpp"
+ #include "entities/mobs/passive/bat/Bat.hpp"
++#include "entities/mobs/passive/trader/WanderingTrader.hpp"
+ #include "entities/mobs/passive/squid/Squid.hpp"
+ #include "entities/mobs/passive/squid/SquidModel.hpp"
+ #include "entities/mobs/passive/turtle/Turtle.hpp"     // TURTLE
+@@ -266,7 +268,14 @@ int loomScroll = 0;             // first row shown in the loom's pattern grid
+ bool cartographyScreen = false; // CARTOGRAPHY: the stonecutter screen slot is the table's
+ bool merchantOpen = false;      // VILLAGER_TRADES: the trading screen
+ villager_trades::TradeMenu tradeMenu;
+-Villager* merchantVillager = nullptr; // the villager being traded with
++Entity* merchantVillager = nullptr; // the villager or WANDERING_TRADER being traded with
++
++void setMerchantTrading(Entity* merchant, bool trading) {
++    if (auto* villager = dynamic_cast<Villager*>(merchant))
++        villager->setTrading(trading);
++    else if (auto* trader = dynamic_cast<WanderingTrader*>(merchant))
++        trader->setTrading(trading);
++}
+ int merchantWheelRows = 0;            // wheel notches waiting to scroll the offer list
+ bool enchantingScreen = false;        // ENCHANTING: the same station container backs the table UI
+ std::uint32_t enchantingSeed = std::random_device{}();
+@@ -2392,7 +2401,7 @@ int main() {
+             tradeMenu.close(inventory, [&](const ItemStack& stack) { dropStack(stack); });
+             for (const auto& entity : entityManager.entities()) {
+                 if (entity.get() == merchantVillager) {
+-                    merchantVillager->setTrading(false); // let it walk again
++                    setMerchantTrading(merchantVillager, false); // let it walk again
+                     break;
+                 }
+             }
+@@ -7899,6 +7908,56 @@ int main() {
+                 (void)inventory.add(CraftItem::ArmorStand, 1);
+             standKeyWasDown = standKeyDown;
+         }
++        // WANDERING_TRADER: at most one, every 10 minutes; R calls one (for testing).
++        {
++            static float traderTimer = 600.0f;
++            static bool traderKeyWasDown = false;
++            const bool traderKeyDown = glfwGetKey(window, GLFW_KEY_R) == GLFW_PRESS;
++            const bool requested = traderKeyDown && !traderKeyWasDown && !inventoryOpen &&
++                                   !craftingOpen && !signEditorOpen;
++            traderKeyWasDown = traderKeyDown;
++            traderTimer -= deltaTime;
++            if (requested || traderTimer <= 0.0f) {
++                bool present = false;
++                for (const auto& entity : entityManager.entities())
++                    present = present || entity->mobType() == MobType::WanderingTrader;
++                const Vec3 around = player.position();
++                for (int attempt = 0; attempt < 30 && (requested || !present); ++attempt) {
++                    const float angle = static_cast<float>(naturalMobSpawnRandom() % 628U) / 100.0f;
++                    const float distance =
++                        requested ? 3.0f
++                                  : 10.0f + static_cast<float>(naturalMobSpawnRandom() % 15U);
++                    const int x = static_cast<int>(std::floor(around.x + std::cos(angle) * distance));
++                    const int z = static_cast<int>(std::floor(around.z + std::sin(angle) * distance));
++                    if (!world.isChunkLoadedAt(x, z))
++                        continue;
++                    const int y = world.terrainHeightAt(x, z) + 1;
++                    Block low = Block::Stone;
++                    Block high = Block::Stone;
++                    if (!world.tryGetBlockAtWorld(x, y, z, low) ||
++                        !world.tryGetBlockAtWorld(x, y + 1, z, high) || low != Block::Air ||
++                        high != Block::Air)
++                        continue;
++                    const Vec3 spot{static_cast<float>(x) + 0.5f, static_cast<float>(y),
++                                    static_cast<float>(z) + 0.5f};
++                    auto newTrader = std::make_unique<WanderingTrader>(spot);
++                    const Entity* holder = newTrader.get();
++                    entityManager.spawn(std::move(newTrader));
++                    for (int llama = 0; llama < 2; ++llama) { // LEADS: his two llamas
++                        auto follower = std::make_unique<Llama>(
++                            spot, false, LlamaModel::Variant::Creamy);
++                        follower->leashed = true;
++                        follower->leashHolder = holder;
++                        follower->leashEnd = spot;
++                        entityManager.spawn(std::move(follower));
++                    }
++                    soundManager.playGlobalSound(MobSound::TraderAppeared);
++                    break;
++                }
++                if (traderTimer <= 0.0f)
++                    traderTimer = 600.0f;
++            }
++        }
+         // BAT: small groups in caves, at least 8 blocks under the terrain surface.
+         batSpawnTimer -= deltaTime;
+         if (batSpawnTimer <= 0.0f) {
+@@ -10956,6 +11015,13 @@ int main() {
+                 || meleeTarget->mobType() == MobType::Creeper;
+             lastHitTime = glfwGetTime();
+         }
++        // LEADS: pull the leashed mobs, drop the ropes that broke.
++        {
++            std::vector<Vec3> brokenLeads;
++            leads::update(world, entityManager, player.position(), deltaTime, brokenLeads);
++            for (const Vec3& spot : brokenLeads)
++                (void)droppedItems.spawnCraftStack(CraftItem::Lead, 1, spot);
++        }
+         // ARMOR_STAND: a broken stand drops itself and what it wears.
+         {
+             bool removed = false;
+@@ -11110,9 +11176,17 @@ int main() {
+                     const int completedTrades =
+                         tradeMenu.clickResult(carried, shiftDown, inventory, &failedTrade);
+                     if (completedTrades > 0)
+-                        spawnVillagerTradeMood(merchantVillager, "happy_villager");
++                        {
++                        spawnVillagerTradeMood(dynamic_cast<Villager*>(merchantVillager), "happy_villager");
++                        if (dynamic_cast<WanderingTrader*>(merchantVillager) != nullptr)
++                            soundManager.playGlobalSound(MobSound::TraderYes);
++                    }
+                     else if (failedTrade)
+-                        spawnVillagerTradeMood(merchantVillager, "angry_villager");
++                        {
++                        spawnVillagerTradeMood(dynamic_cast<Villager*>(merchantVillager), "angry_villager");
++                        if (dynamic_cast<WanderingTrader*>(merchantVillager) != nullptr)
++                            soundManager.playGlobalSound(MobSound::TraderNo);
++                    }
+                 } else if (paymentSlot >= 0) {
+                     tradeMenu.clickPayment(paymentSlot, carried, leftClicked, shiftDown, inventory);
+                 } else if (offerIndex >= 0) {
+@@ -12611,7 +12685,7 @@ int main() {
+             if (tradeVillager->trader().canTrade() && !tradeVillager->dying &&
+                 !tradeVillager->dead) {
+                 merchantVillager = tradeVillager;
+-                merchantVillager->setTrading(true); // it stops and looks at the player
++                setMerchantTrading(merchantVillager, true); // it stops and looks at the player
+                 tradeMenu.open(tradeVillager->trader(), raid.tradeBonus()); // RAID: hero
+                 merchantOpen = true;
+                 merchantWheelRows = 0;
+@@ -12623,6 +12697,54 @@ int main() {
+             }
+             shearedSheep = true; // the click is used up: nothing is placed
+         }
++        // LEADS: right click a mob with a lead to leash it, again to let it go; click a fence
++        // to tie the mobs you are leading.
++        if (rightClicked && !inventoryOpen && !craftingOpen && !signEditorOpen &&
++            !worldMouseBlockedUntilRelease) {
++            if (mobInFront && meleeTarget != nullptr && leads::canLeash(meleeTarget->mobType()) &&
++                !meleeTarget->dying) {
++                const std::size_t heldSlot = Inventory::MainSlotCount + inventory.selectedHotbar();
++                const bool holdsLead = inventory.slot(heldSlot).craftItem == CraftItem::Lead;
++                if (meleeTarget->leashed && meleeTarget->leashHolder == nullptr) {
++                    meleeTarget->leashed = meleeTarget->leashTied = false;
++                    (void)inventory.add(CraftItem::Lead, 1);
++                    shearedSheep = true;
++                } else if (holdsLead) {
++                    meleeTarget->leashed = true;
++                    meleeTarget->leashTied = false;
++                    meleeTarget->leashHolder = nullptr;
++                    meleeTarget->leashEnd = player.position();
++                    (void)inventory.remove(heldSlot, 1);
++                    shearedSheep = true;
++                }
++            } else if (!mobInFront && hasTarget) {
++                Block clicked = Block::Air;
++                if (world.tryGetBlockAtWorld(target.block.x, target.block.y, target.block.z,
++                                             clicked) &&
++                    isFenceBlock(clicked) &&
++                    leads::tieToFence(entityManager, target.block.x, target.block.y,
++                                      target.block.z))
++                    shearedSheep = true; // nothing is placed
++            }
++        }
++        // WANDERING_TRADER: same trading screen as the villagers.
++        if (mobInFront && rightClicked && !inventoryOpen && !craftingOpen && !signEditorOpen &&
++            !worldMouseBlockedUntilRelease && meleeTarget != nullptr &&
++            meleeTarget->mobType() == MobType::WanderingTrader && !meleeTarget->dying &&
++            !meleeTarget->dead) {
++            auto* trader = static_cast<WanderingTrader*>(meleeTarget);
++            merchantVillager = trader;
++            trader->setTrading(true);
++            tradeMenu.open(trader->trader());
++            merchantOpen = true;
++            merchantWheelRows = 0;
++            craftingOpen = true;
++            craftingGridSize = 3;
++            recipeBook.close();
++            glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
++            firstMouse = true;
++            shearedSheep = true; // the click is used up
++        }
+         // MILK_BUCKET: an empty bucket used on an adult cow or mooshroom fills with
+         // milk.
+         if (mobInFront && rightClicked && !inventoryOpen && !craftingOpen && !signEditorOpen &&
+@@ -14361,6 +14483,7 @@ int main() {
+             droppedItems.draw(program, projection, view, textureAtlas, uiAtlas, false,
+                               uiAssets.enchantedGlintItem); // ENCHANT_ITEM_GLINT
+             entityManager.draw(program);
++            leads::draw(program, entityManager); // LEADS
+             // ARMOR_STAND: the item in its hand
+             for (const auto& entity : entityManager.entities()) {
+                 if (entity->mobType() != MobType::ArmorStand || entity->dead)
+@@ -15170,6 +15293,7 @@ int main() {
+     SquidModel::shutdown();
+     Bat::shutdown(); // BAT
+     ArmorStand::shutdown(); // ARMOR_STAND
++    leads::shutdown();
+     TurtleModel::shutdown();  // TURTLE
+     DolphinModel::shutdown(); // DOLPHIN
+     soundManager.shutdown();

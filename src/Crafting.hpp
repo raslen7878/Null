@@ -368,6 +368,7 @@ enum class CraftRecipeId : std::size_t {
     NetheriteIngot,  // NETHERITE
     ArmorStand,      // ARMOR_STAND
     Lead,            // LEADS
+    ItemFrame,       // ITEM_FRAME
     Count
 };
 

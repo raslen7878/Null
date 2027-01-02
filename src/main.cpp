@@ -159,6 +159,7 @@ template <class Animal> bool animalIsBaby(const Animal&, long) {
 #include "Advancements.hpp"
 #include "Leads.hpp"
 #include "entities/mobs/passive/bat/Bat.hpp"
+#include "entities/mobs/passive/itemframe/ItemFrame.hpp"
 #include "entities/mobs/passive/trader/WanderingTrader.hpp"
 #include "entities/mobs/passive/squid/Squid.hpp"
 #include "entities/mobs/passive/squid/SquidModel.hpp"
@@ -1859,6 +1860,7 @@ int main() {
     ArmorStand::loadAll(worldDirectory, entityManager); // ARMOR_STAND
     Advancements advancements; // ADVANCEMENTS
     advancements.load(worldDirectory);
+    ItemFrame::loadAll(worldDirectory, entityManager); // ITEM_FRAME
     SignManager signs; // WOOD_SIGN_TEXT
     {
         std::string signLoadError;
@@ -7905,7 +7907,10 @@ int main() {
             const bool standKeyDown = glfwGetKey(window, GLFW_KEY_V) == GLFW_PRESS;
             if (standKeyDown && !standKeyWasDown && !inventoryOpen && !craftingOpen &&
                 !signEditorOpen)
+            {
                 (void)inventory.add(CraftItem::ArmorStand, 1);
+                (void)inventory.add(CraftItem::ItemFrame, 1); // ITEM_FRAME
+            }
             standKeyWasDown = standKeyDown;
         }
         // WANDERING_TRADER: at most one, Java Edition odds every 20 minutes; R calls one (for testing).
@@ -11047,6 +11052,37 @@ int main() {
                     trader->flee(other->position);
             }
         }
+        // ITEM_FRAME: a hit takes the item out, then the frame; so does losing its block.
+        {
+            bool changed = false;
+            for (const auto& entity : entityManager.entities()) {
+                if (entity->mobType() != MobType::ItemFrame || entity->dead)
+                    continue;
+                auto* frame = static_cast<ItemFrame*>(entity.get());
+                if (!frame->hitByPlayer && !frame->supportGone)
+                    continue;
+                const Vec3 spot{frame->position.x + frame->face[0] * 0.2f, frame->position.y,
+                                frame->position.z + frame->face[2] * 0.2f};
+                const bool hadItem = !frame->item.empty();
+                if (hadItem) {
+                    (void)droppedItems.spawnStack(frame->item, spot, Vec3{0.0f, 1.0f, 0.0f}, false,
+                                                  0.0f, 0.5f);
+                    frame->item = ItemStack{};
+                    soundManager.playGlobalSound(MobSound::FrameRemoveItem);
+                }
+                if (!hadItem || frame->supportGone) {
+                    (void)droppedItems.spawnCraftStack(CraftItem::ItemFrame, 1, spot);
+                    frame->dead = true;
+                    soundManager.playGlobalSound(MobSound::FrameBreak);
+                }
+                frame->hitByPlayer = false;
+                if (lastHitMob == frame)
+                    lastHitMob = nullptr; // no experience for furniture
+                changed = true;
+            }
+            if (changed)
+                ItemFrame::saveAll(worldDirectory, entityManager);
+        }
         // LEADS: pull the leashed mobs, drop the ropes that broke.
         {
             std::vector<Vec3> brokenLeads;
@@ -12502,6 +12538,56 @@ int main() {
             } else if (shearHeld.isTool() && shearHeld.tool == ToolType::Shears && sheep->shear()) {
                 inventory.damageTool(shearSlot, ToolType::Shears);
                 shearedSheep = true;
+            }
+        }
+        // ITEM_FRAME: hang it on a block face; click to put an item in, click again to turn it.
+        if (rightClicked && !inventoryOpen && !craftingOpen && !signEditorOpen &&
+            !worldMouseBlockedUntilRelease) {
+            const std::size_t heldSlot = Inventory::MainSlotCount + inventory.selectedHotbar();
+            const ItemStack held = inventory.slot(heldSlot);
+            if (mobInFront && meleeTarget->mobType() == MobType::ItemFrame) {
+                auto* frame = static_cast<ItemFrame*>(meleeTarget);
+                bool changed = false;
+                if (!frame->item.empty()) {
+                    frame->rotation = (frame->rotation + 1) % 8;
+                    soundManager.playGlobalSound(MobSound::FrameRotate);
+                    changed = true;
+                } else if (!held.empty()) {
+                    frame->item = held;
+                    frame->item.count = 1;
+                    (void)inventory.remove(heldSlot, 1);
+                    soundManager.playGlobalSound(MobSound::FrameAddItem);
+                    changed = true;
+                }
+                if (changed)
+                    ItemFrame::saveAll(worldDirectory, entityManager);
+                shearedSheep = true; // nothing else happens with this click
+            } else if (!mobInFront && hasTarget && held.craftItem == CraftItem::ItemFrame) {
+                const int nx = target.placement.x - target.block.x;
+                const int ny = target.placement.y - target.block.y;
+                const int nz = target.placement.z - target.block.z;
+                Block front = Block::Stone;
+                bool taken = false;
+                for (const auto& entity : entityManager.entities()) {
+                    if (entity->mobType() != MobType::ItemFrame || entity->dead)
+                        continue;
+                    const auto* other = static_cast<const ItemFrame*>(entity.get());
+                    taken = taken || (other->support[0] == target.block.x &&
+                                      other->support[1] == target.block.y &&
+                                      other->support[2] == target.block.z && other->face[0] == nx &&
+                                      other->face[1] == ny && other->face[2] == nz);
+                }
+                if (!taken && std::abs(nx) + std::abs(ny) + std::abs(nz) == 1 &&
+                    world.tryGetBlockAtWorld(target.placement.x, target.placement.y,
+                                             target.placement.z, front) &&
+                    front == Block::Air) {
+                    entityManager.spawn(std::make_unique<ItemFrame>(
+                        target.block.x, target.block.y, target.block.z, nx, ny, nz));
+                    (void)inventory.remove(heldSlot, 1);
+                    ItemFrame::saveAll(worldDirectory, entityManager);
+                    soundManager.playGlobalSound(MobSound::FramePlace);
+                    shearedSheep = true;
+                }
             }
         }
         // ARMOR_STAND: right click with armor puts it on (or swaps), with an empty hand takes
@@ -14528,6 +14614,15 @@ int main() {
                     droppedItems.drawHeld(program, projection, view, textureAtlas, uiAtlas,
                                           stand->handItem, stand->handModel());
             }
+            // ITEM_FRAME: the items shown in the frames
+            for (const auto& entity : entityManager.entities()) {
+                if (entity->mobType() != MobType::ItemFrame || entity->dead)
+                    continue;
+                const auto* frame = static_cast<const ItemFrame*>(entity.get());
+                if (!frame->item.empty())
+                    droppedItems.drawHeld(program, projection, view, textureAtlas, uiAtlas,
+                                          frame->item, frame->itemModel(), 0, true);
+            }
             illagerMagic.draw(program); // RAID: evoker fangs
             // CHEST_ANIMATION
             chestAnimation.update(world, deltaTime,
@@ -15329,6 +15424,7 @@ int main() {
     Bat::shutdown(); // BAT
     ArmorStand::shutdown(); // ARMOR_STAND
     leads::shutdown();
+    ItemFrame::shutdown(); // ITEM_FRAME
     TurtleModel::shutdown();  // TURTLE
     DolphinModel::shutdown(); // DOLPHIN
     soundManager.shutdown();

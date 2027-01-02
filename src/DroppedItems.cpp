@@ -480,6 +480,8 @@ int craftItemTile(CraftItem item) {
         return static_cast<int>(UiTextureTile::OminousBottle);
     case CraftItem::GlowInkSac: // GLOW_INK
         return static_cast<int>(UiTextureTile::GlowInkSac);
+    case CraftItem::ItemFrame: // ITEM_FRAME
+        return static_cast<int>(UiTextureTile::ItemFrame);
     case CraftItem::Lead: // LEADS
         return static_cast<int>(UiTextureTile::Lead);
     case CraftItem::ArmorStand: // ARMOR_STAND
@@ -2259,15 +2261,49 @@ void DroppedItems::pushInBox(Vec3 boxMin, Vec3 boxMax, Vec3 velocityChange) {
     }
 }
 
+namespace {
+
+// NETHERITE_FIREPROOF: these items do not burn, they rise to the lava surface.
+bool floatsInLava(const DroppedItem& item) {
+    return item.craftItem == CraftItem::HorseArmorNetherite ||
+           item.craftItem == CraftItem::AncientDebris ||
+           item.craftItem == CraftItem::NetheriteScrap ||
+           item.craftItem == CraftItem::NetheriteIngot ||
+           item.type == Block::AncientDebris ||
+           item.tool == ToolType::NetheritePickaxe ||
+           item.tool == ToolType::NetheriteAxe ||
+           item.tool == ToolType::NetheriteShovel ||
+           item.tool == ToolType::NetheriteHoe ||
+           item.tool == ToolType::NetheriteSword ||
+           item.armor == ArmorType::NetheriteHelmet ||
+           item.armor == ArmorType::NetheriteChestplate ||
+           item.armor == ArmorType::NetheriteLeggings ||
+           item.armor == ArmorType::NetheriteBoots;
+}
+
+void floatUp(DroppedItem& item) {
+    item.velocity.x *= 0.9f;
+    item.velocity.z *= 0.9f;
+    item.velocity.y = 1.5f;
+    item.grounded = false;
+}
+
+} // namespace
+
 void DroppedItems::burnInLava(const World& world) {
     for (std::size_t index = 0; index < dropped.size();) {
-        const DroppedItem& item = dropped[index];
+        DroppedItem& item = dropped[index];
         Block cell = Block::Air;
         if (!item.netherDimension && !item.projectile &&
             world.tryGetBlockAtWorld(static_cast<int>(std::floor(item.position.x)),
                                      static_cast<int>(std::floor(item.position.y)),
                                      static_cast<int>(std::floor(item.position.z)), cell) &&
             isAnyLava(cell)) {
+            if (floatsInLava(item)) {
+                floatUp(item);
+                ++index;
+                continue;
+            }
             dropped.erase(dropped.begin() + static_cast<std::ptrdiff_t>(index));
         } else {
             ++index;
@@ -2278,8 +2314,13 @@ void DroppedItems::burnInLava(const World& world) {
 // NETHER_LAVA: Nether items that touch lava are destroyed.
 void DroppedItems::burnInLavaNether(const std::function<bool(Vec3)>& inLava) {
     for (std::size_t index = 0; index < dropped.size();) {
-        const DroppedItem& item = dropped[index];
+        DroppedItem& item = dropped[index];
         if (item.netherDimension && !item.projectile && inLava(item.position)) {
+            if (floatsInLava(item)) {
+                floatUp(item);
+                ++index;
+                continue;
+            }
             dropped.erase(dropped.begin() + static_cast<std::ptrdiff_t>(index));
         } else {
             ++index;
@@ -2690,7 +2731,7 @@ void drawHeldTridentModel(GLuint program, const Mat4& model) {
 
 void DroppedItems::drawHeld(GLuint program, const Mat4& projection, const Mat4& view,
                             GLuint blockAtlas, GLuint uiAtlas, const ItemStack& stack,
-                            const Mat4& armModel, int bowFrame) const {
+                            const Mat4& armModel, int bowFrame, bool framed) const {
     DroppedItem item;
     item.type = stack.type;
     item.count = stack.count;
@@ -2839,7 +2880,7 @@ void DroppedItems::drawHeld(GLuint program, const Mat4& projection, const Mat4& 
                        0.0f,          0.0f,          1.0f,         0.0f,
                        0.0f,          1.0f,          0.0f,         0.0f,
                        -1.0f / 16.0f, -10.0f / 16.0f, 2.0f / 16.0f, 1.0f};
-    const Mat4 model = armModel * itemToArm * displayTransform;
+    const Mat4 model = framed ? armModel : armModel * itemToArm * displayTransform;
 
     glUseProgram(program);
     const GLint foliageLocation = glGetUniformLocation(program, "foliageUvBounds");

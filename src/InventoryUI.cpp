@@ -1617,7 +1617,7 @@ void InventoryUI::addCraftItemIcon(float x, float y, float size, CraftItem item,
                || item == CraftItem::PufferfishBucket                           // FISH_BUCKET
                || item == CraftItem::TropicalFishBucket                         // FISH_BUCKET
                || item == CraftItem::AxolotlBucket                              // AXOLOTL_BUCKET
-               || item == CraftItem::ArmadilloScute || item == CraftItem::Paper || item == CraftItem::RabbitHide || item == CraftItem::PumpkinPie || item == CraftItem::RabbitStew || item == CraftItem::Clock || item == CraftItem::TotemOfUndying || item == CraftItem::AncientDebris || item == CraftItem::NetheriteScrap || item == CraftItem::NetheriteIngot || item == CraftItem::GlowInkSac || item == CraftItem::OminousBottle || item == CraftItem::ArmorStand || item == CraftItem::Lead || isBannerPatternItem(item) // CARTOGRAPHY_TABLE
+               || item == CraftItem::ArmadilloScute || item == CraftItem::Paper || item == CraftItem::RabbitHide || item == CraftItem::PumpkinPie || item == CraftItem::RabbitStew || item == CraftItem::Clock || item == CraftItem::TotemOfUndying || item == CraftItem::AncientDebris || item == CraftItem::NetheriteScrap || item == CraftItem::NetheriteIngot || item == CraftItem::GlowInkSac || item == CraftItem::OminousBottle || item == CraftItem::ArmorStand || item == CraftItem::Lead || item == CraftItem::ItemFrame || isBannerPatternItem(item) // CARTOGRAPHY_TABLE
                || item == CraftItem::Compass                                    // MAPS
                || item == CraftItem::EmptyMap                                   // MAPS
                || item == CraftItem::FilledMap                                  // MAPS
@@ -1707,6 +1707,7 @@ void InventoryUI::addCraftItemIcon(float x, float y, float size, CraftItem item,
             : item == CraftItem::OminousBottle ? UiTextureTile::OminousBottle
             : item == CraftItem::ArmorStand ? UiTextureTile::ArmorStand
             : item == CraftItem::Lead ? UiTextureTile::Lead
+            : item == CraftItem::ItemFrame ? UiTextureTile::ItemFrame
             : item == CraftItem::TotemOfUndying ? UiTextureTile::Totem
             : item == CraftItem::Clock ? UiTextureTile::Clock
             : isBannerPatternItem(item) // BANNER_PATTERN_ITEMS

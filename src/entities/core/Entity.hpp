@@ -64,6 +64,7 @@ enum class MobType {
     Vex,     // RAID
     Bat,     // BAT
     ArmorStand, // ARMOR_STAND
+    ItemFrame,  // ITEM_FRAME
     WanderingTrader,
     Unknown
 };

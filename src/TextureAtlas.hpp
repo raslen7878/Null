@@ -367,6 +367,7 @@ enum class UiTextureTile : int {
     ArmorStand = 1372, // ARMOR_STAND
     OminousBottle = 1373, // OMINOUS_BOTTLE
     Lead = 1374, // LEADS
+    ItemFrame = 1375, // ITEM_FRAME
 };
 
 // BOW_ANIM: which picture the bow in the hand shows: 0 = at rest, 1..3 = being drawn.

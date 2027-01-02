@@ -6,6 +6,7 @@ Coordinates are those of a flat world whose first free height is FREE_Y.
 from collections import deque
 
 import convert_structures as cs
+from village_features import FeaturePiece
 
 MAX_DEPTH = 6
 MAX_DISTANCE = 80
@@ -74,7 +75,7 @@ def can_attach(source, jigsaw, target, key):
     joint = jigsaw.get("joint") or ("rollable" if cs.vertical(jigsaw["front"]) else "aligned")
     if joint != "rollable" and source.direction(jigsaw["top"]) != target.direction(key["top"]):
         return False
-    return jigsaw["target"] == key["name"]
+    return key["name"] is None or jigsaw["target"] == key["name"]
 
 
 class Assembler:
@@ -169,10 +170,10 @@ class Assembler:
         for element, rigid in candidates:
             if element["type"] == "empty":
                 return None
-            if element["type"] == "feature":  # trees, hay piles: not built yet
-                self.features += 1
-                return None
-            piece = self.piece(element)
+            if element["type"] == "feature":
+                piece, rigid = FeaturePiece(element["feature"], rng), True
+            else:
+                piece = self.piece(element)
             if piece is None:
                 continue
             rotations = [0, 1, 2, 3]
@@ -195,6 +196,8 @@ class Assembler:
                     if not space.fits(node.bbox):
                         continue
                     space.taken.append(node.bbox)
+                    if element["type"] == "feature":
+                        self.features += 1
                     if not rigid:
                         # gravity: each column is stamped at (surface + the y inside the piece)
                         node.offset = (node.offset[0], FREE_Y - 1, node.offset[2])

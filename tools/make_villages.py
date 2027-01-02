@@ -130,6 +130,15 @@ def ground_columns(placed, size, mins):
         for z in range(max(lo[2] - mins[2], 0), min(hi[2] - mins[2] + 1, size[2])):
             for x in range(max(lo[0] - mins[0], 0), min(hi[0] - mins[0] + 1, size[0])):
                 columns[z * size[0] + x] = anchors.index(anchor)
+    for item in placed:
+        if item.anchor is None or not getattr(item.piece, "feature", False):
+            continue
+        group = anchors.index((item.anchor[0] - mins[0], item.anchor[1] - mins[2]))
+        for pos in item.piece.cells:
+            x, _, z = item.world(pos)
+            i = (z - mins[2]) * size[0] + x - mins[0]
+            if columns[i] < 0:
+                columns[i] = group
     return columns, anchors
 
 
@@ -166,7 +175,8 @@ def main():
         for number in range(VARIANTS):
             placed = assembler.assemble(f"village/{style}/town_centers",
                                         random.Random(f"{style}{number}"))
-            cells, size, mins = cs.flatten(placed)
+            cells, size, mins = cs.flatten(
+                sorted(placed, key=lambda n: not getattr(n.piece, "feature", False)))
             keep_roads(placed, cells, mins)
             ground = -mins[1]  # the layer of the town centre's paths
             anchor = (-mins[0], ground + 1, -mins[2])
@@ -185,7 +195,7 @@ def main():
     text = text.replace('#include "StructureData.hpp"', '#include "VillageStructure.hpp"')
     (ROOT / "src" / "VillageData.cpp").write_text(text + ground_code(tables), encoding="utf-8")
     print("wrote src/VillageData.cpp")
-    print(f"features skipped (trees, piles): {assembler.features}")
+    print(f"features placed: {assembler.features}")
     if assembler.missing:
         print(f"missing .nbt files ({len(assembler.missing)}):", sorted(assembler.missing)[:10])
     print("blocks left out:", dict(sorted(mapper.unsupported.items(), key=lambda kv: -kv[1])))

@@ -92,7 +92,8 @@ class DroppedItems {
     // right arm's model matrix (PlayerAvatar::rightArmModel).
     void drawHeld(GLuint program, const Mat4& projection, const Mat4& view, GLuint blockAtlas,
                   GLuint uiAtlas, const ItemStack& stack, const Mat4& armModel,
-                  int bowFrame = 0) const; // bowFrame: 0 = idle, 1..3 = pulling picture
+                  int bowFrame = 0, // bowFrame: 0 = idle, 1..3 = pulling picture
+                  bool framed = false) const; // ITEM_FRAME: armModel is the whole matrix
     const std::vector<DroppedItem>& items() const {
         return dropped;
     }

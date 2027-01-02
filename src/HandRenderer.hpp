@@ -939,6 +939,8 @@ class HandRenderer {
         return static_cast<int>(UiTextureTile::OminousBottle);
     case CraftItem::GlowInkSac: // GLOW_INK
         return static_cast<int>(UiTextureTile::GlowInkSac);
+    case CraftItem::ItemFrame: // ITEM_FRAME
+        return static_cast<int>(UiTextureTile::ItemFrame);
     case CraftItem::Lead: // LEADS
         return static_cast<int>(UiTextureTile::Lead);
     case CraftItem::ArmorStand: // ARMOR_STAND

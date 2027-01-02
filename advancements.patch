@@ -1,0 +1,171 @@
+diff --git a/src/Advancements.hpp b/src/Advancements.hpp
+new file mode 100644
+index 0000000..5c746a5
+--- /dev/null
++++ b/src/Advancements.hpp
+@@ -0,0 +1,88 @@
++#pragma once
++// ADVANCEMENTS: "first time" goals, checked from the inventory and kept in
++// advancements.dat of the world (one unlocked id per line).
++#include "Inventory.hpp"
++
++#include <array>
++#include <cstddef>
++#include <deque>
++#include <filesystem>
++#include <fstream>
++#include <set>
++#include <string>
++
++class Advancements {
++  public:
++    void load(const std::filesystem::path& world) {
++        path = world / "advancements.dat";
++        std::ifstream in(path);
++        for (std::string id; in >> id;)
++            unlocked.insert(id);
++    }
++
++    // Call every frame; the inventory is looked at twice a second.
++    void update(const Inventory& inventory, float deltaTime) {
++        if (showTime > 0.0f)
++            showTime -= deltaTime;
++        if (showTime <= 0.0f && !waiting.empty()) {
++            current = waiting.front();
++            waiting.pop_front();
++            showTime = 4.0f;
++        }
++        checkTime -= deltaTime;
++        if (checkTime > 0.0f)
++            return;
++        checkTime = 0.5f;
++
++        const auto has = [&](CraftItem item) { return inventory.count(item) > 0; };
++        bool stonePickaxe = false;
++        for (std::size_t slot = 0; slot < Inventory::MainSlotCount + Inventory::HotbarSlotCount;
++             ++slot) {
++            const ItemStack& stack = inventory.slot(slot);
++            stonePickaxe = stonePickaxe || (!stack.empty() && stack.tool == ToolType::StonePickaxe);
++        }
++        const auto wears = [&](ArmorSlot slot, ArmorType type) {
++            return inventory.equippedArmor(slot).armor == type;
++        };
++        if (has(CraftItem::CraftingTable))
++            unlock("crafting_table", "Benchmarking");
++        if (stonePickaxe)
++            unlock("stone_pickaxe", "Stone Age");
++        if (has(CraftItem::IronIngot))
++            unlock("iron", "Acquire Hardware");
++        if (has(CraftItem::Diamond))
++            unlock("diamond", "Diamonds!");
++        if (has(CraftItem::AncientDebris))
++            unlock("ancient_debris", "Hidden in the Depths");
++        if (has(CraftItem::NetheriteIngot))
++            unlock("netherite_ingot", "Serious Dedication");
++        if (has(CraftItem::GlowInkSac))
++            unlock("glow_ink", "Glow and Behold");
++        if (wears(ArmorSlot::Helmet, ArmorType::NetheriteHelmet) &&
++            wears(ArmorSlot::Chestplate, ArmorType::NetheriteChestplate) &&
++            wears(ArmorSlot::Leggings, ArmorType::NetheriteLeggings) &&
++            wears(ArmorSlot::Boots, ArmorType::NetheriteBoots))
++            unlock("netherite_armor", "Cover Me in Debris");
++    }
++
++    // The name to show now, or nullptr.
++    const char* toast() const {
++        return showTime > 0.0f ? current.c_str() : nullptr;
++    }
++
++  private:
++    void unlock(const char* id, const char* name) {
++        if (!unlocked.insert(id).second)
++            return;
++        waiting.emplace_back(name);
++        std::ofstream out(path, std::ios::app);
++        out << id << '\n';
++    }
++
++    std::filesystem::path path;
++    std::set<std::string> unlocked;
++    std::deque<std::string> waiting;
++    std::string current;
++    float showTime{0.0f};
++    float checkTime{1.0f};
++};
+diff --git a/src/InventoryUI.cpp b/src/InventoryUI.cpp
+index 2a4a0c0..bfae8e6 100644
+--- a/src/InventoryUI.cpp
++++ b/src/InventoryUI.cpp
+@@ -5773,6 +5773,20 @@ void InventoryUI::drawSleepOverlay(int width, int height, float fade, const char
+     drawVertices(width, height, 0);
+ }
+ 
++// ADVANCEMENTS: a dark panel with two lines of text, top right.
++void InventoryUI::drawToast(int width, int height, const char* title, const char* text) {
++    if (width <= 0 || height <= 0 || program == 0)
++        return;
++    vertices.clear();
++    const float scale = std::max(1.0f, std::floor(static_cast<float>(height) / 270.0f));
++    const float boxWidth = std::max(textWidth(title, scale), textWidth(text, scale)) + 16.0f * scale;
++    const float left = static_cast<float>(width) - boxWidth - 4.0f * scale;
++    addQuad(left, 4.0f * scale, boxWidth, 32.0f * scale, 0.08f, 0.08f, 0.1f, 0.9f, false);
++    addText(left + 8.0f * scale, 10.0f * scale, title, scale);
++    addText(left + 8.0f * scale, 22.0f * scale, text, scale);
++    drawVertices(width, height, 0);
++}
++
+ // NAUTILUS_SCREEN: the nautilus screen (background assets/textures/gui/nautilus.png). The
+ // saddle and armor slots are not part of the background (as in the game): they are drawn here.
+ void InventoryUI::drawNautilus(int width, int height, const Inventory& inventory,
+diff --git a/src/InventoryUI.hpp b/src/InventoryUI.hpp
+index 9438340..9463f0e 100644
+--- a/src/InventoryUI.hpp
++++ b/src/InventoryUI.hpp
+@@ -27,6 +27,8 @@ class InventoryUI {
+     bool initialize();
+     // Black fade (0..1) plus an optional centred message; drawn last.
+     void drawSleepOverlay(int width, int height, float fade, const char* message);
++    // ADVANCEMENTS: a small panel in the top right corner.
++    void drawToast(int width, int height, const char* title, const char* text);
+     // Optional vanilla textures (font, backgrounds, icons); may be null.
+     void setAssets(const UiAssets* newAssets) {
+         assets = newAssets;
+diff --git a/src/main.cpp b/src/main.cpp
+index c71aff4..5867798 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -154,6 +154,7 @@ template <class Animal> bool animalIsBaby(const Animal&, long) {
+ #include "entities/mobs/passive/snowman/Snowman.hpp"      // SNOWMAN
+ #include "entities/mobs/passive/snowman/SnowmanModel.hpp" // SNOWMAN
+ #include "entities/mobs/passive/armorstand/ArmorStand.hpp"
++#include "Advancements.hpp"
+ #include "entities/mobs/passive/bat/Bat.hpp"
+ #include "entities/mobs/passive/squid/Squid.hpp"
+ #include "entities/mobs/passive/squid/SquidModel.hpp"
+@@ -1835,6 +1836,8 @@ int main() {
+     int craftingGridSize = 2;
+     std::array<ItemStack, 9> craftingGrid{};
+     ArmorStand::loadAll(worldDirectory, entityManager); // ARMOR_STAND
++    Advancements advancements; // ADVANCEMENTS
++    advancements.load(worldDirectory);
+     SignManager signs; // WOOD_SIGN_TEXT
+     {
+         std::string signLoadError;
+@@ -2907,6 +2910,7 @@ int main() {
+         }
+         if (sleepMessageTimer > 0.0f)
+             sleepMessageTimer -= deltaTime;
++        advancements.update(inventory, deltaTime); // ADVANCEMENTS
+         waterAnimation.update(deltaTime);     // WATER_ANIM
+         waterFlowAnimation.update(deltaTime); // WATER_FLOW_LOOK
+         lavaStillAnimation.update(deltaTime); // LAVA_ANIM
+@@ -14758,6 +14762,9 @@ int main() {
+                     inventoryUI.drawSleepOverlay(width, height, fade, shownMessage);
+                 }
+             }
++            if (const char* toast = advancements.toast()) { // ADVANCEMENTS
++                inventoryUI.drawToast(width, height, "Advancement Made!", toast);
++            }
+             if (signEditorOpen) { // WOOD_SIGN_TEXT
+                 signRenderer.drawEditor(uiAssets, width, height, signEdit, glfwGetTime());
+             }

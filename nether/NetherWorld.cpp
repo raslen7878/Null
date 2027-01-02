@@ -222,19 +222,54 @@ bool isBedrock(std::uint64_t seed, int worldX, int y, int worldZ) {
     return static_cast<int>(value % 5U) > depth;
 }
 
+// ANCIENT_DEBRIS: per chunk, one "large" vein (size 3, y 8..24, most around 16) and
+// one "small" vein (size 2, y 8..119). A block touching air is dropped.
+bool ancientDebrisAt(std::uint64_t seed, int worldX, int y, int worldZ) {
+    const int chunkX = floorDivide(worldX, 16);
+    const int chunkZ = floorDivide(worldZ, 16);
+    for (int vein = 0; vein < 2; ++vein) {
+        std::uint32_t draw = 0;
+        const auto random = [&](int count) { // 0 .. count-1
+            return static_cast<int>(
+                blockHash(seed + 0xde5b15ULL, chunkX, static_cast<int>(vein * 64 + draw++),
+                          chunkZ) %
+                static_cast<std::uint32_t>(count));
+        };
+        const bool large = vein == 0;
+        const int originX = chunkX * 16 + 2 + random(12);
+        const int originZ = chunkZ * 16 + 2 + random(12);
+        const int originY = large ? 8 + (random(9) + random(9)) : 8 + random(112);
+        const int tries = random((large ? 3 : 2) + 1);
+        for (int i = 0; i < tries; ++i) {
+            const auto offset = [&] { // triangular, -i .. i
+                const float a = static_cast<float>(random(1000)) / 1000.0f;
+                const float b = static_cast<float>(random(1000)) / 1000.0f;
+                return static_cast<int>(std::lround((a - b) * static_cast<float>(i)));
+            };
+            const int dx = offset();
+            const int dy = offset();
+            const int dz = offset();
+            if (originX + dx != worldX || originY + dy != y || originZ + dz != worldZ)
+                continue;
+            constexpr int Sides[6][3] = {{1, 0, 0},  {-1, 0, 0}, {0, 1, 0},
+                                         {0, -1, 0}, {0, 0, 1},  {0, 0, -1}};
+            for (const auto& side : Sides) {
+                const int ny = y + side[1];
+                if (ny > World::LavaSeaLevel && // lava is not air
+                    densityAt(seed, worldX + side[0], ny, worldZ + side[2]) <= 0.0f)
+                    return false;
+            }
+            return true;
+        }
+    }
+    return false;
+}
+
 // Ore veins are small blobs: a 3x3x3 cell is a vein, and most of its blocks
 // are ore. Decided purely from world coordinates so veins cross chunk borders.
 Block oreFor(std::uint64_t seed, int worldX, int y, int worldZ) {
-    // Ancient debris: tiny, rare veins buried deep below the lava sea.
-    if (y >= 8 && y <= 24) {
-        const std::uint32_t debrisCell = blockHash(
-            seed + 0xde5b15ULL, floorDivide(worldX, 2), floorDivide(y, 2),
-            floorDivide(worldZ, 2));
-        if (debrisCell % 90U == 0U
-            && blockHash(seed + 0xde5b2ULL, worldX, y, worldZ) % 100U < 70U) {
-            return Block::AncientDebris;
-        }
-    }
+    if (ancientDebrisAt(seed, worldX, y, worldZ))
+        return Block::AncientDebris;
     constexpr int VeinCell = 3;
     const int cx = floorDivide(worldX, VeinCell);
     const int cy = floorDivide(y, VeinCell);

@@ -2374,6 +2374,8 @@ const char* craftItemDisplayName(CraftItem item) {
         return "Cooked Salmon"; // FISH_ITEMS
     case CraftItem::InkSac:
         return "Ink Sac"; // FISH_ITEMS
+    case CraftItem::ItemFrame:
+        return "Item Frame"; // ITEM_FRAME
     case CraftItem::Lead:
         return "Lead"; // LEADS
     case CraftItem::ArmorStand:

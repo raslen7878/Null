@@ -337,6 +337,11 @@ enum class MobSound : std::uint16_t {
     TraderDisappeared,
     TraderDrinkMilk,
     TraderDrinkPotion,
+    FramePlace, // ITEM_FRAME
+    FrameBreak,
+    FrameAddItem,
+    FrameRemoveItem,
+    FrameRotate,
     ArmorStandHit, // ARMOR_STAND
     ArmorStandBreak,
     Count

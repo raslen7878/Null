@@ -1,0 +1,615 @@
+diff --git a/src/Crafting.cpp b/src/Crafting.cpp
+index 6e6253c..2882635 100644
+--- a/src/Crafting.cpp
++++ b/src/Crafting.cpp
+@@ -2564,7 +2564,11 @@ constexpr std::array<CraftRecipe, static_cast<std::size_t>(CraftRecipeId::Count)
+      // LEADS: 4 string and a slime ball
+      {CraftRecipeId::Lead, "Lead",
+       {Block::Air, CraftItem::String, 4}, {Block::Air, CraftItem::SlimeBall, 1},
+-      CraftItem::Lead, ToolType::None, 2}}};
++      CraftItem::Lead, ToolType::None, 2},
++     // ITEM_FRAME: 8 sticks around leather
++     {CraftRecipeId::ItemFrame, "Item Frame",
++      {Block::Air, CraftItem::Stick, 8}, {Block::Air, CraftItem::Leather, 1},
++      CraftItem::ItemFrame, ToolType::None, 1}}};
+ 
+ #undef CONCRETE_POWDER_RECIPE
+ #undef TERRACOTTA_DYE_RECIPE
+@@ -4319,7 +4323,10 @@ constexpr std::array<CraftPattern, static_cast<std::size_t>(CraftRecipeId::Count
+       {RecipeIngredient{Block::Air, CraftItem::Stick, 1}, RecipeIngredient{Block::Air, CraftItem::Stick, 1}, RecipeIngredient{Block::Air, CraftItem::Stick, 1}, RecipeIngredient{}, RecipeIngredient{Block::Air, CraftItem::Stick, 1}, RecipeIngredient{}, RecipeIngredient{Block::Air, CraftItem::Stick, 1}, RecipeIngredient{Block::SmoothStoneSlab, CraftItem::None, 1}, RecipeIngredient{Block::Air, CraftItem::Stick, 1}}},
+      // Lead (LEADS)
+      {3, 3, true, true,
+-      {RecipeIngredient{Block::Air, CraftItem::String, 1}, RecipeIngredient{Block::Air, CraftItem::String, 1}, RecipeIngredient{}, RecipeIngredient{Block::Air, CraftItem::String, 1}, RecipeIngredient{Block::Air, CraftItem::SlimeBall, 1}, RecipeIngredient{}, RecipeIngredient{}, RecipeIngredient{}, RecipeIngredient{Block::Air, CraftItem::String, 1}}}}};
++      {RecipeIngredient{Block::Air, CraftItem::String, 1}, RecipeIngredient{Block::Air, CraftItem::String, 1}, RecipeIngredient{}, RecipeIngredient{Block::Air, CraftItem::String, 1}, RecipeIngredient{Block::Air, CraftItem::SlimeBall, 1}, RecipeIngredient{}, RecipeIngredient{}, RecipeIngredient{}, RecipeIngredient{Block::Air, CraftItem::String, 1}}},
++     // Item Frame (ITEM_FRAME)
++     {3, 3, false, true,
++      {RecipeIngredient{Block::Air, CraftItem::Stick, 1}, RecipeIngredient{Block::Air, CraftItem::Stick, 1}, RecipeIngredient{Block::Air, CraftItem::Stick, 1}, RecipeIngredient{Block::Air, CraftItem::Stick, 1}, RecipeIngredient{Block::Air, CraftItem::Leather, 1}, RecipeIngredient{Block::Air, CraftItem::Stick, 1}, RecipeIngredient{Block::Air, CraftItem::Stick, 1}, RecipeIngredient{Block::Air, CraftItem::Stick, 1}, RecipeIngredient{Block::Air, CraftItem::Stick, 1}}}}};
+ 
+ #undef REDSTONE_BUTTON_PATTERN
+ #undef REDSTONE_PLATE_PATTERN
+diff --git a/src/Crafting.hpp b/src/Crafting.hpp
+index fab207e..eef4e18 100644
+--- a/src/Crafting.hpp
++++ b/src/Crafting.hpp
+@@ -368,6 +368,7 @@ enum class CraftRecipeId : std::size_t {
+     NetheriteIngot,  // NETHERITE
+     ArmorStand,      // ARMOR_STAND
+     Lead,            // LEADS
++    ItemFrame,       // ITEM_FRAME
+     Count
+ };
+ 
+diff --git a/src/DroppedItems.cpp b/src/DroppedItems.cpp
+index d0ffeb1..73a0220 100644
+--- a/src/DroppedItems.cpp
++++ b/src/DroppedItems.cpp
+@@ -480,6 +480,8 @@ int craftItemTile(CraftItem item) {
+         return static_cast<int>(UiTextureTile::OminousBottle);
+     case CraftItem::GlowInkSac: // GLOW_INK
+         return static_cast<int>(UiTextureTile::GlowInkSac);
++    case CraftItem::ItemFrame: // ITEM_FRAME
++        return static_cast<int>(UiTextureTile::ItemFrame);
+     case CraftItem::Lead: // LEADS
+         return static_cast<int>(UiTextureTile::Lead);
+     case CraftItem::ArmorStand: // ARMOR_STAND
+@@ -2690,7 +2692,7 @@ void drawHeldTridentModel(GLuint program, const Mat4& model) {
+ 
+ void DroppedItems::drawHeld(GLuint program, const Mat4& projection, const Mat4& view,
+                             GLuint blockAtlas, GLuint uiAtlas, const ItemStack& stack,
+-                            const Mat4& armModel, int bowFrame) const {
++                            const Mat4& armModel, int bowFrame, bool framed) const {
+     DroppedItem item;
+     item.type = stack.type;
+     item.count = stack.count;
+@@ -2839,7 +2841,7 @@ void DroppedItems::drawHeld(GLuint program, const Mat4& projection, const Mat4&
+                        0.0f,          0.0f,          1.0f,         0.0f,
+                        0.0f,          1.0f,          0.0f,         0.0f,
+                        -1.0f / 16.0f, -10.0f / 16.0f, 2.0f / 16.0f, 1.0f};
+-    const Mat4 model = armModel * itemToArm * displayTransform;
++    const Mat4 model = framed ? armModel : armModel * itemToArm * displayTransform;
+ 
+     glUseProgram(program);
+     const GLint foliageLocation = glGetUniformLocation(program, "foliageUvBounds");
+diff --git a/src/DroppedItems.hpp b/src/DroppedItems.hpp
+index 0f5ac03..1d9d917 100644
+--- a/src/DroppedItems.hpp
++++ b/src/DroppedItems.hpp
+@@ -92,7 +92,8 @@ class DroppedItems {
+     // right arm's model matrix (PlayerAvatar::rightArmModel).
+     void drawHeld(GLuint program, const Mat4& projection, const Mat4& view, GLuint blockAtlas,
+                   GLuint uiAtlas, const ItemStack& stack, const Mat4& armModel,
+-                  int bowFrame = 0) const; // bowFrame: 0 = idle, 1..3 = pulling picture
++                  int bowFrame = 0, // bowFrame: 0 = idle, 1..3 = pulling picture
++                  bool framed = false) const; // ITEM_FRAME: armModel is the whole matrix
+     const std::vector<DroppedItem>& items() const {
+         return dropped;
+     }
+diff --git a/src/HandRenderer.hpp b/src/HandRenderer.hpp
+index e1c7f06..4f095c3 100644
+--- a/src/HandRenderer.hpp
++++ b/src/HandRenderer.hpp
+@@ -939,6 +939,8 @@ class HandRenderer {
+         return static_cast<int>(UiTextureTile::OminousBottle);
+     case CraftItem::GlowInkSac: // GLOW_INK
+         return static_cast<int>(UiTextureTile::GlowInkSac);
++    case CraftItem::ItemFrame: // ITEM_FRAME
++        return static_cast<int>(UiTextureTile::ItemFrame);
+     case CraftItem::Lead: // LEADS
+         return static_cast<int>(UiTextureTile::Lead);
+     case CraftItem::ArmorStand: // ARMOR_STAND
+diff --git a/src/Inventory.cpp b/src/Inventory.cpp
+index d1dca79..897f0dd 100644
+--- a/src/Inventory.cpp
++++ b/src/Inventory.cpp
+@@ -2374,6 +2374,8 @@ const char* craftItemDisplayName(CraftItem item) {
+         return "Cooked Salmon"; // FISH_ITEMS
+     case CraftItem::InkSac:
+         return "Ink Sac"; // FISH_ITEMS
++    case CraftItem::ItemFrame:
++        return "Item Frame"; // ITEM_FRAME
+     case CraftItem::Lead:
+         return "Lead"; // LEADS
+     case CraftItem::ArmorStand:
+diff --git a/src/Inventory.hpp b/src/Inventory.hpp
+index 72e65ff..9021329 100644
+--- a/src/Inventory.hpp
++++ b/src/Inventory.hpp
+@@ -386,7 +386,8 @@ enum class CraftItem : std::uint16_t {
+     ArmorStand = 277, // ARMOR_STAND
+     OminousBottle = 278, // OMINOUS_BOTTLE
+     Lead = 279, // LEADS
+-    Count = 280
++    ItemFrame = 280, // ITEM_FRAME
++    Count = 281
+ };
+ 
+ inline bool isValidCraftItem(CraftItem item) {
+diff --git a/src/InventoryUI.cpp b/src/InventoryUI.cpp
+index 12b7db6..12d97d1 100644
+--- a/src/InventoryUI.cpp
++++ b/src/InventoryUI.cpp
+@@ -1617,7 +1617,7 @@ void InventoryUI::addCraftItemIcon(float x, float y, float size, CraftItem item,
+                || item == CraftItem::PufferfishBucket                           // FISH_BUCKET
+                || item == CraftItem::TropicalFishBucket                         // FISH_BUCKET
+                || item == CraftItem::AxolotlBucket                              // AXOLOTL_BUCKET
+-               || item == CraftItem::ArmadilloScute || item == CraftItem::Paper || item == CraftItem::RabbitHide || item == CraftItem::PumpkinPie || item == CraftItem::RabbitStew || item == CraftItem::Clock || item == CraftItem::TotemOfUndying || item == CraftItem::AncientDebris || item == CraftItem::NetheriteScrap || item == CraftItem::NetheriteIngot || item == CraftItem::GlowInkSac || item == CraftItem::OminousBottle || item == CraftItem::ArmorStand || item == CraftItem::Lead || isBannerPatternItem(item) // CARTOGRAPHY_TABLE
++               || item == CraftItem::ArmadilloScute || item == CraftItem::Paper || item == CraftItem::RabbitHide || item == CraftItem::PumpkinPie || item == CraftItem::RabbitStew || item == CraftItem::Clock || item == CraftItem::TotemOfUndying || item == CraftItem::AncientDebris || item == CraftItem::NetheriteScrap || item == CraftItem::NetheriteIngot || item == CraftItem::GlowInkSac || item == CraftItem::OminousBottle || item == CraftItem::ArmorStand || item == CraftItem::Lead || item == CraftItem::ItemFrame || isBannerPatternItem(item) // CARTOGRAPHY_TABLE
+                || item == CraftItem::Compass                                    // MAPS
+                || item == CraftItem::EmptyMap                                   // MAPS
+                || item == CraftItem::FilledMap                                  // MAPS
+@@ -1707,6 +1707,7 @@ void InventoryUI::addCraftItemIcon(float x, float y, float size, CraftItem item,
+             : item == CraftItem::OminousBottle ? UiTextureTile::OminousBottle
+             : item == CraftItem::ArmorStand ? UiTextureTile::ArmorStand
+             : item == CraftItem::Lead ? UiTextureTile::Lead
++            : item == CraftItem::ItemFrame ? UiTextureTile::ItemFrame
+             : item == CraftItem::TotemOfUndying ? UiTextureTile::Totem
+             : item == CraftItem::Clock ? UiTextureTile::Clock
+             : isBannerPatternItem(item) // BANNER_PATTERN_ITEMS
+diff --git a/src/MobSound.hpp b/src/MobSound.hpp
+index 3f6aaef..2a8161f 100644
+--- a/src/MobSound.hpp
++++ b/src/MobSound.hpp
+@@ -337,6 +337,11 @@ enum class MobSound : std::uint16_t {
+     TraderDisappeared,
+     TraderDrinkMilk,
+     TraderDrinkPotion,
++    FramePlace, // ITEM_FRAME
++    FrameBreak,
++    FrameAddItem,
++    FrameRemoveItem,
++    FrameRotate,
+     ArmorStandHit, // ARMOR_STAND
+     ArmorStandBreak,
+     Count
+diff --git a/src/SoundManager.cpp b/src/SoundManager.cpp
+index 4cb79d8..369dc49 100644
+--- a/src/SoundManager.cpp
++++ b/src/SoundManager.cpp
+@@ -2223,6 +2223,11 @@ void SoundManager::loadMobSounds(const std::filesystem::path& audioDirectory) {
+         {MobSound::TraderDeath, "entities/wandering_trader", {"death.ogg"}},
+         {MobSound::TraderDrinkMilk, "entities/wandering_trader", numberedNames("drink_milk", 5)},
+         {MobSound::TraderDrinkPotion, "entities/wandering_trader", {"drink_potion.ogg"}},
++        {MobSound::FramePlace, "entities/item_frame", numberedNames("place", 4)},
++        {MobSound::FrameBreak, "entities/item_frame", numberedNames("break", 3)},
++        {MobSound::FrameAddItem, "entities/item_frame", numberedNames("add_item", 4)},
++        {MobSound::FrameRemoveItem, "entities/item_frame", numberedNames("remove_item", 4)},
++        {MobSound::FrameRotate, "entities/item_frame", numberedNames("rotate_item", 4)},
+         {MobSound::TraderYes, "entities/wandering_trader", numberedNames("yes", 4)},
+         {MobSound::TraderNo, "entities/wandering_trader", numberedNames("no", 5)},
+         {MobSound::TraderAppeared, "entities/wandering_trader", numberedNames("appeared", 2)},
+diff --git a/src/TextureAtlas.cpp b/src/TextureAtlas.cpp
+index fbb0c7b..6778afc 100644
+--- a/src/TextureAtlas.cpp
++++ b/src/TextureAtlas.cpp
+@@ -1304,7 +1304,8 @@ bool patchUiAtlas(LoadedImage& atlas, const std::filesystem::path& directory) {
+                                      std::pair{"netherite_ingot.png", UiTextureTile::NetheriteIngot},
+                                      std::pair{"glow_ink_sac.png", UiTextureTile::GlowInkSac},
+                                      std::pair{"armor_stand.png", UiTextureTile::ArmorStand},
+-                                     std::pair{"lead.png", UiTextureTile::Lead}}) {
++                                     std::pair{"lead.png", UiTextureTile::Lead},
++                                     std::pair{"item_frame.png", UiTextureTile::ItemFrame}}) {
+         LoadedImage icon;
+         const std::filesystem::path iconPath = directory / (tile == UiTextureTile::AncientDebris ? "block_icons" : "items") / file;
+         if (!loadPngRgba(iconPath.string(), icon)
+diff --git a/src/TextureAtlas.hpp b/src/TextureAtlas.hpp
+index 4614af6..4105c2a 100644
+--- a/src/TextureAtlas.hpp
++++ b/src/TextureAtlas.hpp
+@@ -367,6 +367,7 @@ enum class UiTextureTile : int {
+     ArmorStand = 1372, // ARMOR_STAND
+     OminousBottle = 1373, // OMINOUS_BOTTLE
+     Lead = 1374, // LEADS
++    ItemFrame = 1375, // ITEM_FRAME
+ };
+ 
+ // BOW_ANIM: which picture the bow in the hand shows: 0 = at rest, 1..3 = being drawn.
+diff --git a/src/entities/core/Entity.hpp b/src/entities/core/Entity.hpp
+index 472ee69..16712a8 100644
+--- a/src/entities/core/Entity.hpp
++++ b/src/entities/core/Entity.hpp
+@@ -64,6 +64,7 @@ enum class MobType {
+     Vex,     // RAID
+     Bat,     // BAT
+     ArmorStand, // ARMOR_STAND
++    ItemFrame,  // ITEM_FRAME
+     WanderingTrader,
+     Unknown
+ };
+diff --git a/src/entities/mobs/passive/itemframe/ItemFrame.cpp b/src/entities/mobs/passive/itemframe/ItemFrame.cpp
+new file mode 100644
+index 0000000..5ea379b
+--- /dev/null
++++ b/src/entities/mobs/passive/itemframe/ItemFrame.cpp
+@@ -0,0 +1,194 @@
++#include "entities/mobs/passive/itemframe/ItemFrame.hpp"
++
++#include "TextureAtlas.hpp"
++#include "World.hpp"
++#include "entities/core/EntityManager.hpp"
++#include "entities/render/SkinModel.hpp"
++
++#include <cmath>
++#include <fstream>
++#include <iostream>
++#include <memory>
++#include <string>
++#include <vector>
++
++namespace {
++
++std::unique_ptr<SkinModel> wallBack, wallBorder, flatBack, flatBorder;
++
++// A 64x64 skin filled with one 16x16 block texture (or a plain color if it is missing).
++LoadedImage tiled(const std::string& path, unsigned char r, unsigned char g, unsigned char b) {
++    LoadedImage tile;
++    const bool loaded = loadPngRgba(path, tile) && tile.width > 0 && tile.height > 0;
++    LoadedImage skin;
++    skin.width = skin.height = 64;
++    for (int y = 0; y < 64; ++y) {
++        for (int x = 0; x < 64; ++x) {
++            if (loaded) {
++                const std::size_t at =
++                    static_cast<std::size_t>((y % tile.height) * tile.width + (x % tile.width)) * 4;
++                skin.rgba.insert(skin.rgba.end(), tile.rgba.begin() + at,
++                                 tile.rgba.begin() + at + 4);
++            } else {
++                skin.rgba.insert(skin.rgba.end(), {r, g, b, 255});
++            }
++        }
++    }
++    return skin;
++}
++
++ModelPart box(Vec3 low, Vec3 high) {
++    return {{0.0f, 0.0f, 0.0f}, low, high, 0, 0};
++}
++
++void build() {
++    if (wallBack != nullptr)
++        return;
++    const LoadedImage back = tiled("assets/textures/blocks/item_frame.png", 150, 90, 60);
++    const LoadedImage wood = tiled("assets/textures/blocks/birch_planks.png", 196, 176, 118);
++    constexpr float px = 1.0f / 16.0f;
++    // Wall: flat in x/y, facing +z. Flat: the same frame lying in x/z.
++    wallBack = std::make_unique<SkinModel>(
++        back, std::vector<ModelPart>{box({-5, -5, -0.5f}, {5, 5, 0.0f})}, px);
++    wallBorder = std::make_unique<SkinModel>(
++        wood,
++        std::vector<ModelPart>{box({-6, 5, -0.5f}, {6, 6, 0.5f}), box({-6, -6, -0.5f}, {6, -5, 0.5f}),
++                               box({-6, -5, -0.5f}, {-5, 5, 0.5f}), box({5, -5, -0.5f}, {6, 5, 0.5f})},
++        px);
++    flatBack = std::make_unique<SkinModel>(
++        back, std::vector<ModelPart>{box({-5, -0.25f, -5}, {5, 0.25f, 5})}, px);
++    flatBorder = std::make_unique<SkinModel>(
++        wood,
++        std::vector<ModelPart>{box({-6, -0.5f, 5}, {6, 0.5f, 6}), box({-6, -0.5f, -6}, {6, 0.5f, -5}),
++                               box({-6, -0.5f, -5}, {-5, 0.5f, 5}), box({5, -0.5f, -5}, {6, 0.5f, 5})},
++        px);
++}
++
++} // namespace
++
++ItemFrame::ItemFrame(int bx, int by, int bz, int nx, int ny, int nz)
++    : Entity(Vec3{0.0f, 0.0f, 0.0f}, ny == 0 ? 0.6f : 0.75f, ny == 0 ? 0.75f : 0.12f, 1000000.0f),
++      support{bx, by, bz}, face{nx, ny, nz} {
++    const Vec3 middle = center();
++    position = Vec3{middle.x, middle.y - height * 0.5f, middle.z};
++    yaw = std::atan2(static_cast<float>(nx), static_cast<float>(nz)) * 57.29577951f;
++}
++
++Vec3 ItemFrame::center() const {
++    constexpr float out = 0.5f + 0.5f / 16.0f;
++    return Vec3{support[0] + 0.5f + face[0] * out, support[1] + 0.5f + face[1] * out,
++                support[2] + 0.5f + face[2] * out};
++}
++
++void ItemFrame::update(World& world, Vec3, float) {
++    knockback = Vec3{0.0f, 0.0f, 0.0f};
++    velocity = Vec3{0.0f, 0.0f, 0.0f};
++    Block block = Block::Stone;
++    if (world.tryGetBlockAtWorld(support[0], support[1], support[2], block) && block == Block::Air)
++        supportGone = true;
++}
++
++void ItemFrame::onHurt(bool) {
++    hitByPlayer = true;
++}
++
++void ItemFrame::draw(GLuint shaderProgram) const {
++    build();
++    const Vec3 middle = center();
++    const bool wall = face[1] == 0;
++    for (const SkinModel* model : {wall ? wallBack.get() : flatBack.get(),
++                                   wall ? wallBorder.get() : flatBorder.get()}) {
++        if (model != nullptr && model->isValid())
++            model->draw(shaderProgram, middle, wall ? yaw : 0.0f, nullptr, 0);
++    }
++}
++
++Mat4 ItemFrame::itemModel() const {
++    const Vec3 middle = center();
++    const Vec3 spot{middle.x + face[0] * 0.05f, middle.y + face[1] * 0.05f,
++                    middle.z + face[2] * 0.05f};
++    Mat4 place{};
++    if (face[1] == 0) {
++        place = Mat4::translationYaw(spot, yaw);
++    } else { // lying: the front of the item looks up (floor) or down (ceiling)
++        const float s = face[1] > 0 ? 1.0f : -1.0f;
++        place.value = {1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, -s,     0.0f,
++                       0.0f, s,    0.0f, 0.0f, spot.x, spot.y, spot.z, 1.0f};
++    }
++    const float angle = -0.78539816f * static_cast<float>(rotation);
++    const bool block = item.craftItem == CraftItem::None && item.tool == ToolType::None &&
++                       item.armor == ArmorType::None;
++    const float size = block ? 0.25f : 0.5f;
++    const float c = std::cos(angle) * size;
++    const float s = std::sin(angle) * size;
++    Mat4 turn{};
++    turn.value = {c,    s,    0.0f, 0.0f, -s,   c,    0.0f, 0.0f,
++                  0.0f, 0.0f, size, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f};
++    return place * turn;
++}
++
++void ItemFrame::shutdown() {
++    wallBack.reset();
++    wallBorder.reset();
++    flatBack.reset();
++    flatBorder.reset();
++}
++
++void ItemFrame::saveAll(const std::filesystem::path& world, const EntityManager& entities) {
++    std::error_code error;
++    std::filesystem::create_directories(world, error);
++    const auto temporary = world / "item_frames.dat.tmp";
++    {
++        std::ofstream out(temporary, std::ios::trunc);
++        for (const auto& entity : entities.entities()) {
++            if (entity->mobType() != MobType::ItemFrame || entity->dead)
++                continue;
++            const auto& frame = static_cast<const ItemFrame&>(*entity);
++            const ItemStack& s = frame.item;
++            out << frame.support[0] << ' ' << frame.support[1] << ' ' << frame.support[2] << ' '
++                << frame.face[0] << ' ' << frame.face[1] << ' ' << frame.face[2] << ' '
++                << frame.rotation << ' ' << static_cast<int>(s.type) << ' ' << s.count << ' '
++                << static_cast<int>(s.craftItem) << ' ' << static_cast<int>(s.tool) << ' '
++                << static_cast<int>(s.armor) << ' ' << s.durability << ' '
++                << static_cast<int>(s.unbreakingLevel) << ' '
++                << static_cast<int>(s.efficiencyLevel) << ' ' << s.mending;
++            for (const auto level : s.extraEnchantments)
++                out << ' ' << static_cast<int>(level);
++            out << '\n';
++        }
++        if (!out) {
++            std::cerr << "Could not save the item frames\n";
++            return;
++        }
++    }
++    std::filesystem::rename(temporary, world / "item_frames.dat", error);
++    if (error)
++        std::cerr << "Could not save the item frames: " << error.message() << '\n';
++}
++
++void ItemFrame::loadAll(const std::filesystem::path& world, EntityManager& entities) {
++    std::ifstream in(world / "item_frames.dat");
++    int bx, by, bz, nx, ny, nz;
++    while (in >> bx >> by >> bz >> nx >> ny >> nz) {
++        auto frame = std::make_unique<ItemFrame>(bx, by, bz, nx, ny, nz);
++        int type = 0, count = 0, craft = 0, tool = 0, armor = 0, durability = 0, unbreaking = 0,
++            efficiency = 0;
++        bool mending = false;
++        in >> frame->rotation >> type >> count >> craft >> tool >> armor >> durability >>
++            unbreaking >> efficiency >> mending;
++        ItemStack stack{static_cast<Block>(type), count, static_cast<ToolType>(tool), durability,
++                        static_cast<CraftItem>(craft), static_cast<ArmorType>(armor)};
++        stack.unbreakingLevel = static_cast<std::uint8_t>(unbreaking);
++        stack.efficiencyLevel = static_cast<std::uint8_t>(efficiency);
++        stack.mending = mending;
++        for (auto& level : stack.extraEnchantments) {
++            int value = 0;
++            in >> value;
++            level = static_cast<std::uint8_t>(value);
++        }
++        if (!in)
++            break;
++        frame->item = stack;
++        entities.spawn(std::move(frame));
++    }
++}
+diff --git a/src/entities/mobs/passive/itemframe/ItemFrame.hpp b/src/entities/mobs/passive/itemframe/ItemFrame.hpp
+new file mode 100644
+index 0000000..9375636
+--- /dev/null
++++ b/src/entities/mobs/passive/itemframe/ItemFrame.hpp
+@@ -0,0 +1,42 @@
++#pragma once
++
++#include "Inventory.hpp"
++#include "Math.hpp"
++#include "entities/core/Entity.hpp"
++
++#include <filesystem>
++
++class EntityManager;
++
++// ITEM_FRAME: hangs on a block face and shows one item. A hit takes the item out, a second
++// hit (or losing the block behind) breaks the frame.
++class ItemFrame : public Entity {
++  public:
++    // (bx, by, bz) is the block it hangs on, (nx, ny, nz) the face.
++    ItemFrame(int bx, int by, int bz, int nx, int ny, int nz);
++
++    void update(World& world, Vec3 playerPosition, float deltaTime) override;
++    void draw(GLuint shaderProgram) const override;
++    void onHurt(bool died) override;
++    MobType mobType() const override {
++        return MobType::ItemFrame;
++    }
++
++    // Full model matrix of the shown item (for DroppedItems::drawHeld).
++    Mat4 itemModel() const;
++
++    int support[3]{};
++    int face[3]{};
++    ItemStack item{};
++    int rotation{0}; // 0..7, 45 degrees each
++    bool hitByPlayer{false};
++    bool supportGone{false};
++
++    static void shutdown();
++    // item_frames.dat of the world: written after every change.
++    static void saveAll(const std::filesystem::path& world, const EntityManager& entities);
++    static void loadAll(const std::filesystem::path& world, EntityManager& entities);
++
++  private:
++    Vec3 center() const;
++};
+diff --git a/src/main.cpp b/src/main.cpp
+index 3ce8460..7717f18 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -159,6 +159,7 @@ template <class Animal> bool animalIsBaby(const Animal&, long) {
+ #include "Advancements.hpp"
+ #include "Leads.hpp"
+ #include "entities/mobs/passive/bat/Bat.hpp"
++#include "entities/mobs/passive/itemframe/ItemFrame.hpp"
+ #include "entities/mobs/passive/trader/WanderingTrader.hpp"
+ #include "entities/mobs/passive/squid/Squid.hpp"
+ #include "entities/mobs/passive/squid/SquidModel.hpp"
+@@ -1859,6 +1860,7 @@ int main() {
+     ArmorStand::loadAll(worldDirectory, entityManager); // ARMOR_STAND
+     Advancements advancements; // ADVANCEMENTS
+     advancements.load(worldDirectory);
++    ItemFrame::loadAll(worldDirectory, entityManager); // ITEM_FRAME
+     SignManager signs; // WOOD_SIGN_TEXT
+     {
+         std::string signLoadError;
+@@ -7905,7 +7907,10 @@ int main() {
+             const bool standKeyDown = glfwGetKey(window, GLFW_KEY_V) == GLFW_PRESS;
+             if (standKeyDown && !standKeyWasDown && !inventoryOpen && !craftingOpen &&
+                 !signEditorOpen)
++            {
+                 (void)inventory.add(CraftItem::ArmorStand, 1);
++                (void)inventory.add(CraftItem::ItemFrame, 1); // ITEM_FRAME
++            }
+             standKeyWasDown = standKeyDown;
+         }
+         // WANDERING_TRADER: at most one, Java Edition odds every 20 minutes; R calls one (for testing).
+@@ -11047,6 +11052,37 @@ int main() {
+                     trader->flee(other->position);
+             }
+         }
++        // ITEM_FRAME: a hit takes the item out, then the frame; so does losing its block.
++        {
++            bool changed = false;
++            for (const auto& entity : entityManager.entities()) {
++                if (entity->mobType() != MobType::ItemFrame || entity->dead)
++                    continue;
++                auto* frame = static_cast<ItemFrame*>(entity.get());
++                if (!frame->hitByPlayer && !frame->supportGone)
++                    continue;
++                const Vec3 spot{frame->position.x + frame->face[0] * 0.2f, frame->position.y,
++                                frame->position.z + frame->face[2] * 0.2f};
++                const bool hadItem = !frame->item.empty();
++                if (hadItem) {
++                    (void)droppedItems.spawnStack(frame->item, spot, Vec3{0.0f, 1.0f, 0.0f}, false,
++                                                  0.0f, 0.5f);
++                    frame->item = ItemStack{};
++                    soundManager.playGlobalSound(MobSound::FrameRemoveItem);
++                }
++                if (!hadItem || frame->supportGone) {
++                    (void)droppedItems.spawnCraftStack(CraftItem::ItemFrame, 1, spot);
++                    frame->dead = true;
++                    soundManager.playGlobalSound(MobSound::FrameBreak);
++                }
++                frame->hitByPlayer = false;
++                if (lastHitMob == frame)
++                    lastHitMob = nullptr; // no experience for furniture
++                changed = true;
++            }
++            if (changed)
++                ItemFrame::saveAll(worldDirectory, entityManager);
++        }
+         // LEADS: pull the leashed mobs, drop the ropes that broke.
+         {
+             std::vector<Vec3> brokenLeads;
+@@ -12504,6 +12540,56 @@ int main() {
+                 shearedSheep = true;
+             }
+         }
++        // ITEM_FRAME: hang it on a block face; click to put an item in, click again to turn it.
++        if (rightClicked && !inventoryOpen && !craftingOpen && !signEditorOpen &&
++            !worldMouseBlockedUntilRelease) {
++            const std::size_t heldSlot = Inventory::MainSlotCount + inventory.selectedHotbar();
++            const ItemStack held = inventory.slot(heldSlot);
++            if (mobInFront && meleeTarget->mobType() == MobType::ItemFrame) {
++                auto* frame = static_cast<ItemFrame*>(meleeTarget);
++                bool changed = false;
++                if (!frame->item.empty()) {
++                    frame->rotation = (frame->rotation + 1) % 8;
++                    soundManager.playGlobalSound(MobSound::FrameRotate);
++                    changed = true;
++                } else if (!held.empty()) {
++                    frame->item = held;
++                    frame->item.count = 1;
++                    (void)inventory.remove(heldSlot, 1);
++                    soundManager.playGlobalSound(MobSound::FrameAddItem);
++                    changed = true;
++                }
++                if (changed)
++                    ItemFrame::saveAll(worldDirectory, entityManager);
++                shearedSheep = true; // nothing else happens with this click
++            } else if (!mobInFront && hasTarget && held.craftItem == CraftItem::ItemFrame) {
++                const int nx = target.placement.x - target.block.x;
++                const int ny = target.placement.y - target.block.y;
++                const int nz = target.placement.z - target.block.z;
++                Block front = Block::Stone;
++                bool taken = false;
++                for (const auto& entity : entityManager.entities()) {
++                    if (entity->mobType() != MobType::ItemFrame || entity->dead)
++                        continue;
++                    const auto* other = static_cast<const ItemFrame*>(entity.get());
++                    taken = taken || (other->support[0] == target.block.x &&
++                                      other->support[1] == target.block.y &&
++                                      other->support[2] == target.block.z && other->face[0] == nx &&
++                                      other->face[1] == ny && other->face[2] == nz);
++                }
++                if (!taken && std::abs(nx) + std::abs(ny) + std::abs(nz) == 1 &&
++                    world.tryGetBlockAtWorld(target.placement.x, target.placement.y,
++                                             target.placement.z, front) &&
++                    front == Block::Air) {
++                    entityManager.spawn(std::make_unique<ItemFrame>(
++                        target.block.x, target.block.y, target.block.z, nx, ny, nz));
++                    (void)inventory.remove(heldSlot, 1);
++                    ItemFrame::saveAll(worldDirectory, entityManager);
++                    soundManager.playGlobalSound(MobSound::FramePlace);
++                    shearedSheep = true;
++                }
++            }
++        }
+         // ARMOR_STAND: right click with armor puts it on (or swaps), with an empty hand takes
+         // a piece back; with the stand item on a block it places a new stand.
+         {
+@@ -14528,6 +14614,15 @@ int main() {
+                     droppedItems.drawHeld(program, projection, view, textureAtlas, uiAtlas,
+                                           stand->handItem, stand->handModel());
+             }
++            // ITEM_FRAME: the items shown in the frames
++            for (const auto& entity : entityManager.entities()) {
++                if (entity->mobType() != MobType::ItemFrame || entity->dead)
++                    continue;
++                const auto* frame = static_cast<const ItemFrame*>(entity.get());
++                if (!frame->item.empty())
++                    droppedItems.drawHeld(program, projection, view, textureAtlas, uiAtlas,
++                                          frame->item, frame->itemModel(), 0, true);
++            }
+             illagerMagic.draw(program); // RAID: evoker fangs
+             // CHEST_ANIMATION
+             chestAnimation.update(world, deltaTime,
+@@ -15329,6 +15424,7 @@ int main() {
+     Bat::shutdown(); // BAT
+     ArmorStand::shutdown(); // ARMOR_STAND
+     leads::shutdown();
++    ItemFrame::shutdown(); // ITEM_FRAME
+     TurtleModel::shutdown();  // TURTLE
+     DolphinModel::shutdown(); // DOLPHIN
+     soundManager.shutdown();
