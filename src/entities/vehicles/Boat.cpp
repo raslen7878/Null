@@ -28,6 +28,15 @@ bool initialize() {
     std::vector<ModelPart> chestParts = parts;
     chestParts.push_back(ModelPart{{0, 7, -7}, {-6, -4, -6}, {6, 4, 6}, 0, 76}); // chest
     chestParts.push_back(ModelPart{{0, 13, -7}, {-6, -2, -6}, {6, 2, 6}, 0, 59}); // lid
+    // PADDLES: the last four boxes of both models (+X side, then -X side).
+    for (std::vector<ModelPart>* model : {&parts, &chestParts}) {
+        for (const float side : {1.0f, -1.0f}) {
+            const Vec3 pivot{10.0f * side, 10.0f, 0.0f};
+            const int v = side > 0.0f ? 0 : 20;
+            model->push_back(ModelPart{pivot, {-1, 0, -5}, {1, 2, 13}, 62, v});
+            model->push_back(ModelPart{pivot, {-0.5f, -3, 8}, {0.5f, 3, 15}, 62, v});
+        }
+    }
     bool complete = true;
     const auto load = [&](const std::string& path, const std::vector<ModelPart>& boxes) {
         auto skin = std::make_unique<SkinModel>(path, boxes, 1.0f / 16.0f);
@@ -107,6 +116,15 @@ void Boat::update(World& world, Vec3, float deltaTime) {
         }
     }
 
+    // PADDLES: turning right rows the left paddle only, and the other way round.
+    // The left of a boat heading +Z is its +X side.
+    const float direction = throttle < 0.0f ? -1.0f : 1.0f;
+    const auto row = [&](float& stroke, bool rowing) {
+        stroke = rowing ? stroke + direction * 7.0f * dt : 0.0f;
+    };
+    row(leftStroke, throttle != 0.0f || turn > 0.0f);
+    row(rightStroke, throttle != 0.0f || turn < 0.0f);
+
     yaw -= turn * 90.0f * dt;
     speed += throttle * (throttle > 0.0f ? 6.0f : 3.0f) * dt;
     speed *= std::pow(floating ? 0.5f : 0.02f, dt);
@@ -128,6 +146,8 @@ void Boat::update(World& world, Vec3, float deltaTime) {
         position.x = nextX;
         position.z = nextZ;
     }
+    throttle = 0.0f;
+    turn = 0.0f;
 }
 
 void Boat::draw(GLuint shaderProgram) const {
@@ -135,9 +155,21 @@ void Boat::draw(GLuint shaderProgram) const {
     const SkinModel* skin = skins[static_cast<std::size_t>(wood)].get();
     if (!skin)
         return;
-    constexpr std::array<float, 7> angles{90.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
-    constexpr std::array<float, 7> turns{90.0f, 180.0f, 0.0f, -90.0f, 90.0f, 0.0f, 0.0f};
+    std::array<float, 11> angles{90.0f};
+    std::array<float, 11> turns{90.0f, 180.0f, 0.0f, -90.0f, 90.0f};
+    const std::size_t count = hasChest ? 11 : 9;
+    for (int side = 0; side < 2; ++side) { // PADDLES
+        const float stroke = side == 0 ? leftStroke : rightStroke;
+        const float outward = side == 0 ? 90.0f : -90.0f;
+        const float sweep = stroke == 0.0f ? -35.0f : 40.0f * std::cos(stroke);
+        const float dip = stroke == 0.0f ? 35.0f : 37.5f + 22.5f * std::sin(stroke);
+        for (std::size_t box = 0; box < 2; ++box) {
+            const std::size_t i = count - 4 + static_cast<std::size_t>(side) * 2 + box;
+            angles[i] = dip;
+            turns[i] = outward + (side == 0 ? -sweep : sweep);
+        }
+    }
     const float roll = 20.0f * wobble * std::sin((0.6f - wobble) * 30.0f);
-    skin->draw(shaderProgram, position, yaw, angles.data(), hasChest ? 7 : 5, 0.0f, roll,
+    skin->draw(shaderProgram, position, yaw, angles.data(), count, 0.0f, roll,
                turns.data(), nullptr, 0.0f);
 }

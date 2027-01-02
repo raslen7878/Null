@@ -1659,7 +1659,10 @@ constexpr std::uint64_t TaigaPineSalt = 132;
 
 // VANILLA_TREES: Minecraft tries a number of spots in every chunk (plains: 1 tree
 // in 1 chunk of 20; forest: 10 or 11; flower forest: 6 or 7).
-bool hasVanillaTrees(BiomeType biome) {
+bool hasVanillaTrees(BiomeType biome, std::uint32_t generatorVersion) {
+    if (generatorVersion >= WorldSave::BirchTaigaGeneratorVersion && // BIRCH_TAIGA
+        (biome == BiomeType::BirchForest || biome == BiomeType::Taiga))
+        return true;
     return biome == BiomeType::Plains || biome == BiomeType::Forest ||
            biome == BiomeType::FlowerForest;
 }
@@ -1674,14 +1677,19 @@ TreeKind vanillaTreeAt(std::uint64_t seed, int worldX, int worldZ, BiomeType bio
                                 static_cast<std::uint32_t>(count));
     };
     const int extra = random(10) == 0 ? 1 : 0;
-    const int tries = biome == BiomeType::Forest         ? 10 + extra
+    const bool dense = biome == BiomeType::Forest || biome == BiomeType::BirchForest ||
+                       biome == BiomeType::Taiga;
+    const int tries = dense                              ? 10 + extra
                       : biome == BiomeType::FlowerForest ? 6 + extra
                                                          : (random(20) == 0 ? 1 : 0);
     std::array<std::pair<int, int>, 11> earlier{};
     for (int i = 0; i < tries; ++i) {
         const int x = chunkX * ChunkSize + random(ChunkSize);
         const int z = chunkZ * ChunkSize + random(ChunkSize);
-        const bool birch = biome != BiomeType::Plains && random(5) == 0;
+        const bool taiga = biome == BiomeType::Taiga;
+        const bool birch = biome == BiomeType::BirchForest ||
+                           (biome != BiomeType::Plains && !taiga && random(5) == 0);
+        const bool pine = taiga && random(3) == 0;
         bool blocked = false; // no trunks side by side
         for (int j = 0; j < i; ++j) {
             const auto& other = earlier[static_cast<std::size_t>(j)];
@@ -1689,7 +1697,9 @@ TreeKind vanillaTreeAt(std::uint64_t seed, int worldX, int worldZ, BiomeType bio
         }
         earlier[static_cast<std::size_t>(i)] = {x, z};
         if (x == worldX && z == worldZ && !blocked)
-            return birch ? TreeKind::Birch : TreeKind::Oak;
+            return taiga   ? (pine ? TreeKind::Pine : TreeKind::Spruce)
+                   : birch ? TreeKind::Birch
+                           : TreeKind::Oak;
     }
     return TreeKind::None;
 }
@@ -1702,8 +1712,9 @@ TreeKind treeKindAt(std::uint64_t seed, int worldX, int worldZ, const Column& co
         return TreeKind::None; // WATER_GEN
 
     if (generatorVersion >= WorldSave::VanillaTreeGeneratorVersion &&
-        hasVanillaTrees(column.biome)) { // VANILLA_TREES
-        if (column.top != Block::Grass || nearSinkhole(seed, worldX, worldZ, 2.0f))
+        hasVanillaTrees(column.biome, generatorVersion)) { // VANILLA_TREES
+        if ((column.top != Block::Grass && column.top != Block::Podzol) ||
+            nearSinkhole(seed, worldX, worldZ, 2.0f))
             return TreeKind::None;
         return vanillaTreeAt(seed, worldX, worldZ, column.biome);
     }
@@ -1871,18 +1882,19 @@ void placeTrees(Chunk& chunk, std::uint64_t seed, const ColumnGrid& grid,
             }
 
             if (generatorVersion >= WorldSave::VanillaTreeGeneratorVersion &&
-                hasVanillaTrees(column.biome) && kind == TreeKind::Oak) {
+                hasVanillaTrees(column.biome, generatorVersion) && kind == TreeKind::Oak) {
                 logBlock = Block::Wood; // VANILLA_TREES
                 leavesBlock = Block::Leaves;
             }
 
             // FALLEN_TREES: now and then a stump, a gap and the trunk lying beside it.
             if (generatorVersion >= WorldSave::LyingLogGeneratorVersion &&
-                hasVanillaTrees(column.biome) &&
+                hasVanillaTrees(column.biome, generatorVersion) &&
                 (kind == TreeKind::Oak || kind == TreeKind::Birch)) {
                 const std::uint32_t pick = seededHash(fieldSeed(seed, 342), worldX, 0, worldZ);
                 const bool birch = kind == TreeKind::Birch;
-                if (pick % 10000U < (birch ? 25U : 125U)) {
+                if (pick % 10000U <
+                    (birch && column.biome != BiomeType::BirchForest ? 25U : 125U)) {
                     constexpr int dirs[4][2] = {{1, 0}, {0, 1}, {-1, 0}, {0, -1}};
                     const int* dir = dirs[(pick >> 16U) & 3U];
                     const Block trunk = birch ? Block::BirchLog : Block::Wood;
@@ -1909,7 +1921,7 @@ void placeTrees(Chunk& chunk, std::uint64_t seed, const ColumnGrid& grid,
             // FANCY_OAK: a tall trunk, a few rising branches and a leaf blob on each end.
             // It stays within 5 blocks of the trunk (ColumnGrid::Margin).
             if (generatorVersion >= WorldSave::FancyOakGeneratorVersion &&
-                hasVanillaTrees(column.biome) && kind == TreeKind::Oak &&
+                hasVanillaTrees(column.biome, generatorVersion) && kind == TreeKind::Oak &&
                 seededHash(fieldSeed(seed, 341), worldX, 0, worldZ) %
                         (column.biome == BiomeType::Plains ? 3U : 10U) ==
                     0U) {

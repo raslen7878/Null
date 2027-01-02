@@ -34,4 +34,6 @@ class Boat final : public Entity {
     float turn{0.0f};
     float speed{0.0f};
     float wobble{0.0f};
+    float leftStroke{0.0f};  // paddle phase, 0 = at rest
+    float rightStroke{0.0f};
 };
