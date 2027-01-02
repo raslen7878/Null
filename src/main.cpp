@@ -15029,6 +15029,11 @@ int main() {
                                         {barBoxes[barIndex].maxX, barBoxes[barIndex].maxY,
                                          barBoxes[barIndex].maxZ});
                     }
+                } else if (target.blockType == Block::Chest ||
+                           redstone::isTrappedChest(target.blockType)) { // CHEST_LATCH
+                    outline.drawBox(target.block, projection, view,
+                                    {1.0f / 16.0f, 0.0f, 1.0f / 16.0f},
+                                    {15.0f / 16.0f, 14.0f / 16.0f, 15.0f / 16.0f});
                 } else if (partialBlockBox(target.blockType, partialBox)) {
                     outline.drawBox(target.block, projection, view,
                                     {partialBox.minX, partialBox.minY, partialBox.minZ},

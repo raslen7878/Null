@@ -3616,6 +3616,8 @@ class Chunk {
         {{1, 0, 0}, {1, 1, 0}, {0, 1, 0}, {0, 0, 0}}, {{0, 0, 1}, {0, 1, 1}, {1, 1, 1}, {1, 0, 1}}};
 
 static bool occludesAmbientLight(Block block) {
+        if (block == Block::Chest || redstone::isTrappedChest(block)) // CHEST_SHAPE
+            return false;
 return block != Block::Air && !isBellBlock(block) && !isCauldron(block) && !isAnvilBlock(block) && !isBannerBlock(block) && block != Block::Glass && !isStainedGlassBlock(block) && block != Block::IronBars && !isGlassPaneBlock(block) &&block != Block::BrewingStand // BREWING_STAND
                && !redstone::isHopper(block)                             // HOPPER_BLOCK
                && !redstone::isPistonHead(block)                         // REDSTONE_PISTON_SHAPE
@@ -4390,6 +4392,16 @@ return block != Block::Air && !isBellBlock(block) && !isCauldron(block) && !isAn
                         continue;
                     }
 
+                    if (block == Block::Chest || redstone::isTrappedChest(block)) { // CHEST_SHAPE
+                        TextureTile tiles[6];
+                        for (int face = 0; face < 6; ++face)
+                            tiles[face] = cachedTexture(block, face);
+                        addChest(vertices, worldX, y, worldZ, tiles,
+                                 blockFaceLight(BlockFace::Top,
+                                                columnSkyLight[static_cast<std::size_t>(y)]));
+                        continue;
+                    }
+
                     if (block == Block::FlowerPot) {
                         addFlowerPot(vertices, worldX, y, worldZ, cachedTexture(block, 0),
                                      blockFaceLight(BlockFace::Top,
@@ -4663,6 +4675,8 @@ return block != Block::Air && !isBellBlock(block) && !isCauldron(block) && !isAn
                             || isSignBlock(neighbor)     // WOOD_SIGNS
                             || isShapedPartial(neighbor) // SHAPED_BLOCKS
                             || isBellBlock(neighbor)     // BELL
+                            || neighbor == Block::Chest ||
+                            redstone::isTrappedChest(neighbor) // CHEST_SHAPE
                             || isCauldron(neighbor)
                             || isBannerBlock(neighbor)
                             // FANCY_LEAVES: draw one quad on each plane shared by two
@@ -5047,6 +5061,8 @@ return block != Block::Air && !isBellBlock(block) && !isCauldron(block) && !isAn
                          Block block, float light); // COCOA
     static void addAzalea(std::vector<float>& vertices, int worldX, int y, int worldZ,
                           bool flowering, float light); // LUSH_EXTRAS
+    static void addChest(std::vector<float>& vertices, int worldX, int y, int worldZ,
+                         const TextureTile* tiles, float light); // CHEST_SHAPE
     static void addFlowerPot(std::vector<float>& vertices, int worldX, int y, int worldZ,
                              TextureTile tile, float light);
     // TURTLE_EGGS: 1-4 small eggs.

@@ -65,8 +65,8 @@ class ChestAnimation {
             std::vector<ModelPart> parts;
             parts.push_back(ModelPart{{0, 0, 0}, {-7, 0, -7}, {7, 10, 7}, 0, 19}); // body
             parts.push_back(
-                ModelPart{{0, 10, -7}, {-7, 0, 0}, {7, 5, 14}, 0, 0}); // lid, hinged at the back
-            parts.push_back(ModelPart{{0, 10, -7}, {-1, -2, 14}, {1, 2, 15}, 0, 0}); // latch
+                ModelPart{{0, 9, -7}, {-7, 0, 0}, {7, 5, 14}, 0, 0}); // lid, hinged at the back
+            parts.push_back(ModelPart{{0, 9, -7}, {-1, -2, 14}, {1, 2, 15}, 0, 0}); // latch
             parts[2].parent = 1;
             model = std::make_unique<SkinModel>("assets/textures/entity/chest/normal_anim.png",
                                                 parts, 1.0f / 16.0f);
